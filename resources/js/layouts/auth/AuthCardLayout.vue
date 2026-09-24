@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import {
     Card,
     CardContent,
@@ -25,9 +24,11 @@ defineProps<{
                 :href="home()"
                 class="flex items-center gap-2 self-center font-medium"
             >
-                <div class="flex h-9 w-9 items-center justify-center">
-                    <AppLogoIcon
-                        class="size-9 fill-current text-black dark:text-white"
+                <div class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-md">
+                    <img
+                        src="/logo/logo.jpg"
+                        alt="Scoopy Sheet X Happy Pixel"
+                        class="size-9 object-cover"
                     />
                 </div>
             </Link>

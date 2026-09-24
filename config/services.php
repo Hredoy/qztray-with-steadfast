@@ -42,6 +42,41 @@ return [
         'base_url' => env('STEADFAST_BASE_URL', 'https://portal.steadfast.com.bd/api/v1'),
         'api_key' => env('STEADFAST_API_KEY'),
         'secret_key' => env('STEADFAST_SECRET_KEY'),
+        // Printed on the packaging slip header, not used for API calls.
+        'store_name' => env('STEADFAST_STORE_NAME', 'Happy Pixel'),
+        'store_id' => env('STEADFAST_STORE_ID', '1669042'),
+    ],
+
+    'pathao' => [
+        'base_url' => env('PATHAO_BASE_URL', 'https://courier-api-sandbox.pathao.com'),
+        'client_id' => env('PATHAO_CLIENT_ID'),
+        'client_secret' => env('PATHAO_CLIENT_SECRET'),
+        'username' => env('PATHAO_USERNAME'),
+        'password' => env('PATHAO_PASSWORD'),
+        'store_id' => env('PATHAO_STORE_ID'),
+        'store_name' => env('PATHAO_STORE_NAME'),
+        'webhook_secret' => env('PATHAO_WEBHOOK_SECRET'),
+    ],
+
+    'carrybee' => [
+        'base_url' => env('CARRYBEE_BASE_URL', 'https://sandbox.carrybee.com'),
+        'client_id' => env('CARRYBEE_CLIENT_ID'),
+        'client_secret' => env('CARRYBEE_CLIENT_SECRET'),
+        'client_context' => env('CARRYBEE_CLIENT_CONTEXT'),
+        'store_id' => env('CARRYBEE_STORE_ID'),
+        'store_name' => env('CARRYBEE_STORE_NAME'),
+        'webhook_secret' => env('CARRYBEE_WEBHOOK_SECRET'),
+    ],
+
+    'movedrop' => [
+        'base_url' => env('MOVEDROP_BASE_URL'),
+        'api_token' => env('MOVEDROP_API_TOKEN'),
+        'collection_url' => env('MOVEDROP_COLLECTION_URL', 'https://cdn.movedrop.global/storage/2025/11/movedrop-custom-store-postman-collection.json'),
+        'markup_low' => (float) env('MOVEDROP_MARKUP_LOW', 30),
+        'markup_mid' => (float) env('MOVEDROP_MARKUP_MID', 25),
+        'markup_high' => (float) env('MOVEDROP_MARKUP_HIGH', 20),
+        'mid_price_threshold' => (float) env('MOVEDROP_MID_PRICE_THRESHOLD', 1000),
+        'high_price_threshold' => (float) env('MOVEDROP_HIGH_PRICE_THRESHOLD', 5000),
     ],
 
 ];

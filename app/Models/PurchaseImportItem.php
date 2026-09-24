@@ -22,4 +22,9 @@ class PurchaseImportItem extends Model
     {
         return $this->belongsTo(ProductVariant::class, 'product_variant_id');
     }
+
+    public function purchaseImport(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseImport::class);
+    }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\IntegrationController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\TwoFactorAuthenticationController;
@@ -12,6 +13,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('business-settings/whatsapp', [WhatsappSettingsController::class, 'index'])->name('business-settings.whatsapp');
     Route::put('/business-settings/whatsapp', [WhatsappSettingsController::class, 'update'])
         ->name('business-settings.whatsapp.update');
+
+    Route::get('business-settings/integrations', [IntegrationController::class, 'index'])->name('business-settings.integrations');
+    Route::put('business-settings/integrations/steadfast', [IntegrationController::class, 'updateSteadfast'])
+        ->name('business-settings.integrations.steadfast');
+    Route::put('business-settings/integrations/pathao-courier', [IntegrationController::class, 'updatePathaoCourier'])
+        ->name('business-settings.integrations.pathao-courier');
+    Route::put('business-settings/integrations/carrybee', [IntegrationController::class, 'updateCarrybee'])
+        ->name('business-settings.integrations.carrybee');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');

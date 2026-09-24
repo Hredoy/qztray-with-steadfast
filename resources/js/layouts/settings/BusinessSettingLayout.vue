@@ -16,6 +16,10 @@ const sidebarNavItems: NavItem[] = [
         title: 'Whatsapp Settings',
         href: route("business-settings.whatsapp"),
     },
+    {
+        title: 'Integrations',
+        href: route("business-settings.integrations"),
+    },
 ];
 
 const { isCurrentUrl } = useCurrentUrl();

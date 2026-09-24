@@ -169,7 +169,7 @@ const codLocalError = computed(() => {
         <!-- ✅ Delivery Type Dropdown -->
         <div>
             <label class="mb-1 block text-sm font-medium">Delivery Type</label>
-            <select v-model="form.delivery_type" class="w-full rounded-lg border p-2">
+            <select v-model="form.delivery_type" class="w-full rounded-lg border bg-background p-2 text-foreground">
                 <option :value="1">Pickup</option>
                 <option :value="2">Delivery</option>
             </select>

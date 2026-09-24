@@ -324,6 +324,21 @@ function CustomersModule({ token }: { token: string }) {
   const [modalVisible, setModalVisible] = useState(false)
   const [form, setForm] = useState({ id: 0, name: '', phone: '', addresses: [''] })
 
+  const resetForm = () => {
+    setSelected(null)
+    setForm({ id: 0, name: '', phone: '', addresses: [''] })
+  }
+
+  const openCreate = () => {
+    resetForm()
+    setModalVisible(true)
+  }
+
+  const closeModal = () => {
+    setModalVisible(false)
+    resetForm()
+  }
+
   const load = async (search = query) => {
     setLoading(true)
     try {
@@ -353,8 +368,7 @@ function CustomersModule({ token }: { token: string }) {
       } else {
         await apiRequest('/customers', { token, method: 'POST', body: payload })
       }
-      setModalVisible(false)
-      setForm({ id: 0, name: '', phone: '', addresses: [''] })
+      closeModal()
       await load()
       toast.success('Customer saved', 'Customer information updated successfully.')
     } catch (error) {
@@ -392,7 +406,7 @@ function CustomersModule({ token }: { token: string }) {
     <Screen
       title="Customers"
       subtitle="Profiles, addresses, totals, and repeat order history."
-      right={<Button label="New" onPress={() => setModalVisible(true)} />}
+      right={<Button label="New" onPress={openCreate} />}
     >
       <Card>
         <Input label="Search" value={query} onChangeText={setQuery} placeholder="Name or phone" />
@@ -407,7 +421,7 @@ function CustomersModule({ token }: { token: string }) {
             <KeyValue label={customer.name} value={customer.phone} />
             {customer.addresses[0] ? <KeyValue label="Primary address" value={customer.addresses[0].address} /> : null}
             <View style={stylesShared.row}>
-              <Button label="Open" variant="secondary" onPress={() => openEdit(customer)} />
+              <Button label="Edit" variant="secondary" onPress={() => openEdit(customer)} />
               <Button label="Delete" variant="danger" onPress={() => remove(customer.id)} />
             </View>
           </Card>
@@ -416,7 +430,7 @@ function CustomersModule({ token }: { token: string }) {
         <EmptyState title="No customers found" subtitle="Create a customer to start placing order notes and invoices." />
       )}
 
-      <AppModal visible={modalVisible} title={form.id ? 'Edit Customer' : 'New Customer'} onClose={() => setModalVisible(false)}>
+      <AppModal visible={modalVisible} title={form.id ? 'Edit Customer' : 'New Customer'} onClose={closeModal}>
         <Input label="Name" value={form.name} onChangeText={(value) => setForm((old) => ({ ...old, name: value }))} />
         <Input label="Phone" value={form.phone} onChangeText={(value) => setForm((old) => ({ ...old, phone: value }))} keyboardType="phone-pad" />
         {form.addresses.map((address, index) => (
@@ -463,6 +477,20 @@ function OrderNotesModule({ token }: { token: string }) {
     due: '',
   })
 
+  const resetForm = () => {
+    setForm({ id: 0, customer_id: '', name: '', phone: '', address: '', product_list: '', paid: '', due: '' })
+  }
+
+  const openCreate = () => {
+    resetForm()
+    setModalVisible(true)
+  }
+
+  const closeModal = () => {
+    setModalVisible(false)
+    resetForm()
+  }
+
   const load = async () => {
     setLoading(true)
     try {
@@ -494,8 +522,7 @@ function OrderNotesModule({ token }: { token: string }) {
       } else {
         await apiRequest('/order-notes', { token, method: 'POST', body: payload })
       }
-      setModalVisible(false)
-      setForm({ id: 0, customer_id: '', name: '', phone: '', address: '', product_list: '', paid: '', due: '' })
+      closeModal()
       await load()
       toast.success('Order note saved', 'Order note updated successfully.')
     } catch (error) {
@@ -504,19 +531,23 @@ function OrderNotesModule({ token }: { token: string }) {
   }
 
   const openEdit = async (item: OrderNote) => {
-    const result = await apiRequest<{ data: OrderNote }>(`/order-notes/${item.id}`, { token })
-    const note = result.data
-    setForm({
-      id: note.id,
-      customer_id: note.customer_id ? String(note.customer_id) : '',
-      name: note.name,
-      phone: note.phone,
-      address: note.address,
-      product_list: note.product_list,
-      paid: String(note.paid),
-      due: String(note.due),
-    })
-    setModalVisible(true)
+    try {
+      const result = await apiRequest<{ data: OrderNote }>(`/order-notes/${item.id}`, { token })
+      const note = result.data
+      setForm({
+        id: note.id,
+        customer_id: note.customer_id ? String(note.customer_id) : '',
+        name: note.name,
+        phone: note.phone,
+        address: note.address,
+        product_list: note.product_list,
+        paid: String(note.paid),
+        due: String(note.due),
+      })
+      setModalVisible(true)
+    } catch (error) {
+      toast.error('Load failed', error instanceof Error ? error.message : 'Try again.')
+    }
   }
 
   const convert = async (id: number) => {
@@ -543,7 +574,7 @@ function OrderNotesModule({ token }: { token: string }) {
     <Screen
       title="Order Notes"
       subtitle="Quick intake, due tracking, and invoice conversion."
-      right={<Button label="New" onPress={() => setModalVisible(true)} />}
+      right={<Button label="New" onPress={openCreate} />}
     >
       <Card>
         <Input label="Search" value={query} onChangeText={setQuery} placeholder="Name, phone, or product" />
@@ -568,7 +599,7 @@ function OrderNotesModule({ token }: { token: string }) {
         <EmptyState title="No order notes yet" subtitle="Use this module to intake order information before converting to invoices." />
       )}
 
-      <AppModal visible={modalVisible} title={form.id ? 'Edit Order Note' : 'New Order Note'} onClose={() => setModalVisible(false)}>
+      <AppModal visible={modalVisible} title={form.id ? 'Edit Order Note' : 'New Order Note'} onClose={closeModal}>
         <Input label="Customer ID" value={form.customer_id} onChangeText={(value) => setForm((old) => ({ ...old, customer_id: value }))} keyboardType="numeric" />
         <Input label="Name" value={form.name} onChangeText={(value) => setForm((old) => ({ ...old, name: value }))} />
         <Input label="Phone" value={form.phone} onChangeText={(value) => setForm((old) => ({ ...old, phone: value }))} keyboardType="phone-pad" />
@@ -588,6 +619,8 @@ function InvoicesModule({ token }: { token: string }) {
   const [items, setItems] = useState<Invoice[]>([])
   const [query, setQuery] = useState('')
   const [modalVisible, setModalVisible] = useState(false)
+  const [viewVisible, setViewVisible] = useState(false)
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null)
   const [form, setForm] = useState({
     id: 0,
     customer_id: '',
@@ -602,6 +635,57 @@ function InvoicesModule({ token }: { token: string }) {
     instruction: '',
     notes: '',
   })
+
+  const resetForm = () => {
+    setForm({
+      id: 0,
+      customer_id: '',
+      order_note_id: '',
+      wgt: '0.5',
+      name: '',
+      phone: '',
+      address: '',
+      delivery_type: '2',
+      cod: '0',
+      total: '0',
+      instruction: '',
+      notes: '',
+    })
+  }
+
+  const populateForm = (invoice: Invoice) => {
+    setForm({
+      id: invoice.id,
+      customer_id: invoice.customer_id ? String(invoice.customer_id) : '',
+      order_note_id: invoice.order_note_id ? String(invoice.order_note_id) : '',
+      wgt: invoice.wgt ?? '0.5',
+      name: invoice.name,
+      phone: invoice.phone,
+      address: invoice.address,
+      delivery_type: String(invoice.delivery_type),
+      cod: String(invoice.cod),
+      total: String(invoice.total),
+      instruction: invoice.instruction ?? '',
+      notes: invoice.notes ?? '',
+    })
+  }
+
+  const openCreate = () => {
+    setSelectedInvoice(null)
+    setViewVisible(false)
+    resetForm()
+    setModalVisible(true)
+  }
+
+  const closeModal = () => {
+    setModalVisible(false)
+    resetForm()
+  }
+
+  const closeView = () => {
+    setViewVisible(false)
+    setSelectedInvoice(null)
+  }
 
   const load = async () => {
     setLoading(true)
@@ -638,21 +722,7 @@ function InvoicesModule({ token }: { token: string }) {
       } else {
         await apiRequest('/invoices', { token, method: 'POST', body: payload })
       }
-      setModalVisible(false)
-      setForm({
-        id: 0,
-        customer_id: '',
-        order_note_id: '',
-        wgt: '0.5',
-        name: '',
-        phone: '',
-        address: '',
-        delivery_type: '2',
-        cod: '0',
-        total: '0',
-        instruction: '',
-        notes: '',
-      })
+      closeModal()
       await load()
       toast.success('Invoice saved', 'Invoice updated successfully.')
     } catch (error) {
@@ -661,24 +731,26 @@ function InvoicesModule({ token }: { token: string }) {
   }
 
   const openEdit = async (item: Invoice) => {
-    const result = await apiRequest<{ data: Invoice }>(`/invoices/${item.id}`, { token })
-    const invoice = result.data
+    try {
+      const result = await apiRequest<{ data: Invoice }>(`/invoices/${item.id}`, { token })
+      const invoice = result.data
 
-    setForm({
-      id: invoice.id,
-      customer_id: invoice.customer_id ? String(invoice.customer_id) : '',
-      order_note_id: invoice.order_note_id ? String(invoice.order_note_id) : '',
-      wgt: invoice.wgt ?? '0.5',
-      name: invoice.name,
-      phone: invoice.phone,
-      address: invoice.address,
-      delivery_type: String(invoice.delivery_type),
-      cod: String(invoice.cod),
-      total: String(invoice.total),
-      instruction: invoice.instruction ?? '',
-      notes: invoice.notes ?? '',
-    })
-    setModalVisible(true)
+      setViewVisible(false)
+      populateForm(invoice)
+      setModalVisible(true)
+    } catch (error) {
+      toast.error('Load failed', error instanceof Error ? error.message : 'Try again.')
+    }
+  }
+
+  const openView = async (item: Invoice) => {
+    try {
+      const result = await apiRequest<{ data: Invoice }>(`/invoices/${item.id}`, { token })
+      setSelectedInvoice(result.data)
+      setViewVisible(true)
+    } catch (error) {
+      toast.error('Load failed', error instanceof Error ? error.message : 'Try again.')
+    }
   }
 
   const remove = async (id: number) => {
@@ -693,7 +765,10 @@ function InvoicesModule({ token }: { token: string }) {
 
   const book = async (id: number) => {
     try {
-      await apiRequest(`/invoices/${id}/steadfast`, { token, method: 'POST' })
+      const result = await apiRequest<{ data?: Invoice }>(`/invoices/${id}/steadfast`, { token, method: 'POST' })
+      if (result.data && selectedInvoice?.id === id) {
+        setSelectedInvoice(result.data)
+      }
       await load()
       toast.success('Courier booked', 'Steadfast booking completed.')
     } catch (error) {
@@ -714,7 +789,7 @@ function InvoicesModule({ token }: { token: string }) {
     <Screen
       title="Invoices"
       subtitle="Courier booking, print actions, and customer fulfillment."
-      right={<Button label="New" onPress={() => setModalVisible(true)} />}
+      right={<Button label="New" onPress={openCreate} />}
     >
       <Card>
         <Input label="Search" value={query} onChangeText={setQuery} placeholder="Invoice ID, name, or phone" />
@@ -729,6 +804,7 @@ function InvoicesModule({ token }: { token: string }) {
             <KeyValue label={item.invoice_id} value={`${item.name} • ${money(item.total)}`} />
             <KeyValue label="Steadfast" value={item.stead_fast_id ?? 'Not booked'} />
             <View style={stylesShared.rowWrap}>
+              <Button label="View" variant="secondary" onPress={() => openView(item)} />
               <Button label="Edit" variant="secondary" onPress={() => openEdit(item)} />
               <Button label="Book" onPress={() => book(item.id)} />
               <Button label="Slip" variant="secondary" onPress={() => Linking.openURL(item.print_urls.packaging_slip)} />
@@ -746,7 +822,7 @@ function InvoicesModule({ token }: { token: string }) {
         <EmptyState title="No invoices found" subtitle="Create invoices directly or convert them from order notes." />
       )}
 
-      <AppModal visible={modalVisible} title={form.id ? 'Edit Invoice' : 'New Invoice'} onClose={() => setModalVisible(false)}>
+      <AppModal visible={modalVisible} title={form.id ? 'Edit Invoice' : 'New Invoice'} onClose={closeModal}>
         <Input label="Customer ID" value={form.customer_id} onChangeText={(value) => setForm((old) => ({ ...old, customer_id: value }))} keyboardType="numeric" />
         <Input label="Order Note ID" value={form.order_note_id} onChangeText={(value) => setForm((old) => ({ ...old, order_note_id: value }))} keyboardType="numeric" />
         <Input label="Weight" value={form.wgt} onChangeText={(value) => setForm((old) => ({ ...old, wgt: value }))} />
@@ -759,6 +835,57 @@ function InvoicesModule({ token }: { token: string }) {
         <Input label="Instruction" value={form.instruction} onChangeText={(value) => setForm((old) => ({ ...old, instruction: value }))} multiline />
         <Input label="Notes" value={form.notes} onChangeText={(value) => setForm((old) => ({ ...old, notes: value }))} multiline />
         <Button label="Save invoice" onPress={save} />
+      </AppModal>
+
+      <AppModal visible={viewVisible} title={selectedInvoice?.invoice_id ?? 'Invoice'} onClose={closeView}>
+        {selectedInvoice ? (
+          <>
+            <Card>
+              <SectionTitle title="Invoice Details" />
+              <KeyValue label="Customer" value={selectedInvoice.name} />
+              <KeyValue label="Phone" value={selectedInvoice.phone} />
+              <KeyValue label="Address" value={selectedInvoice.address} />
+              <KeyValue label="Delivery Type" value={selectedInvoice.delivery_type === 1 ? 'Advance' : 'Delivery'} />
+              <KeyValue label="Weight" value={selectedInvoice.wgt ?? '-'} />
+              <KeyValue label="COD" value={money(selectedInvoice.cod)} />
+              <KeyValue label="Total" value={money(selectedInvoice.total)} />
+              <KeyValue label="Steadfast" value={selectedInvoice.stead_fast_id ?? 'Not booked'} />
+            </Card>
+
+            <Card>
+              <SectionTitle title="Notes" />
+              <KeyValue label="Instruction" value={selectedInvoice.instruction || '-'} />
+              <KeyValue label="Notes" value={selectedInvoice.notes || '-'} />
+            </Card>
+
+            {selectedInvoice.customer ? (
+              <Card>
+                <SectionTitle title="Customer Record" />
+                <KeyValue label={selectedInvoice.customer.name} value={selectedInvoice.customer.phone} />
+                {selectedInvoice.customer.addresses[0] ? <KeyValue label="Primary address" value={selectedInvoice.customer.addresses[0].address} /> : null}
+              </Card>
+            ) : null}
+
+            {selectedInvoice.order_note ? (
+              <Card>
+                <SectionTitle title="Order Note" />
+                <KeyValue label="Products" value={selectedInvoice.order_note.product_list} />
+                <KeyValue label="Paid" value={money(selectedInvoice.order_note.paid)} />
+                <KeyValue label="Due" value={money(selectedInvoice.order_note.due)} />
+              </Card>
+            ) : null}
+
+            <View style={stylesShared.rowWrap}>
+              <Button label="Edit" onPress={() => openEdit(selectedInvoice)} />
+              <Button label="Book" variant="secondary" onPress={() => book(selectedInvoice.id)} />
+              <Button label="Slip" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.packaging_slip)} />
+              <Button label="Instruction" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.instruction_pdf)} />
+              <Button label="Combined" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.combined_receipt)} />
+              <Button label="Logo" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.logo_pdf)} />
+              <Button label="Server Print" variant="secondary" onPress={() => directPrint(selectedInvoice.id, 'packaging-slip')} />
+            </View>
+          </>
+        ) : null}
       </AppModal>
     </Screen>
   )

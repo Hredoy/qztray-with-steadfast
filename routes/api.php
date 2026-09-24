@@ -1,6 +1,68 @@
 <?php
 
+use App\Http\Controllers\API\Mobile\AuthController;
+use App\Http\Controllers\API\Mobile\CustomerApiController;
+use App\Http\Controllers\API\Mobile\DashboardController;
 use App\Http\Controllers\API\FraudCheckController;
+use App\Http\Controllers\API\Mobile\InvoiceApiController;
+use App\Http\Controllers\API\Mobile\OrderNoteApiController;
+use App\Http\Controllers\API\Mobile\ProductApiController;
+use App\Http\Controllers\API\Mobile\PurchaseImportApiController;
+use App\Http\Controllers\API\Mobile\SettingsApiController;
+use App\Http\Controllers\API\CarrybeeWebhookController;
+use App\Http\Controllers\API\PathaoWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/fraud-check', [FraudCheckController::class, 'check']);
+
+// Public: no mobile.auth. Verified via Pathao's own webhook signature instead.
+Route::post('/webhooks/pathao', [PathaoWebhookController::class, 'handle'])->name('webhooks.pathao');
+
+// Public: no mobile.auth. Verified via Carrybee's own webhook signature instead.
+Route::post('/webhooks/carrybee', [CarrybeeWebhookController::class, 'handle'])->name('webhooks.carrybee');
+
+Route::prefix('mobile')->name('mobile.')->group(function () {
+    Route::post('/auth/login', [AuthController::class, 'login']);
+
+    Route::middleware('mobile.auth')->group(function () {
+        Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+        Route::get('/dashboard', [DashboardController::class, 'index']);
+        Route::post('/fraud-check', [FraudCheckController::class, 'check']);
+
+        Route::apiResource('customers', CustomerApiController::class);
+        Route::apiResource('order-notes', OrderNoteApiController::class);
+        Route::post('/order-notes/{orderNote}/convert', [OrderNoteApiController::class, 'convert']);
+
+        Route::apiResource('invoices', InvoiceApiController::class);
+        Route::post('/invoices/{invoice}/steadfast', [InvoiceApiController::class, 'bookSteadfast']);
+        Route::post('/invoices/{invoice}/pathao', [InvoiceApiController::class, 'bookPathao']);
+        Route::get('/pathao/cities', [InvoiceApiController::class, 'pathaoCities']);
+        Route::get('/pathao/cities/{cityId}/zones', [InvoiceApiController::class, 'pathaoZones']);
+        Route::get('/pathao/zones/{zoneId}/areas', [InvoiceApiController::class, 'pathaoAreas']);
+        Route::post('/invoices/{invoice}/carrybee', [InvoiceApiController::class, 'bookCarrybee']);
+        Route::get('/carrybee/cities', [InvoiceApiController::class, 'carrybeeCities']);
+        Route::get('/carrybee/cities/{cityId}/zones', [InvoiceApiController::class, 'carrybeeZones']);
+        Route::get('/carrybee/cities/{cityId}/zones/{zoneId}/areas', [InvoiceApiController::class, 'carrybeeAreas']);
+        Route::post('/invoices/{invoice}/direct-print', [InvoiceApiController::class, 'directPrint']);
+        Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceApiController::class, 'packagingSlipPdf']);
+        Route::get('/invoices/{invoice}/print/instruction-pdf', [InvoiceApiController::class, 'instructionPdf']);
+        Route::get('/invoices/{invoice}/print/combined-receipt', [InvoiceApiController::class, 'combinedReceiptPdf']);
+        Route::get('/invoices/{invoice}/print/logo-pdf', [InvoiceApiController::class, 'logoPdf']);
+
+        Route::get('/products', [ProductApiController::class, 'index']);
+        Route::get('/products/search', [ProductApiController::class, 'search']);
+
+        Route::get('/purchase-imports', [PurchaseImportApiController::class, 'index']);
+        Route::post('/purchase-imports/extract', [PurchaseImportApiController::class, 'extract']);
+        Route::get('/purchase-imports/{purchaseImport}', [PurchaseImportApiController::class, 'show']);
+        Route::post('/purchase-imports/{purchaseImport}/confirm', [PurchaseImportApiController::class, 'confirm']);
+
+        Route::get('/settings/profile', [SettingsApiController::class, 'profile']);
+        Route::put('/settings/profile', [SettingsApiController::class, 'updateProfile']);
+        Route::put('/settings/password', [SettingsApiController::class, 'updatePassword']);
+        Route::get('/business-settings/whatsapp', [SettingsApiController::class, 'whatsapp']);
+        Route::put('/business-settings/whatsapp', [SettingsApiController::class, 'updateWhatsapp']);
+    });
+});

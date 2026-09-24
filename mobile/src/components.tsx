@@ -1,0 +1,309 @@
+import React from 'react'
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  ViewStyle,
+} from 'react-native'
+
+import { ThemeColors, useTheme } from './theme'
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    screenContent: { padding: 20, paddingBottom: 120, gap: 16 },
+    screenHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
+    title: { fontSize: 28, fontWeight: '800', color: colors.textStrong },
+    subtitle: { marginTop: 4, color: colors.textMuted, fontSize: 14 },
+    sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    sectionTitle: { fontSize: 18, fontWeight: '700', color: colors.textStrong },
+    card: {
+      backgroundColor: colors.bgElevated,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 12,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.16,
+      shadowRadius: 18,
+      elevation: 3,
+    },
+    button: {
+      borderRadius: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    buttonPrimary: { backgroundColor: colors.brand },
+    buttonSecondary: {
+      backgroundColor: colors.bgMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    buttonDanger: { backgroundColor: colors.danger },
+    buttonDisabled: { opacity: 0.5 },
+    buttonLabel: { color: colors.onBrand, fontWeight: '700', fontSize: 14 },
+    inputWrap: { gap: 8 },
+    inputLabel: { color: colors.text, fontWeight: '600', fontSize: 13 },
+    input: {
+      backgroundColor: colors.bgMuted,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      color: colors.textStrong,
+    },
+    inputMultiline: { minHeight: 96, textAlignVertical: 'top' },
+    keyValue: { gap: 4 },
+    keyLabel: { color: colors.textMuted, fontSize: 12, textTransform: 'uppercase' },
+    keyValueText: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    loadingCard: { alignItems: 'center', justifyContent: 'center', minHeight: 120 },
+    emptyTitle: { color: colors.textStrong, fontWeight: '700', fontSize: 16 },
+    emptySubtitle: { color: colors.textMuted, lineHeight: 20 },
+    modalShell: { flex: 1, backgroundColor: colors.bg },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      padding: 20,
+      paddingTop: 64,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.bgElevated,
+    },
+    modalTitle: { fontSize: 22, fontWeight: '800', color: colors.textStrong },
+    modalContent: { padding: 20, gap: 16, paddingBottom: 64 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    statCard: { width: '47%' },
+    statLabel: { color: colors.textMuted, fontSize: 13 },
+    statValue: { color: colors.brandStrong, fontWeight: '800', fontSize: 22 },
+  })
+}
+
+export function Screen({
+  title,
+  subtitle,
+  children,
+  right,
+}: {
+  title: string
+  subtitle?: string
+  children: React.ReactNode
+  right?: React.ReactNode
+}) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.screenContent}>
+      <View style={styles.screenHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>{title}</Text>
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        </View>
+        {right}
+      </View>
+      {children}
+    </ScrollView>
+  )
+}
+
+export function Card({
+  children,
+  style,
+}: {
+  children: React.ReactNode
+  style?: StyleProp<ViewStyle>
+}) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return <View style={[styles.card, style]}>{children}</View>
+}
+
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  disabled,
+}: {
+  label: string
+  onPress: () => void
+  variant?: 'primary' | 'secondary' | 'danger'
+  disabled?: boolean
+}) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={[
+        styles.button,
+        variant === 'primary' && styles.buttonPrimary,
+        variant === 'secondary' && styles.buttonSecondary,
+        variant === 'danger' && styles.buttonDanger,
+        disabled && styles.buttonDisabled,
+      ]}
+    >
+      <Text
+        style={[
+          styles.buttonLabel,
+          variant === 'secondary' && { color: colors.text },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  )
+}
+
+export function Input({
+  label,
+  value,
+  onChangeText,
+  multiline,
+  keyboardType,
+  secureTextEntry,
+  placeholder,
+}: {
+  label: string
+  value: string
+  onChangeText: (value: string) => void
+  multiline?: boolean
+  keyboardType?: 'default' | 'numeric' | 'email-address' | 'phone-pad'
+  secureTextEntry?: boolean
+  placeholder?: string
+}) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <View style={styles.inputWrap}>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
+        multiline={multiline}
+        secureTextEntry={secureTextEntry}
+        keyboardType={keyboardType}
+        style={[styles.input, multiline && styles.inputMultiline]}
+      />
+    </View>
+  )
+}
+
+export function SectionTitle({ title, action }: { title: string; action?: React.ReactNode }) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action}
+    </View>
+  )
+}
+
+export function KeyValue({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <View style={styles.keyValue}>
+      <Text style={styles.keyLabel}>{label}</Text>
+      <Text style={styles.keyValueText}>{value}</Text>
+    </View>
+  )
+}
+
+export function LoadingCard() {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <Card style={styles.loadingCard}>
+      <ActivityIndicator color={colors.brand} />
+    </Card>
+  )
+}
+
+export function EmptyState({ title, subtitle }: { title: string; subtitle: string }) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <Card>
+      <Text style={styles.emptyTitle}>{title}</Text>
+      <Text style={styles.emptySubtitle}>{subtitle}</Text>
+    </Card>
+  )
+}
+
+export function AppModal({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean
+  title: string
+  onClose: () => void
+  children: React.ReactNode
+}) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
+      <View style={styles.modalShell}>
+        <View style={styles.modalHeader}>
+          <Text style={styles.modalTitle}>{title}</Text>
+          <Button label="Close" variant="secondary" onPress={onClose} />
+        </View>
+        <ScrollView contentContainerStyle={styles.modalContent}>{children}</ScrollView>
+      </View>
+    </Modal>
+  )
+}
+
+export function StatGrid({
+  stats,
+}: {
+  stats: Array<{ label: string; value: string; tone?: 'brand' | 'accent' | 'success' }>
+}) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+
+  return (
+    <View style={styles.grid}>
+      {stats.map((item) => (
+        <Card key={item.label} style={styles.statCard}>
+          <Text style={styles.statLabel}>{item.label}</Text>
+          <Text
+            style={[
+              styles.statValue,
+              item.tone === 'accent' && { color: colors.accent },
+              item.tone === 'success' && { color: colors.success },
+            ]}
+          >
+            {item.value}
+          </Text>
+        </Card>
+      ))}
+    </View>
+  )
+}

@@ -1,0 +1,11 @@
+.expo/
+.idea/
+node_modules/
+
+android/.gradle/
+android/build/
+android/local.properties
+android/app/build/
+
+ios/build/
+

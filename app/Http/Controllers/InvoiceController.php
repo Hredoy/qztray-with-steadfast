@@ -2,20 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\ProcessPrintJob;
 use App\Models\BusinessSetting;
 use App\Models\Invoice;
+use App\Models\PrintJob;
+use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
+use App\Services\InvoicePrintPdfService;
+use App\Services\ParseInstructionService;
+use App\Services\CarrybeeCourierService;
+use App\Services\PathaoCourierService;
 use App\Services\WhatsAppFreeService;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Endroid\QrCode\Builder\Builder;
-use Endroid\QrCode\Encoding\Encoding;
-use Endroid\QrCode\ErrorCorrectionLevel;
-use Endroid\QrCode\RoundBlockSizeMode;
-use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Picqer\Barcode\BarcodeGeneratorPNG;
 use SabitAhmad\SteadFast\DTO\OrderRequest;
+use SabitAhmad\SteadFast\Exceptions\SteadfastException;
 use SabitAhmad\SteadFast\SteadFast;
 
 class InvoiceController extends Controller
@@ -47,6 +49,11 @@ class InvoiceController extends Controller
                 'q' => $q,
             ],
             'totalInvoiceSum' => $totalInvoiceSum,
+            'recentPrintJobs' => PrintJob::query()
+                ->with('invoice:id,invoice_id,name')
+                ->latest()
+                ->limit(10)
+                ->get(),
         ]);
     }
 
@@ -55,7 +62,7 @@ class InvoiceController extends Controller
         return Inertia::render('invoices/Create');
     }
 
-    public function store(Request $request, IdGenerateService $idGenerateService, SteadFast $steadfast)
+    public function store(Request $request, IdGenerateService $idGenerateService)
     {
         $data = $this->validated($request);
         $data['invoice_id'] = $idGenerateService->generateNextSaleInvoiceNo();
@@ -65,26 +72,9 @@ class InvoiceController extends Controller
         }
         $invoice = Invoice::create($data);
 
-        if ($invoice['delivery_type'] === 2) {
-            $order = new OrderRequest(
-                invoice: $invoice['invoice_id'],
-                recipient_name: $invoice['name'],
-                recipient_phone: $invoice['phone'],
-                recipient_address: $invoice['address'],
-                cod_amount: $invoice['cod'],
-                note: $invoice['notes'] ?? 'Handle with care'
-            );
-
-            $response = $steadfast->createOrder($order);
-            if ($response->status) {
-                $invoice->stead_fast_id = $response->consignment['consignment_id'];
-                $invoice->save();
-            }
-        }
-
         return redirect()
             ->route('invoices.show', $invoice->id)
-            ->with('success', 'Invoice created successfully.');
+            ->with('success', 'Invoice created successfully. Choose a courier to book delivery.');
     }
 
     public function show(Invoice $invoice, WhatsAppFreeService $whatsAppFreeService)
@@ -101,6 +91,10 @@ class InvoiceController extends Controller
         return Inertia::render('invoices/Show', [
             'invoice' => $invoice,
             'walink' => $waLink ?? null,
+            'printJobs' => $invoice->printJobs()
+                ->latest()
+                ->limit(10)
+                ->get(),
         ]);
     }
 
@@ -135,9 +129,422 @@ class InvoiceController extends Controller
             ->with('success', 'Invoice deleted successfully.');
     }
 
+    public function bookSteadfast(Invoice $invoice, SteadFast $steadfast)
+    {
+        if ($invoice->stead_fast_id) {
+            return back()->with('error', 'Steadfast order already created: '.$invoice->stead_fast_id);
+        }
+
+        $order = new OrderRequest(
+            invoice: $invoice->invoice_id,
+            recipient_name: $invoice->name,
+            recipient_phone: $invoice->phone,
+            recipient_address: $invoice->address,
+            cod_amount: $invoice->cod,
+            note: $invoice->notes ?? 'Handle with care'
+        );
+
+        try {
+            $response = $steadfast->createOrder($order);
+        } catch (SteadfastException $e) {
+            return back()->with('error', 'Steadfast booking failed: '.$e->getMessage());
+        }
+
+        if ($response->status) {
+            $invoice->stead_fast_id = $response->consignment['consignment_id'];
+            $invoice->courier = 'steadfast';
+            $invoice->save();
+
+            return back()->with('success', 'Steadfast order created: '.$invoice->stead_fast_id);
+        }
+
+        return back()->with('error', 'Steadfast booking failed. Please try again.');
+    }
+
+    /**
+     * Cities for the Pathao courier-selection form on the invoice page.
+     */
+    public function pathaoCities(PathaoCourierService $pathao)
+    {
+        return response()->json(['data' => $pathao->cities()]);
+    }
+
+    public function pathaoZones(int $cityId, PathaoCourierService $pathao)
+    {
+        return response()->json(['data' => $pathao->zones($cityId)]);
+    }
+
+    public function pathaoAreas(int $zoneId, PathaoCourierService $pathao)
+    {
+        return response()->json(['data' => $pathao->areas($zoneId)]);
+    }
+
+    public function bookPathao(Request $request, Invoice $invoice, PathaoCourierService $pathao)
+    {
+        if ($invoice->pathao_consignment_id) {
+            return back()->with('error', 'Pathao order already created: '.$invoice->pathao_consignment_id);
+        }
+
+        $data = $request->validate([
+            'recipient_city' => ['required', 'integer'],
+            'recipient_zone' => ['required', 'integer'],
+            'recipient_area' => ['nullable', 'integer'],
+            'item_weight' => ['required', 'numeric', 'min:0.1'],
+            'item_description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $storeId = $pathao->storeId();
+
+        if (! $storeId) {
+            return back()->with('error', 'Pathao Store ID is not configured. Set it under Business Settings > Integrations.');
+        }
+
+        try {
+            $result = $pathao->createOrder([
+                'store_id' => $storeId,
+                'merchant_order_id' => $invoice->invoice_id,
+                'recipient_name' => $invoice->name,
+                'recipient_phone' => $invoice->phone,
+                'recipient_address' => $invoice->address,
+                'recipient_city' => $data['recipient_city'],
+                'recipient_zone' => $data['recipient_zone'],
+                'recipient_area' => $data['recipient_area'] ?? null,
+                'delivery_type' => 48, // Normal delivery
+                'item_type' => 2, // Parcel
+                'special_instruction' => $invoice->notes ?? 'Handle with care',
+                'item_quantity' => 1,
+                'item_weight' => $data['item_weight'],
+                'item_description' => $data['item_description'] ?? $invoice->instruction,
+                'amount_to_collect' => (float) $invoice->cod,
+            ]);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Pathao booking failed: '.$e->getMessage());
+        }
+
+        if (! $result['consignment_id']) {
+            return back()->with('error', 'Pathao booking failed. Please try again.');
+        }
+
+        $invoice->pathao_consignment_id = $result['consignment_id'];
+        $invoice->courier = 'pathao';
+        $invoice->delivery_status = $result['order_status'];
+        $invoice->delivery_status_checked_at = now();
+        $invoice->pathao_meta = [
+            'city' => $data['recipient_city'],
+            'zone' => $data['recipient_zone'],
+            'area' => $data['recipient_area'] ?? null,
+            'delivery_fee' => $result['delivery_fee'],
+        ];
+        $invoice->save();
+
+        return back()->with('success', 'Pathao order created: '.$invoice->pathao_consignment_id);
+    }
+
+    /**
+     * Cities for the Carrybee courier-selection form on the invoice page.
+     */
+    public function carrybeeCities(CarrybeeCourierService $carrybee)
+    {
+        return response()->json(['data' => $carrybee->cities()]);
+    }
+
+    public function carrybeeZones(int $cityId, CarrybeeCourierService $carrybee)
+    {
+        return response()->json(['data' => $carrybee->zones($cityId)]);
+    }
+
+    public function carrybeeAreas(int $cityId, int $zoneId, CarrybeeCourierService $carrybee)
+    {
+        return response()->json(['data' => $carrybee->areas($cityId, $zoneId)]);
+    }
+
+    public function bookCarrybee(Request $request, Invoice $invoice, CarrybeeCourierService $carrybee)
+    {
+        if ($invoice->carrybee_consignment_id) {
+            return back()->with('error', 'Carrybee order already created: '.$invoice->carrybee_consignment_id);
+        }
+
+        $data = $request->validate([
+            'recipient_city' => ['required', 'integer'],
+            'recipient_zone' => ['required', 'integer'],
+            'recipient_area' => ['nullable', 'integer'],
+            'item_weight' => ['required', 'integer', 'min:1', 'max:25000'],
+            'item_description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $storeId = $carrybee->storeId();
+
+        if (! $storeId) {
+            return back()->with('error', 'Carrybee Store ID is not configured. Set it under Business Settings > Integrations.');
+        }
+
+        try {
+            $result = $carrybee->createOrder([
+                'store_id' => $storeId,
+                'merchant_order_id' => $invoice->invoice_id,
+                'delivery_type' => 1, // Normal
+                'product_type' => 1, // Parcel
+                'recipient_name' => $invoice->name,
+                'recipient_phone' => $invoice->phone,
+                'recipient_address' => $invoice->address,
+                'city_id' => $data['recipient_city'],
+                'zone_id' => $data['recipient_zone'],
+                'area_id' => $data['recipient_area'] ?? null,
+                'special_instruction' => $invoice->notes ?? 'Handle with care',
+                'product_description' => $data['item_description'] ?? $invoice->instruction,
+                'item_weight' => $data['item_weight'],
+                'item_quantity' => 1,
+                'collectable_amount' => (int) $invoice->cod,
+            ]);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Carrybee booking failed: '.$e->getMessage());
+        }
+
+        if (! $result['consignment_id']) {
+            return back()->with('error', 'Carrybee booking failed. Please try again.');
+        }
+
+        $invoice->carrybee_consignment_id = $result['consignment_id'];
+        $invoice->courier = 'carrybee';
+        $invoice->delivery_status_checked_at = now();
+        $invoice->carrybee_meta = [
+            'city' => $data['recipient_city'],
+            'zone' => $data['recipient_zone'],
+            'area' => $data['recipient_area'] ?? null,
+            'delivery_fee' => $result['delivery_fee'],
+            'cod_fee' => $result['cod_fee'],
+        ];
+        $invoice->save();
+
+        return back()->with('success', 'Carrybee order created: '.$invoice->carrybee_consignment_id);
+    }
+
+    public function refreshTracking(Invoice $invoice, PathaoCourierService $pathao, CarrybeeCourierService $carrybee, SteadFast $steadfast)
+    {
+        if ($invoice->courier === 'pathao' && $invoice->pathao_consignment_id) {
+            try {
+                $info = $pathao->orderInfo($invoice->pathao_consignment_id);
+                $status = $info['order_status'] ?? null;
+
+                if ($status && $status !== $invoice->delivery_status) {
+                    $invoice->tracking_logs = [
+                        ...($invoice->tracking_logs ?? []),
+                        ['status' => $status, 'checked_at' => now()->toIso8601String()],
+                    ];
+                }
+
+                $invoice->delivery_status = $status ?? $invoice->delivery_status;
+                $invoice->delivery_status_checked_at = now();
+                $invoice->save();
+            } catch (\Throwable $e) {
+                return back()->with('error', 'Pathao status check failed: '.$e->getMessage());
+            }
+        } elseif ($invoice->courier === 'carrybee' && $invoice->carrybee_consignment_id) {
+            try {
+                $info = $carrybee->orderInfo($invoice->carrybee_consignment_id);
+                $status = $info['transfer_status'] ?? null;
+
+                if ($status && $status !== $invoice->delivery_status) {
+                    $invoice->tracking_logs = [
+                        ...($invoice->tracking_logs ?? []),
+                        ['status' => $status, 'checked_at' => now()->toIso8601String()],
+                    ];
+                }
+
+                $invoice->delivery_status = $status ?? $invoice->delivery_status;
+                $invoice->delivery_status_checked_at = now();
+                $invoice->save();
+            } catch (\Throwable $e) {
+                return back()->with('error', 'Carrybee status check failed: '.$e->getMessage());
+            }
+        } elseif ($invoice->stead_fast_id) {
+            try {
+                $response = $steadfast->checkStatusByConsignmentId((int) $invoice->stead_fast_id);
+
+                if ($response->isSuccessful() && $response->delivery_status !== $invoice->delivery_status) {
+                    $invoice->tracking_logs = [
+                        ...($invoice->tracking_logs ?? []),
+                        ['status' => $response->delivery_status, 'checked_at' => now()->toIso8601String()],
+                    ];
+                }
+
+                $invoice->delivery_status = $response->delivery_status ?? $invoice->delivery_status;
+                $invoice->delivery_status_checked_at = now();
+                $invoice->save();
+            } catch (SteadfastException $e) {
+                return back()->with('error', 'Steadfast status check failed: '.$e->getMessage());
+            }
+        }
+
+        return back()->with('success', 'Delivery status refreshed.');
+    }
+
+    public function directPrint(Request $request, Invoice $invoice, DirectPrintService $printer, InvoicePrintPdfService $pdfService)
+    {
+        $type = $request->query('type', 'packaging-slip'); // 'packaging-slip' | 'logo'
+
+        try {
+            $pdf = $pdfService->build($invoice, $type);
+
+            $tmpPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'invoice_'.$invoice->id.'_'.time().'.pdf';
+            file_put_contents($tmpPath, $pdf->output());
+
+            $printer->printPdf($tmpPath);
+
+            @unlink($tmpPath);
+
+            return response()->json(['message' => 'Sent to printer: '.config('printing.printer_name')]);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Print failed: '.$e->getMessage()], 500);
+        }
+    }
+
+    public function queuePrint(Request $request, Invoice $invoice)
+    {
+        $data = $request->validate([
+            'type' => ['required', 'in:'.implode(',', InvoicePrintPdfService::TYPES)],
+        ]);
+
+        $printJob = $this->createPrintJob($invoice, $data['type']);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Print queued for '.$this->printTypeLabel($printJob->type).'.',
+                'print_job' => $printJob,
+            ], 202);
+        }
+
+        return back()->with('success', 'Print queued for '.$this->printTypeLabel($printJob->type).'.');
+    }
+
+    public function queuePrintBulk(Request $request)
+    {
+        $data = $request->validate([
+            'type' => ['required', 'in:'.implode(',', InvoicePrintPdfService::TYPES)],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:invoices,id'],
+        ]);
+
+        $invoices = Invoice::whereIn('id', $data['ids'])->get();
+
+        foreach ($invoices as $invoice) {
+            $this->createPrintJob($invoice, $data['type']);
+        }
+
+        return back()->with('success', $invoices->count().' '.$this->printTypeLabel($data['type']).' print job(s) queued.');
+    }
+
+    public function retryPrintJob(PrintJob $printJob)
+    {
+        $printJob->update([
+            'status' => 'queued',
+            'error' => null,
+            'queued_at' => now(),
+            'started_at' => null,
+            'printed_at' => null,
+        ]);
+
+        ProcessPrintJob::dispatch($printJob->id)->onQueue('prints');
+
+        return back()->with('success', 'Print job queued again.');
+    }
+
+    private function createPrintJob(Invoice $invoice, string $type): PrintJob
+    {
+        $printJob = PrintJob::create([
+            'invoice_id' => $invoice->id,
+            'type' => $type,
+            'status' => 'queued',
+            'printer_name' => config('printing.printer_name'),
+            'queued_at' => now(),
+        ]);
+
+        ProcessPrintJob::dispatch($printJob->id)->onQueue('prints');
+
+        return $printJob;
+    }
+
+    private function printTypeLabel(string $type): string
+    {
+        return match ($type) {
+            'logo' => 'logo',
+            'instruction' => 'receipt',
+            'combined' => 'full receipt',
+            default => 'packaging slip',
+        };
+    }
+
+    private function buildCombinedReceiptPdf(Invoice $invoice)
+    {
+        $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
+        $items = app(ParseInstructionService::class)->parse($invoice->instruction ?? '');
+
+        return Pdf::loadView('prints.pdf.combined-receipt', [
+            'invoice' => $invoice,
+            'logo' => $logo,
+            'items' => $items,
+        ])->setPaper(config('printing.paper.receipt'))->setOptions([
+            'dpi' => 203,
+            'defaultFont' => 'DejaVu Sans',
+            'isHtml5ParserEnabled' => true,
+        ]);
+    }
+
+    private function buildInstructionPdf(Invoice $invoice)
+    {
+        $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
+        $items = app(ParseInstructionService::class)->parse($invoice->instruction ?? '');
+
+        return Pdf::loadView('prints.pdf.instruction-receipt', [
+            'invoice' => $invoice,
+            'logo' => $logo,
+            'items' => $items,
+        ])->setPaper(config('printing.paper.receipt'))->setOptions([
+            'dpi' => 203,
+            'defaultFont' => 'DejaVu Sans',
+            'isHtml5ParserEnabled' => true,
+        ]);
+    }
+
+    private function buildLogoPdf(Invoice $invoice)
+    {
+        return Pdf::loadView('prints.pdf.logo-labels', [
+            'invoice' => $invoice,
+            'img1' => public_path('logo/thankyou.svg'),
+            'img2' => public_path('logo/combine-logo.svg'),
+        ])->setPaper(config('printing.paper.logo'));
+    }
+
     public function printInstruction(Invoice $invoice)
     {
         return view('prints.invoices.instruction', compact('invoice'));
+    }
+
+    public function combinedReceiptPdf(Invoice $invoice)
+    {
+        return $this->buildCombinedReceiptPdf($invoice)->stream("combined-{$invoice->id}.pdf");
+    }
+
+    public function instructionPdf(Invoice $invoice, ParseInstructionService $parser)
+    {
+        // Brand logo (Asset 5 = main brand mark)
+        $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
+
+        // Parse instruction text into structured item list via OpenAI
+        $items = $parser->parse($invoice->instruction ?? '');
+
+        // 80mm × 297mm in points (1pt = 1/72 in, 1in = 25.4mm)
+        $pdf = Pdf::loadView('prints.pdf.instruction-receipt', [
+            'invoice' => $invoice,
+            'logo' => $logo,
+            'items' => $items,
+        ])->setPaper([0, 0, 226.77, 841.89])->setOptions([
+            'dpi' => 203,
+            'defaultFont' => 'DejaVu Sans',
+            'isHtml5ParserEnabled' => true,
+        ]);
+
+        return $pdf->stream("instruction-{$invoice->id}.pdf");
     }
 
     public function printLogo(Invoice $invoice)
@@ -160,58 +567,12 @@ class InvoiceController extends Controller
         return $pdf->stream("logos-{$invoice->id}.pdf");
     }
 
-    public function packagingSlipPdf(Invoice $invoice)
+    public function packagingSlipPdf(Invoice $invoice, InvoicePrintPdfService $pdfService)
     {
-        // QR
-        $qrText = $invoice->stead_fast_id ?: $invoice->invoice_id;
-
-        $qrResult = (new Builder(
-            writer: new PngWriter,
-            writerOptions: [],
-            validateResult: false,
-            data: $qrText,
-            encoding: new Encoding('UTF-8'),
-            errorCorrectionLevel: ErrorCorrectionLevel::High,
-            size: 220,
-            margin: 0,
-            roundBlockSizeMode: RoundBlockSizeMode::Margin,
-        ))->build();
-
-        $qrBase64 = 'data:image/png;base64,'.base64_encode($qrResult->getString());
-
-        // Barcode
-        $barcodeText = $invoice->stead_fast_id ?: $invoice->invoice_id;
-        $generator = new BarcodeGeneratorPNG;
-
-        $barcodeBase64 = 'data:image/png;base64,'.base64_encode(
-            $generator->getBarcode($barcodeText, $generator::TYPE_CODE_39, 2, 80)
-        );
-
-        // Logos (base64)
-        $brandLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
-        $miniLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'));
-        $packLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 3.svg'));
-        $courierLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 4.svg'));
-
-        // 3x4 inch paper
-        $paper = [0, 0, 216, 288];
-
-        $pdf = Pdf::loadView('prints.invoices.packaging-slip-pdf', [
-            'invoice' => $invoice,
-            'qrBase64' => $qrBase64,
-            'barcodeBase64' => $barcodeBase64,
-            'barcodeText' => $barcodeText,
-
-            'brandLogo' => $brandLogo,
-            'miniLogo' => $miniLogo,
-            'packLogo' => $packLogo,
-            'courierLogo' => $courierLogo,
-        ])->setPaper($paper)->setOptions([
-            'dpi' => 203,
-            'defaultFont' => 'DejaVu Sans',
-        ]);
-
-        return $pdf->stream("packaging-slip-{$invoice->id}.pdf");
+        return $pdfService->packagingSlip($invoice)
+            ->stream("packaging-slip-{$invoice->id}.pdf")
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     public function logoPdfBulkByInvoiceIds(array $invoiceIds)
@@ -236,60 +597,11 @@ class InvoiceController extends Controller
     {
         $invoices = Invoice::whereIn('id', $invoiceIds)->get();
 
-        $slips = $invoices->map(function (Invoice $invoice) {
-            // QR
-            $qrText = $invoice->stead_fast_id ?: $invoice->invoice_id;
-
-            $qrResult = (new Builder(
-                writer: new PngWriter,
-                writerOptions: [],
-                validateResult: false,
-                data: $qrText,
-                encoding: new Encoding('UTF-8'),
-                errorCorrectionLevel: ErrorCorrectionLevel::High,
-                size: 220,
-                margin: 0,
-                roundBlockSizeMode: RoundBlockSizeMode::Margin,
-            ))->build();
-
-            $qrBase64 = 'data:image/png;base64,'.base64_encode($qrResult->getString());
-
-            // Barcode
-            $barcodeText = $qrText;
-            $generator = new BarcodeGeneratorPNG;
-
-            $barcodeBase64 = 'data:image/png;base64,'.base64_encode(
-                $generator->getBarcode($barcodeText, $generator::TYPE_CODE_39, 2, 80)
-            );
-
-            return [
-                'invoice' => $invoice,
-                'qrBase64' => $qrBase64,
-                'barcodeBase64' => $barcodeBase64,
-                'barcodeText' => $barcodeText,
-            ];
-        })->values();
-
-        // Logos (only once)
-        $logos = [
-            'brandLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg')),
-            'miniLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')),
-            'packLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 3.svg')),
-            'courierLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 4.svg')),
-        ];
-
-        // 3x4 inch paper (216x288 pt)
-        $paper = [0, 0, 216, 288];
-
-        $pdf = Pdf::loadView('prints.invoices.packaging-slip-pdf-bulk', [
-            'slips' => $slips,
-            ...$logos,
-        ])->setPaper($paper)->setOptions([
-            'dpi' => 203,
-            'defaultFont' => 'DejaVu Sans',
-        ]);
-
-        return $pdf->stream('packaging-slips.pdf');
+        return app(InvoicePrintPdfService::class)
+            ->packagingSlipBulk($invoices)
+            ->stream('packaging-slips.pdf')
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     private function imgToDataUri(string $path): string

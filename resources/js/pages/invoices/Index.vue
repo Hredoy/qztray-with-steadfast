@@ -2,7 +2,7 @@
 import { Head, Link, router } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
-import { ref, watch, computed } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch, computed } from "vue";
 import { dashboard } from '@/routes';
 
 const props = defineProps<{
@@ -16,6 +16,7 @@ const props = defineProps<{
     };
     filters: { q: string };
     totalInvoiceSum: number;
+    recentPrintJobs: any[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -83,6 +84,45 @@ function destroyInvoice(id: number) {
     router.delete(route("invoices.destroy", id));
 }
 
+function courierLabel(row: any): string {
+    const c = row.courier as string | null;
+    if (c === "steadfast" || row.stead_fast_id) return "Steadfast";
+    if (c === "pathao" || row.pathao_consignment_id) return "Pathao";
+    if (c === "carrybee" || row.carrybee_consignment_id) return "Carrybee";
+    return "-";
+}
+
+function trackingIdFor(row: any): string {
+    return row.stead_fast_id || row.pathao_consignment_id || row.carrybee_consignment_id || "-";
+}
+
+// ✅ Tracking modal
+const trackingOpen = ref(false);
+const trackingRowId = ref<number | null>(null);
+const trackingRefreshing = ref(false);
+
+const trackingRow = computed(() => props.invoices.data.find((r) => Number(r.id) === trackingRowId.value) ?? null);
+
+function openTracking(row: any) {
+    trackingRowId.value = Number(row.id);
+    trackingOpen.value = true;
+}
+
+function closeTracking() {
+    trackingOpen.value = false;
+    trackingRowId.value = null;
+}
+
+function refreshTrackingRow() {
+    if (!trackingRow.value) return;
+    trackingRefreshing.value = true;
+    router.post(
+        route("invoices.refresh-tracking", trackingRow.value.id),
+        {},
+        { preserveScroll: true, onFinish: () => (trackingRefreshing.value = false) }
+    );
+}
+
 // ✅ Generate PDF for selected invoices
 function generateLogos() {
     if (!selected.value.length) {
@@ -106,6 +146,36 @@ function generateSlips() {
     // if you want to clear selection after generate:
     // selected.value = [];
 }
+
+function queueSelected(type: "packaging-slip" | "logo" | "instruction" | "combined") {
+    if (!selected.value.length) {
+        alert("Please select at least one invoice.");
+        return;
+    }
+
+    router.post(
+        route("invoices.print-jobs.bulk"),
+        { ids: selected.value, type },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                selected.value = [];
+            },
+        }
+    );
+}
+
+let printJobsPoll: number | undefined;
+
+onMounted(() => {
+    printJobsPoll = window.setInterval(() => {
+        router.reload({ only: ["recentPrintJobs"], preserveScroll: true });
+    }, 5000);
+});
+
+onBeforeUnmount(() => {
+    if (printJobsPoll) window.clearInterval(printJobsPoll);
+});
 </script>
 
 <template>
@@ -121,6 +191,24 @@ function generateSlips() {
                 />
 
                 <div class="flex items-center gap-2">
+                    <button
+                        class="rounded-lg border px-4 py-2"
+                        :class="{ 'opacity-50 pointer-events-none': selected.length === 0 }"
+                        @click="queueSelected('packaging-slip')"
+                        type="button"
+                    >
+                        Queue Slip ({{ selected.length }})
+                    </button>
+
+                    <button
+                        class="rounded-lg border px-4 py-2"
+                        :class="{ 'opacity-50 pointer-events-none': selected.length === 0 }"
+                        @click="queueSelected('logo')"
+                        type="button"
+                    >
+                        Queue Logo ({{ selected.length }})
+                    </button>
+
                     <button
                         class="rounded-lg border px-4 py-2"
                         :class="{ 'opacity-50 pointer-events-none': selected.length === 0 }"
@@ -164,11 +252,13 @@ function generateSlips() {
 
                         <th class="p-3 text-left">#</th>
                         <th class="p-3 text-left">Invoice</th>
-                        <th class="p-3 text-left">SteadFast</th>
+                        <th class="p-3 text-left">Courier</th>
+                        <th class="p-3 text-left">Tracking ID</th>
                         <th class="p-3 text-left">Name</th>
                         <th class="p-3 text-left">Phone</th>
                         <th class="p-3 text-left">COD</th>
                         <th class="p-3 text-left">Invoice Total</th>
+                        <th class="p-3 text-left">Status</th>
                         <th class="p-3 text-left">Actions</th>
                     </tr>
                     </thead>
@@ -186,20 +276,38 @@ function generateSlips() {
 
                         <td class="p-3">{{ row.id }}</td>
                         <td class="p-3">{{ row.invoice_id }}</td>
-                        <td class="p-3">{{ row.stead_fast_id }}</td>
+                        <td class="p-3">{{ courierLabel(row) }}</td>
+                        <td class="p-3">{{ trackingIdFor(row) }}</td>
                         <td class="p-3">{{ row.name }}</td>
                         <td class="p-3">{{ row.phone }}</td>
                         <td class="p-3">{{ Number(row.cod).toFixed(2) }}</td>
                         <td class="p-3">{{ Number(row.total).toFixed(2) }}</td>
-                        <td class="p-3 flex gap-2">
+                        <td class="p-3">
+                            <span
+                                v-if="row.delivery_status"
+                                class="rounded px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800"
+                            >
+                                {{ row.delivery_status }}
+                            </span>
+                            <span v-else class="text-xs text-gray-400">Not booked</span>
+                        </td>
+                        <td class="p-3 flex flex-wrap gap-2">
                             <Link :href="route('invoices.show', row.id)" class="underline">View</Link>
                             <Link :href="route('invoices.edit', row.id)" class="underline">Edit</Link>
+                            <button
+                                class="underline"
+                                :class="trackingIdFor(row) === '-' ? 'text-gray-400 pointer-events-none' : 'text-blue-600'"
+                                @click="openTracking(row)"
+                                type="button"
+                            >
+                                View Tracking
+                            </button>
                             <button class="text-red-600 underline" @click="destroyInvoice(row.id)">Delete</button>
                         </td>
                     </tr>
 
                     <tr v-if="!invoices.data.length">
-                        <td colspan="9" class="p-4 text-center text-gray-500">No invoices found.</td>
+                        <td colspan="11" class="p-4 text-center text-gray-500">No invoices found.</td>
                     </tr>
                     </tbody>
                 </table>
@@ -226,6 +334,106 @@ function generateSlips() {
 
                 <div class="text-sm text-gray-500">
                     Showing {{ from }} - {{ to }} of {{ invoices.total }}
+                </div>
+            </div>
+
+            <div class="rounded-xl border p-4 text-sm">
+                <div class="mb-3 font-semibold">Recent Print Jobs</div>
+
+                <div v-if="!recentPrintJobs.length" class="text-gray-500">
+                    No print jobs queued yet.
+                </div>
+
+                <div v-else class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead class="border-b">
+                        <tr>
+                            <th class="p-2 text-left">#</th>
+                            <th class="p-2 text-left">Invoice</th>
+                            <th class="p-2 text-left">Type</th>
+                            <th class="p-2 text-left">Status</th>
+                            <th class="p-2 text-left">Printer</th>
+                            <th class="p-2 text-left">Queued</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr v-for="job in recentPrintJobs" :key="job.id" class="border-b">
+                            <td class="p-2">{{ job.id }}</td>
+                            <td class="p-2">{{ job.invoice?.invoice_id ?? job.invoice_id }}</td>
+                            <td class="p-2">{{ job.type }}</td>
+                            <td class="p-2">
+                                <span
+                                    class="rounded px-2 py-1 text-xs font-medium"
+                                    :class="{
+                                        'bg-yellow-100 text-yellow-800': job.status === 'queued',
+                                        'bg-blue-100 text-blue-800': job.status === 'printing',
+                                        'bg-green-100 text-green-800': job.status === 'printed',
+                                        'bg-red-100 text-red-800': job.status === 'failed',
+                                    }"
+                                >
+                                    {{ job.status }}
+                                </span>
+                            </td>
+                            <td class="p-2">{{ job.printer_name ?? "-" }}</td>
+                            <td class="p-2">{{ job.queued_at ?? "-" }}</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ✅ Tracking modal -->
+        <div
+            v-if="trackingOpen && trackingRow"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+            @click.self="closeTracking"
+        >
+            <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-lg">
+                <div class="mb-4 flex items-start justify-between">
+                    <div>
+                        <div class="text-lg font-semibold">Tracking — {{ trackingRow.invoice_id }}</div>
+                        <div class="text-sm text-gray-500">{{ courierLabel(trackingRow) }} · {{ trackingIdFor(trackingRow) }}</div>
+                    </div>
+                    <button class="text-gray-500 hover:text-black" @click="closeTracking" type="button">✕</button>
+                </div>
+
+                <div class="mb-4 flex items-center justify-between rounded-lg bg-gray-50 p-3">
+                    <div>
+                        <div class="text-xs text-gray-500">Current status</div>
+                        <div class="font-medium">{{ trackingRow.delivery_status ?? "Not available" }}</div>
+                        <div v-if="trackingRow.delivery_status_checked_at" class="text-xs text-gray-400">
+                            Checked at {{ trackingRow.delivery_status_checked_at }}
+                        </div>
+                    </div>
+                    <button
+                        :disabled="trackingRefreshing"
+                        class="rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
+                        @click="refreshTrackingRow"
+                        type="button"
+                    >
+                        {{ trackingRefreshing ? "Refreshing…" : "Refresh" }}
+                    </button>
+                </div>
+
+                <div>
+                    <div class="mb-2 text-sm font-semibold">History</div>
+                    <div v-if="!trackingRow.tracking_logs?.length" class="text-sm text-gray-500">
+                        No tracking history yet.
+                    </div>
+                    <ul v-else class="max-h-64 space-y-2 overflow-y-auto text-sm">
+                        <li
+                            v-for="(log, idx) in [...trackingRow.tracking_logs].reverse()"
+                            :key="idx"
+                            class="rounded-lg border p-2"
+                        >
+                            <div class="font-medium">{{ log.status }}</div>
+                            <div class="text-xs text-gray-500">
+                                {{ log.checked_at }}
+                                <span v-if="log.source"> · {{ log.source }}</span>
+                            </div>
+                        </li>
+                    </ul>
                 </div>
             </div>
         </div>

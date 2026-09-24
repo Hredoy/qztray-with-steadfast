@@ -4,14 +4,13 @@
     <meta charset="utf-8">
 
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Asap:ital,wght@0,100..900;1,100..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
         @page { size: 3in 4in; margin: 10px; }
         html, body {
             margin: 0 !important;
             padding: 0 !important;
             height: 4in;
             width: 3in;
-            font-family: "Poppins", sans-serif;
+            font-family: "DejaVu Sans", sans-serif;
         }
 
         .sheet {
@@ -31,21 +30,32 @@
         .img-brand{ height:30pt; width:auto; }     /* 0.5672in */
         .img-qr{ height:30pt; width:30pt; }        /* 0.5385/0.5461in */
         .img-bar{ height:20pt; width:100%; }       /* 0.3959in */
-        .img-mini{ height:35pt; width:auto; }      /* 0.5759in */
+        .img-mini{ max-width:28pt; max-height:30pt; width:auto; height:auto; }
         .img-pack{ height:20pt; width:auto; }      /* 0.3643in */
         .img-steadfast{ height:20pt; width:auto; } /* 0.1806in */
+        .courier-badge{ font-size:9pt; font-weight:800; letter-spacing:0.5pt; white-space:nowrap; }
 
         /* ===== HEADER ===== */
-        .hdr{ padding-bottom:4pt; margin-bottom:4pt; }
-        .title{ font-size:12pt; font-weight:800; margin:0; line-height:1.0; }
-        .id{ font-size:11pt; font-weight:800; margin:0; line-height:1.0; }
+        .hdr{ padding-bottom:3pt; margin-bottom:3pt; }
+        .title{ font-size:12pt; font-weight:800; margin:0; line-height:1.0; white-space:nowrap; overflow:hidden; max-width:118pt; text-align:left; }
+        .id{ font-size:11pt; font-weight:800; margin:0; line-height:1.0; text-align:left; }
+        .courier-tag{ font-size:6.5pt; font-weight:700; letter-spacing:0.3pt; text-align:left; margin-top:1pt; }
 
         /* ===== BARCODE ===== */
-        .bar{ padding:4pt 0 4pt; margin-bottom:4pt; }
+        .bar{ padding:3pt 0 3pt; margin-bottom:3pt; }
         .barcode-text{ font-size:7.5pt; text-align:center; margin-top:1pt; }
 
-        /* ===== META ===== */
-        .meta{ font-size:8.5pt; padding:4pt 0; margin-bottom:4pt; }
+        /* ===== META: Type + Tracking ID (courier-agnostic, tracking id centered/prominent) =====
+           Single row, same footprint as the original two-line meta table —
+           no second stacked table, so the fixed-height sections below still
+           fit on one page. */
+        .meta{ padding:3pt 0; margin-bottom:3pt; }
+        .id-table{ width:100%; border-collapse:collapse; }
+        .id-table td{ vertical-align:top; padding:0; }
+        .id-table td.tracking{ text-align:center; border-left:1pt solid #000; padding-left:6pt; }
+        .id-label{ font-size:6.5pt; font-weight:700; letter-spacing:0.4pt; text-transform:uppercase; }
+        .id-value{ font-size:9pt; font-weight:800; margin-top:1pt; }
+        .id-value.tracking-value{ font-size:11pt; margin-top:1pt; word-break:break-all; }
 
         .addr-cod-wrap{
             height:120pt;        /* 1.9172in total */
@@ -65,12 +75,6 @@
             margin-bottom:4pt;
         }
         .wrap-anywhere{ overflow-wrap:anywhere; word-break:break-word; }
-
-        .mini{
-            position:absolute;
-            right:5pt;
-            top:15pt;
-        }
 
         .cod{
             border:1pt solid #000;
@@ -104,8 +108,9 @@
                 </td>
 
                 <td class="center" style="vertical-align:middle;">
-                    <p class="title">Happy Pixel</p>
-                    <p class="id">ID:1669042</p>
+                    <p class="title">{{ $courier['store_name'] }}</p>
+                    <p class="id">ID:{{ $courier['store_id'] }}</p>
+                    <div class="courier-tag">{{ strtoupper($courier['name']) }} DELIVERY</div>
                 </td>
 
                 <td width="45pt" class="right" style="vertical-align:middle;">
@@ -117,32 +122,34 @@
     <div class="bar b-b">
         <img src="{{ $barcodeBase64 }}" class="img-bar" alt="Barcode">
     </div>
-    <div class="meta">
-        <table width="100%" cellspacing="0" cellpadding="0">
+    <div class="meta b-b">
+        <table class="id-table" cellspacing="0" cellpadding="0">
             <tr>
-                <td>
-                    Invoice: <span class="bold">{{ $invoice->invoice_id }}</span><br>
-                    D.Type: <span class="bold">Home</span>
+                <td width="50%">
+                    <div class="id-label">Type</div>
+                    <div class="id-value">{{ $courier['name'] }}</div>
                 </td>
-                <td class="right">
-                    SF-ID: <span class="bold">{{ $invoice->stead_fast_id }}</span><br>
-                    WGT: <span class="bold">{{ $invoice->wgt }}</span>
+                <td width="50%" class="tracking">
+                    <div class="id-label">Tracking ID</div>
+                    <div class="id-value tracking-value">{{ $courier['consignment_id'] ?? '-' }}</div>
                 </td>
             </tr>
         </table>
     </div>
     <div class="addr-cod-wrap">
-        <div class="addr" style="position: relative">
-            <div style="width: 130pt">
-                <div class="wrap-anywhere"><span class="bold">Name:</span> {{ $invoice->name }}</div>
-                <div class="wrap-anywhere"><span class="bold">Phone:</span> {{ $invoice->phone }}</div>
-                <div class="wrap-anywhere"><span class="bold">Address:</span> {{ $invoice->address }}</div>
-
-            </div>
-
-            <div class="mini">
-                <img src="{{ $miniLogo }}" class="img-mini"  alt="Mini Logo">
-            </div>
+        <div class="addr">
+            <table width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                    <td style="vertical-align:top;">
+                        <div class="wrap-anywhere"><span class="bold">Name:</span> {{ $recipient['name'] }}</div>
+                        <div class="wrap-anywhere"><span class="bold">Phone:</span> {{ $recipient['phone'] }}</div>
+                        <div class="wrap-anywhere"><span class="bold">Address:</span> {{ $recipient['address'] }}</div>
+                    </td>
+                    <td width="28pt" class="right" style="vertical-align:bottom;">
+                        <img src="{{ $miniLogo }}" class="img-mini" alt="Mini Logo">
+                    </td>
+                </tr>
+            </table>
         </div>
 
         <table class="cod" cellspacing="0" cellpadding="0">
@@ -165,8 +172,12 @@
                 </td>
 
                 <td width="80pt" class="right" style="vertical-align:bottom;">
-                    <img src="{{ $courierLogo }}" class="img-steadfast" alt="Steadfast">
-                    <div class="small">www.steadfast.com.bd</div>
+                    @if($courier['logo'])
+                        <img src="{{ $courier['logo'] }}" class="img-steadfast" alt="{{ $courier['name'] }}">
+                    @else
+                        <div class="courier-badge">{{ strtoupper($courier['name']) }}</div>
+                    @endif
+                    <div class="small">{{ $courier['site'] }}</div>
                 </td>
             </tr>
         </table>

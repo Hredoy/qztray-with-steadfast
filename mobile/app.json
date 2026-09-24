@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Scoopy Sheet X Happy Pixel",
+    "slug": "scoopy-sheet-x-happy-pixel",
+    "icon": "./assets/icon.jpg",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "splash": {
+      "image": "./assets/icon.jpg",
+      "resizeMode": "contain",
+      "backgroundColor": "#f2e2ec"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.jpg",
+        "backgroundColor": "#f2e2ec"
+      },
+      "package": "com.vamiro.mobile"
+    },
+    "extra": {
+      "apiBaseUrl": "https://vamiro.shop/api/mobile",
+      "eas": {
+        "projectId": "a464f79a-41b6-4f69-bd3b-00b5512465b9"
+      }
+    },
+    "owner": "arhridu",
+    "ios": {
+      "bundleIdentifier": "com.vamiro.mobile",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
+  }
+}

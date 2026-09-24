@@ -1,0 +1,105 @@
+[90mStarting project at E:\happy\mobile[39m
+[2mStarting Metro Bundler[22m
+[33mThe following packages should be updated for best compatibility with the installed [1mexpo[22m version:[39m
+[33m  [1m@react-native-async-storage/async-storage[22m[36m@[39m[33m[31m2.1.2[39m[33m - expected version: [32m2.2.0[39m[33m[39m
+[33m  [1mexpo-document-picker[22m[36m@[39m[33m[31m14.0.7[39m[33m - expected version: [32m~14.0.8[39m[33m[39m
+[33m  [1mexpo-linking[22m[36m@[39m[33m[31m8.0.8[39m[33m - expected version: [32m~8.0.12[39m[33m[39m
+[33m  [1mexpo-status-bar[22m[36m@[39m[33m[31m3.0.8[39m[33m - expected version: [32m~3.0.9[39m[33m[39m
+[33m  [1mtypescript[22m[36m@[39m[33m[31m5.8.3[39m[33m - expected version: [32m~5.9.2[39m[33m[39m
+[33mYour project may not work correctly until you install the expected versions of the packages.[39m
+Waiting on [4mhttp://localhost:8085[24m
+Logs for your project will appear below.
+[1mAndroid[22m [0m[2mnode_modules\expo\[22m[0m[1mAppEntry.js[22m [47m[37m░░░░░░░░░░░░░░░░[39m[49m[1m  0.0% [22m[2m(0/1)[22m
+[32m[1mAndroid[22m Bundled [39m[2m2519ms[22m[0m[2m node_modules\expo\AppEntry.js (790 modules)[22m[0m
+[7m[33m[1m WARN [22m[39m[27m The app is running using the Legacy Architecture. The Legacy Architecture is deprecated and will be removed in a future version of React Native. Please consider migrating to the New Architecture. For more information, please see https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here
+[7m[33m[1m WARN [22m[39m[27m SafeAreaView has been deprecated and will be removed in a future release. Please use 'react-native-safe-area-context' instead. See https://github.com/th3rdwave/react-native-safe-area-context
+[1mAndroid[22m [0m[2mnode_modules\expo\[22m[0m[1mAppEntry.js[22m [47m[37m░░░░░░░░░░░░░░░░[39m[49m[1m  0.0% [22m[2m(0/1)[22m
+[32m[1mAndroid[22m Bundled [39m[2m55ms[22m[0m[2m node_modules\expo\AppEntry.js (1 module)[22m[0m
+[7m[33m[1m WARN [22m[39m[27m The app is running using the Legacy Architecture. The Legacy Architecture is deprecated and will be removed in a future version of React Native. Please consider migrating to the New Architecture. For more information, please see https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here
+[7m[33m[1m WARN [22m[39m[27m SafeAreaView has been deprecated and will be removed in a future release. Please use 'react-native-safe-area-context' instead. See https://github.com/th3rdwave/react-native-safe-area-context
+[36m[7m[1m INFO [22m[27m[39m Launching DevTools...
+[1mAndroid[22m [0m[2mnode_modules\expo\[22m[0m[1mAppEntry.js[22m [47m[37m░░░░░░░░░░░░░░░░[39m[49m[1m  0.0% [22m[2m(0/1)[22m
+[32m[1mAndroid[22m Bundled [39m[2m44ms[22m[0m[2m node_modules\expo\AppEntry.js (1 module)[22m[0m
+[7m[33m[1m WARN [22m[39m[27m The app is running using the Legacy Architecture. The Legacy Architecture is deprecated and will be removed in a future version of React Native. Please consider migrating to the New Architecture. For more information, please see https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here
+[7m[33m[1m WARN [22m[39m[27m SafeAreaView has been deprecated and will be removed in a future release. Please use 'react-native-safe-area-context' instead. See https://github.com/th3rdwave/react-native-safe-area-context
+[1mAndroid[22m [0m[2mnode_modules\expo\[22m[0m[1mAppEntry.js[22m [47m[37m░░░░░░░░░░░░░░░░[39m[49m[1m  0.0% [22m[2m(0/1)[22m
+[32m[1mAndroid[22m Bundled [39m[2m69ms[22m[0m[2m node_modules\expo\AppEntry.js (1 module)[22m[0m
+[7m[33m[1m WARN [22m[39m[27m The app is running using the Legacy Architecture. The Legacy Architecture is deprecated and will be removed in a future version of React Native. Please consider migrating to the New Architecture. For more information, please see https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here
+[7m[33m[1m WARN [22m[39m[27m SafeAreaView has been deprecated and will be removed in a future release. Please use 'react-native-safe-area-context' instead. See https://github.com/th3rdwave/react-native-safe-area-context
+[36m[7m[1m INFO [22m[27m[39m Launching DevTools...
+[1mAndroid[22m [0m[2mnode_modules\expo\[22m[0m[1mAppEntry.js[22m [47m[37m░░░░░░░░░░░░░░░░[39m[49m[1m  0.0% [22m[2m(0/1)[22m
+[32m[1mAndroid[22m Bundled [39m[2m53ms[22m[0m[2m node_modules\expo\AppEntry.js (1 module)[22m[0m
+[7m[33m[1m WARN [22m[39m[27m The app is running using the Legacy Architecture. The Legacy Architecture is deprecated and will be removed in a future version of React Native. Please consider migrating to the New Architecture. For more information, please see https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here
+[7m[33m[1m WARN [22m[39m[27m SafeAreaView has been deprecated and will be removed in a future release. Please use 'react-native-safe-area-context' instead. See https://github.com/th3rdwave/react-native-safe-area-context
+[31m[7m[1m ERROR [22m[27m[39m SyntaxError: E:\happy\mobile\src\screens\HomeScreen.tsx: Expected corresponding JSX closing tag for <View>. (214:6)
+
+[0m [90m 212 |[39m           [33m<[39m[33m/[39m[33mView[39m[33m>[39m
+ [90m 213 |[39m         [33m<[39m[33m/[39m[33mView[39m[33m>[39m
+[31m[1m>[22m[39m[90m 214 |[39m       [33m<[39m[33m/[39m[33mModal[39m[33m>[39m
+ [90m     |[39m       [31m[1m^[22m[39m
+ [90m 215 |[39m     [33m<[39m[33m/[39m[33mSafeAreaView[39m[33m>[39m
+ [90m 216 |[39m   )
+ [90m 217 |[39m }[0m
+    at constructor (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:369:19)
+    at TypeScriptParserMixin.raise (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:6620:19)
+    at TypeScriptParserMixin.jsxParseElementAt (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:4743:16)
+    at TypeScriptParserMixin.jsxParseElement (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:4765:17)
+    at TypeScriptParserMixin.parseExprAtom (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:4775:19)
+    at TypeScriptParserMixin.parseExprSubscripts (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11102:23)
+    at TypeScriptParserMixin.parseUpdate (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11087:21)
+    at TypeScriptParserMixin.parseMaybeUnary (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11067:23)
+    at TypeScriptParserMixin.parseMaybeUnary (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:9858:18)
+    at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10920:61)
+    at TypeScriptParserMixin.parseExprOps (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10925:23)
+    at TypeScriptParserMixin.parseMaybeConditional (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10902:23)
+    at TypeScriptParserMixin.parseMaybeAssign (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10852:21)
+    at E:\happy\mobile\node_modules\@babel\parser\lib\index.js:9796:39
+    at TypeScriptParserMixin.tryParse (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:6928:20)
+    at TypeScriptParserMixin.parseMaybeAssign (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:9796:18)
+    at E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10821:39
+    at TypeScriptParserMixin.allowInAnd (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:12455:12)
+    at TypeScriptParserMixin.parseMaybeAssignAllowIn (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10821:17)
+    at TypeScriptParserMixin.parseMaybeAssignAllowInOrVoidPattern (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:12522:17)
+    at TypeScriptParserMixin.parseParenAndDistinguishExpression (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11701:28)
+    at TypeScriptParserMixin.parseExprAtom (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11357:23)
+    at TypeScriptParserMixin.parseExprAtom (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:4780:20)
+    at TypeScriptParserMixin.parseExprSubscripts (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11102:23)
+    at TypeScriptParserMixin.parseUpdate (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11087:21)
+    at TypeScriptParserMixin.parseMaybeUnary (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11067:23)
+    at TypeScriptParserMixin.parseMaybeUnary (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:9858:18)
+    at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10920:61)
+    at TypeScriptParserMixin.parseExprOpBaseRightExpr (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11007:34)
+    at TypeScriptParserMixin.parseExprOpRightExpr (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11002:21)
+    at TypeScriptParserMixin.parseExprOp (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10968:27)
+    at TypeScriptParserMixin.parseExprOp (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:9327:18)
+    at TypeScriptParserMixin.parseExprOps (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10929:17)
+    at TypeScriptParserMixin.parseMaybeConditional (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10902:23)
+    at TypeScriptParserMixin.parseMaybeAssign (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10852:21)
+    at TypeScriptParserMixin.parseMaybeAssign (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:9807:20)
+    at TypeScriptParserMixin.parseExpressionBase (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10805:23)
+    at E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10801:39
+    at TypeScriptParserMixin.allowInAnd (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:12455:12)
+    at TypeScriptParserMixin.parseExpression (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10801:17)
+    at TypeScriptParserMixin.jsxParseExpressionContainer (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:4648:31)
+    at TypeScriptParserMixin.jsxParseElementAt (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:4727:36)
+    at TypeScriptParserMixin.jsxParseElement (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:4765:17)
+    at TypeScriptParserMixin.parseExprAtom (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:4775:19)
+    at TypeScriptParserMixin.parseExprSubscripts (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11102:23)
+    at TypeScriptParserMixin.parseUpdate (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11087:21)
+    at TypeScriptParserMixin.parseMaybeUnary (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:11067:23)
+    at TypeScriptParserMixin.parseMaybeUnary (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:9858:18)
+    at TypeScriptParserMixin.parseMaybeUnaryOrPrivate (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10920:61)
+    at TypeScriptParserMixin.parseExprOps (E:\happy\mobile\node_modules\@babel\parser\lib\index.js:10925:23)
+[7m[31m[1m ERROR [22m[39m[27m [Error: TransformError SyntaxError: E:\happy\mobile\src\screens\HomeScreen.tsx: Expected corresponding JSX closing tag for <View>. (214:6)
+
+[0m [90m 212 |[39m           [33m<[39m[33m/[39m[33mView[39m[33m>[39m
+ [90m 213 |[39m         [33m<[39m[33m/[39m[33mView[39m[33m>[39m
+[31m[1m>[22m[39m[90m 214 |[39m       [33m<[39m[33m/[39m[33mModal[39m[33m>[39m
+ [90m     |[39m       [31m[1m^[22m[39m
+ [90m 215 |[39m     [33m<[39m[33m/[39m[33mSafeAreaView[39m[33m>[39m
+ [90m 216 |[39m   )
+ [90m 217 |[39m }[0m]
+[1mAndroid[22m [0m[2mnode_modules\expo\[22m[0m[1mAppEntry.js[22m [47m[37m░░░░░░░░░░░░░░░░[39m[49m[1m  0.0% [22m[2m(0/1)[22m
+[32m[1mAndroid[22m Bundled [39m[2m32ms[22m[0m[2m node_modules\expo\AppEntry.js (1 module)[22m[0m
+[7m[33m[1m WARN [22m[39m[27m The app is running using the Legacy Architecture. The Legacy Architecture is deprecated and will be removed in a future version of React Native. Please consider migrating to the New Architecture. For more information, please see https://reactnative.dev/blog/2024/10/23/the-new-architecture-is-here
+[7m[33m[1m WARN [22m[39m[27m SafeAreaView has been deprecated and will be removed in a future release. Please use 'react-native-safe-area-context' instead. See https://github.com/th3rdwave/react-native-safe-area-context

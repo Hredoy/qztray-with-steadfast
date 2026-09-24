@@ -1,0 +1,345 @@
+<?php
+
+namespace App\Http\Controllers\API\Mobile;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\InvoiceController as WebInvoiceController;
+use App\Models\BusinessSetting;
+use App\Models\Invoice;
+use App\Services\DirectPrintService;
+use App\Services\IdGenerateService;
+use App\Services\InvoicePrintPdfService;
+use App\Services\CarrybeeCourierService;
+use App\Services\PathaoCourierService;
+use App\Services\WhatsAppFreeService;
+use App\Support\MobileData;
+use Illuminate\Http\Request;
+use SabitAhmad\SteadFast\DTO\OrderRequest;
+use SabitAhmad\SteadFast\Exceptions\SteadfastException;
+use SabitAhmad\SteadFast\SteadFast;
+
+class InvoiceApiController extends Controller
+{
+    public function index(Request $request)
+    {
+        $q = $request->string('q')->toString();
+
+        $invoices = Invoice::query()
+            ->when($q, function ($query) use ($q) {
+                $query->where(function ($sub) use ($q) {
+                    $sub->where('invoice_id', 'like', "%{$q}%")
+                        ->orWhere('stead_fast_id', 'like', "%{$q}%")
+                        ->orWhere('name', 'like', "%{$q}%")
+                        ->orWhere('phone', 'like', "%{$q}%");
+                });
+            })
+            ->latest('id')
+            ->paginate((int) $request->integer('per_page', 15))
+            ->withQueryString();
+
+        return response()->json([
+            'data' => $invoices->getCollection()->map(fn (Invoice $invoice) => MobileData::invoice($invoice, $request->bearerToken()))->values(),
+            'meta' => MobileData::pagination($invoices),
+            'total_invoice_sum' => (float) Invoice::sum('total'),
+        ]);
+    }
+
+    public function store(Request $request, IdGenerateService $idGenerateService)
+    {
+        $data = $this->validated($request);
+        $data['invoice_id'] = $idGenerateService->generateNextSaleInvoiceNo();
+
+        if ((int) $request->delivery_type === 1) {
+            $data['cod'] = 0;
+        }
+
+        $invoice = Invoice::create($data);
+
+        return response()->json([
+            'message' => 'Invoice created successfully. Choose a courier to book delivery.',
+            'data' => MobileData::invoice($invoice, $request->bearerToken()),
+        ], 201);
+    }
+
+    public function show(Request $request, Invoice $invoice, WhatsAppFreeService $whatsAppFreeService)
+    {
+        $invoice->load(['customer', 'orderNote']);
+
+        $whatsappSettings = BusinessSetting::where('key', 'whatsapp')->first();
+        $waLink = null;
+
+        if ($whatsappSettings && $whatsappSettings->value) {
+            $waData = $whatsappSettings->value;
+            $waLink = $whatsAppFreeService->deliveryLink(
+                deliveryPhone: $waData['delivery_man_phone'] ?? '',
+                message: $waData['delivery_man_message'] ?? ''
+            );
+        }
+
+        return response()->json([
+            'data' => MobileData::invoice($invoice, $request->bearerToken()),
+            'whatsapp_link' => $waLink,
+        ]);
+    }
+
+    public function update(Request $request, Invoice $invoice)
+    {
+        $data = $this->validated($request);
+
+        if ((int) $request->delivery_type === 1) {
+            $data['cod'] = 0;
+        }
+
+        $invoice->update($data);
+
+        return response()->json([
+            'message' => 'Invoice updated successfully.',
+            'data' => MobileData::invoice($invoice->fresh(), $request->bearerToken()),
+        ]);
+    }
+
+    public function destroy(Invoice $invoice)
+    {
+        $invoice->delete();
+
+        return response()->json(['message' => 'Invoice deleted successfully.']);
+    }
+
+    public function bookSteadfast(Request $request, Invoice $invoice, SteadFast $steadfast)
+    {
+        if ($invoice->stead_fast_id) {
+            return response()->json(['message' => 'Steadfast order already created: '.$invoice->stead_fast_id], 422);
+        }
+
+        try {
+            $this->bookSteadfastInternal($invoice, $steadfast);
+        } catch (SteadfastException $e) {
+            return response()->json(['message' => 'Steadfast booking failed: '.$e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Steadfast order created: '.$invoice->stead_fast_id,
+            'data' => MobileData::invoice($invoice->fresh(), $request->bearerToken()),
+        ]);
+    }
+
+    public function pathaoCities(PathaoCourierService $pathao)
+    {
+        return response()->json(['data' => $pathao->cities()]);
+    }
+
+    public function pathaoZones(int $cityId, PathaoCourierService $pathao)
+    {
+        return response()->json(['data' => $pathao->zones($cityId)]);
+    }
+
+    public function pathaoAreas(int $zoneId, PathaoCourierService $pathao)
+    {
+        return response()->json(['data' => $pathao->areas($zoneId)]);
+    }
+
+    public function bookPathao(Request $request, Invoice $invoice, PathaoCourierService $pathao)
+    {
+        if ($invoice->pathao_consignment_id) {
+            return response()->json(['message' => 'Pathao order already created: '.$invoice->pathao_consignment_id], 422);
+        }
+
+        $data = $request->validate([
+            'recipient_city' => ['required', 'integer'],
+            'recipient_zone' => ['required', 'integer'],
+            'recipient_area' => ['nullable', 'integer'],
+            'item_weight' => ['required', 'numeric', 'min:0.1'],
+            'item_description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $storeId = $pathao->storeId();
+
+        if (! $storeId) {
+            return response()->json(['message' => 'Pathao Store ID is not configured.'], 422);
+        }
+
+        try {
+            $result = $pathao->createOrder([
+                'store_id' => $storeId,
+                'merchant_order_id' => $invoice->invoice_id,
+                'recipient_name' => $invoice->name,
+                'recipient_phone' => $invoice->phone,
+                'recipient_address' => $invoice->address,
+                'recipient_city' => $data['recipient_city'],
+                'recipient_zone' => $data['recipient_zone'],
+                'recipient_area' => $data['recipient_area'] ?? null,
+                'delivery_type' => 48,
+                'item_type' => 2,
+                'special_instruction' => $invoice->notes ?? 'Handle with care',
+                'item_quantity' => 1,
+                'item_weight' => $data['item_weight'],
+                'item_description' => $data['item_description'] ?? $invoice->instruction,
+                'amount_to_collect' => (float) $invoice->cod,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Pathao booking failed: '.$e->getMessage()], 422);
+        }
+
+        if (! $result['consignment_id']) {
+            return response()->json(['message' => 'Pathao booking failed. Please try again.'], 422);
+        }
+
+        $invoice->pathao_consignment_id = $result['consignment_id'];
+        $invoice->courier = 'pathao';
+        $invoice->delivery_status = $result['order_status'];
+        $invoice->delivery_status_checked_at = now();
+        $invoice->pathao_meta = [
+            'city' => $data['recipient_city'],
+            'zone' => $data['recipient_zone'],
+            'area' => $data['recipient_area'] ?? null,
+            'delivery_fee' => $result['delivery_fee'],
+        ];
+        $invoice->save();
+
+        return response()->json([
+            'message' => 'Pathao order created: '.$invoice->pathao_consignment_id,
+            'data' => MobileData::invoice($invoice->fresh(), $request->bearerToken()),
+        ]);
+    }
+
+    public function carrybeeCities(CarrybeeCourierService $carrybee)
+    {
+        return response()->json(['data' => $carrybee->cities()]);
+    }
+
+    public function carrybeeZones(int $cityId, CarrybeeCourierService $carrybee)
+    {
+        return response()->json(['data' => $carrybee->zones($cityId)]);
+    }
+
+    public function carrybeeAreas(int $cityId, int $zoneId, CarrybeeCourierService $carrybee)
+    {
+        return response()->json(['data' => $carrybee->areas($cityId, $zoneId)]);
+    }
+
+    public function bookCarrybee(Request $request, Invoice $invoice, CarrybeeCourierService $carrybee)
+    {
+        if ($invoice->carrybee_consignment_id) {
+            return response()->json(['message' => 'Carrybee order already created: '.$invoice->carrybee_consignment_id], 422);
+        }
+
+        $data = $request->validate([
+            'recipient_city' => ['required', 'integer'],
+            'recipient_zone' => ['required', 'integer'],
+            'recipient_area' => ['nullable', 'integer'],
+            'item_weight' => ['required', 'integer', 'min:1', 'max:25000'],
+            'item_description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $storeId = $carrybee->storeId();
+
+        if (! $storeId) {
+            return response()->json(['message' => 'Carrybee Store ID is not configured.'], 422);
+        }
+
+        try {
+            $result = $carrybee->createOrder([
+                'store_id' => $storeId,
+                'merchant_order_id' => $invoice->invoice_id,
+                'delivery_type' => 1,
+                'product_type' => 1,
+                'recipient_name' => $invoice->name,
+                'recipient_phone' => $invoice->phone,
+                'recipient_address' => $invoice->address,
+                'city_id' => $data['recipient_city'],
+                'zone_id' => $data['recipient_zone'],
+                'area_id' => $data['recipient_area'] ?? null,
+                'special_instruction' => $invoice->notes ?? 'Handle with care',
+                'product_description' => $data['item_description'] ?? $invoice->instruction,
+                'item_weight' => $data['item_weight'],
+                'item_quantity' => 1,
+                'collectable_amount' => (int) $invoice->cod,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Carrybee booking failed: '.$e->getMessage()], 422);
+        }
+
+        if (! $result['consignment_id']) {
+            return response()->json(['message' => 'Carrybee booking failed. Please try again.'], 422);
+        }
+
+        $invoice->carrybee_consignment_id = $result['consignment_id'];
+        $invoice->courier = 'carrybee';
+        $invoice->delivery_status_checked_at = now();
+        $invoice->carrybee_meta = [
+            'city' => $data['recipient_city'],
+            'zone' => $data['recipient_zone'],
+            'area' => $data['recipient_area'] ?? null,
+            'delivery_fee' => $result['delivery_fee'],
+            'cod_fee' => $result['cod_fee'],
+        ];
+        $invoice->save();
+
+        return response()->json([
+            'message' => 'Carrybee order created: '.$invoice->carrybee_consignment_id,
+            'data' => MobileData::invoice($invoice->fresh(), $request->bearerToken()),
+        ]);
+    }
+
+    public function directPrint(Request $request, Invoice $invoice, DirectPrintService $printer, WebInvoiceController $webInvoiceController)
+    {
+        return $webInvoiceController->directPrint($request, $invoice, $printer);
+    }
+
+    public function packagingSlipPdf(Invoice $invoice, WebInvoiceController $webInvoiceController, InvoicePrintPdfService $pdfService)
+    {
+        return $webInvoiceController->packagingSlipPdf($invoice, $pdfService);
+    }
+
+    public function instructionPdf(Invoice $invoice, WebInvoiceController $webInvoiceController)
+    {
+        return $webInvoiceController->instructionPdf($invoice, app(\App\Services\ParseInstructionService::class));
+    }
+
+    public function combinedReceiptPdf(Invoice $invoice, WebInvoiceController $webInvoiceController)
+    {
+        return $webInvoiceController->combinedReceiptPdf($invoice);
+    }
+
+    public function logoPdf(Invoice $invoice, WebInvoiceController $webInvoiceController)
+    {
+        return $webInvoiceController->logoPdf($invoice);
+    }
+
+    private function bookSteadfastInternal(Invoice $invoice, SteadFast $steadfast): void
+    {
+        $order = new OrderRequest(
+            invoice: $invoice->invoice_id,
+            recipient_name: $invoice->name,
+            recipient_phone: $invoice->phone,
+            recipient_address: $invoice->address,
+            cod_amount: $invoice->cod,
+            note: $invoice->notes ?? 'Handle with care'
+        );
+
+        $response = $steadfast->createOrder($order);
+
+        if ($response->status) {
+            $invoice->stead_fast_id = $response->consignment['consignment_id'];
+            $invoice->courier = 'steadfast';
+            $invoice->save();
+        }
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate([
+            'customer_id' => ['nullable', 'exists:customers,id'],
+            'order_note_id' => ['nullable', 'exists:order_notes,id'],
+            'wgt' => ['nullable', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:255'],
+            'address' => ['required', 'string', 'max:255'],
+            'delivery_type' => ['required', 'in:1,2'],
+            'cod' => ['nullable', 'numeric', 'min:0'],
+            'total' => ['required', 'numeric', 'min:0'],
+            'instruction' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+        ]);
+    }
+}

@@ -50,7 +50,12 @@ class ProductController extends Controller
 
     public function index(): Response
     {
-        $products = Product::with('variants')
+        $products = Product::with([
+            'variants.purchaseImportItems' => fn ($query) => $query
+                ->whereHas('purchaseImport', fn ($importQuery) => $importQuery->where('status', 'confirmed'))
+                ->with('purchaseImport')
+                ->latest('id'),
+        ])
             ->latest()
             ->get()
             ->map(fn ($p) => [
@@ -58,6 +63,7 @@ class ProductController extends Controller
                 'name' => $p->name,
                 'sku' => $p->sku,
                 'total_stock' => $p->variants->sum('stock'),
+                'total_purchased' => $p->variants->sum(fn ($v) => $v->purchaseImportItems->sum('quantity')),
                 'variants' => $p->variants->map(fn ($v) => [
                     'id' => $v->id,
                     'variant_name' => $v->variant_name,
@@ -65,6 +71,27 @@ class ProductController extends Controller
                     'cost_price' => $v->cost_price,
                     'sale_price' => $v->sale_price,
                     'stock' => $v->stock,
+                    'total_purchased' => $v->purchaseImportItems->sum('quantity'),
+                    'price_details' => $v->purchaseImportItems
+                        ->groupBy(fn ($item) => number_format((float) $item->unit_cost, 2, '.', ''))
+                        ->map(fn ($items, $unitCost) => [
+                            'unit_cost' => (float) $unitCost,
+                            'sale_price' => (float) $v->sale_price,
+                            'quantity' => $items->sum('quantity'),
+                            'total_cost' => $items->sum('total_cost'),
+                            'records' => $items->take(5)->map(fn ($item) => [
+                                'id' => $item->id,
+                                'purchase_import_id' => $item->purchase_import_id,
+                                'invoice_number' => $item->purchaseImport?->invoice_number,
+                                'supplier' => $item->purchaseImport?->supplier,
+                                'quantity' => $item->quantity,
+                                'unit_cost' => $item->unit_cost,
+                                'total_cost' => $item->total_cost,
+                                'created_at' => $item->created_at?->format('Y-m-d'),
+                            ])->values(),
+                        ])
+                        ->sortByDesc('unit_cost')
+                        ->values(),
                 ]),
             ]);
 

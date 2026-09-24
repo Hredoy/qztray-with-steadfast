@@ -30,7 +30,7 @@ watch(
     <div class="grid gap-4 md:grid-cols-2">
         <div class="md:col-span-2">
             <label class="mb-1 block text-sm font-medium">Customer</label>
-            <select v-model="form.customer_id" class="w-full rounded-lg border p-2">
+            <select v-model="form.customer_id" class="w-full rounded-lg border bg-background p-2 text-foreground">
                 <option value="">Find or create by phone</option>
                 <option v-for="customer in customers" :key="customer.id" :value="customer.id">
                     {{ customer.name }} - {{ customer.phone }}

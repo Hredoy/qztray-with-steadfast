@@ -1,0 +1,84 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: happy-app
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: https://vamiro.shop
+      ASSET_URL: https://vamiro.shop
+      DB_CONNECTION: mysql
+      DB_HOST: host.docker.internal
+      DB_PORT: 3306
+      DB_DATABASE: happy
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      DIRECT_PRINT_PRINTER: "Xprinter XP-T361U"
+      LINUX_PRINT_COMMAND: lp
+      CUPS_SERVER: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    ports:
+      - "8084:80"
+    volumes:
+      - storage_data:/var/www/html/storage
+
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: happy-queue
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: https://vamiro.shop
+      ASSET_URL: https://vamiro.shop
+      DB_CONNECTION: mysql
+      DB_HOST: host.docker.internal
+      DB_PORT: 3306
+      DB_DATABASE: happy
+      DB_USERNAME: root
+      DB_PASSWORD: ""
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      DIRECT_PRINT_PRINTER: "Xprinter XP-T361U"
+      LINUX_PRINT_COMMAND: lp
+      CUPS_SERVER: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - app
+    restart: unless-stopped
+    # 'prints' is intentionally excluded here: the physical printer is attached to the
+    # Windows host, so print jobs are processed by a native worker (scripts/print-queue-worker.bat)
+    # instead of from inside this Linux container.
+    command: php artisan queue:work database --queue=default --tries=1 --timeout=120
+    volumes:
+      - storage_data:/var/www/html/storage
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: happy-tunnel
+    depends_on:
+      - app
+    command: tunnel --config /etc/cloudflared/config.yml run
+    restart: unless-stopped
+    volumes:
+      - ./docker/cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - C:\Users\Hridoy\.cloudflared\25cdcd8f-3906-4e30-b78d-d4271cf7f58a.json:/etc/cloudflared/25cdcd8f-3906-4e30-b78d-d4271cf7f58a.json:ro
+
+volumes:
+  storage_data:

@@ -1,0 +1,119 @@
+export type User = {
+  id: number
+  name: string
+  email: string
+  email_verified_at?: string | null
+  two_factor_enabled?: boolean
+}
+
+export type Address = {
+  id?: number
+  address: string
+}
+
+export type Customer = {
+  id: number
+  name: string
+  phone: string
+  addresses: Address[]
+  totals?: {
+    spend: number
+    paid: number
+    due: number
+  }
+  recent_order_notes?: OrderNote[]
+  recent_invoices?: Invoice[]
+}
+
+export type OrderNote = {
+  id: number
+  customer_id?: number | null
+  invoice_id?: number | null
+  name: string
+  phone: string
+  address: string
+  product_list: string
+  paid: number
+  due: number
+  total: number
+  customer?: Customer | null
+  invoice?: Invoice | null
+}
+
+export type Invoice = {
+  id: number
+  customer_id?: number | null
+  order_note_id?: number | null
+  invoice_id: string
+  stead_fast_id?: string | null
+  wgt?: string | null
+  name: string
+  phone: string
+  address: string
+  cod: number
+  delivery_type: number
+  total: number
+  instruction?: string | null
+  notes?: string | null
+  customer?: Customer | null
+  order_note?: OrderNote | null
+  print_urls: {
+    packaging_slip: string
+    instruction_pdf: string
+    combined_receipt: string
+    logo_pdf: string
+  }
+}
+
+export type ProductVariant = {
+  id: number
+  product_id: number
+  variant_name?: string | null
+  sku?: string | null
+  cost_price: number
+  sale_price: number
+  stock: number
+  product_name?: string
+  label?: string
+}
+
+export type Product = {
+  id: number
+  name: string
+  sku?: string | null
+  description?: string | null
+  total_stock: number
+  variants: ProductVariant[]
+}
+
+export type PurchaseImportItem = {
+  id: number
+  product_id?: number | null
+  product_variant_id?: number | null
+  product_name: string
+  variant_name?: string | null
+  sku?: string | null
+  quantity: number
+  unit_cost: number
+  total_cost: number
+}
+
+export type PurchaseImport = {
+  id: number
+  original_filename: string
+  supplier?: string | null
+  invoice_number?: string | null
+  invoice_date?: string | null
+  total_amount: number
+  status: string
+  created_at?: string
+  items?: PurchaseImportItem[]
+  items_count?: number
+}
+
+export type PaginationMeta = {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+}

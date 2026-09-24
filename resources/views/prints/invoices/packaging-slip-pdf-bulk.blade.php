@@ -25,13 +25,14 @@
     <div class="slip-page">
         @include('prints.invoices.packaging-slip-pdf', [
             'invoice' => $s['invoice'],
+            'courier' => $s['courier'],
+            'recipient' => $s['recipient'],
             'qrBase64' => $s['qrBase64'],
             'barcodeBase64' => $s['barcodeBase64'],
             'barcodeText' => $s['barcodeText'],
-            'brandLogo' => $brandLogo,
-            'miniLogo' => $miniLogo,
-            'packLogo' => $packLogo,
-            'courierLogo' => $courierLogo,
+            'brandLogo' => $s['brandLogo'],
+            'miniLogo' => $s['miniLogo'],
+            'packLogo' => $s['packLogo'],
         ])
     </div>
 @endforeach

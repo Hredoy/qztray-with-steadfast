@@ -1,0 +1,7 @@
+tunnel: 25cdcd8f-3906-4e30-b78d-d4271cf7f58a
+credentials-file: /etc/cloudflared/25cdcd8f-3906-4e30-b78d-d4271cf7f58a.json
+
+ingress:
+  - hostname: vamiro.shop
+    service: http://app:80
+  - service: http_status:404
