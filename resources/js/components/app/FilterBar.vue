@@ -23,9 +23,15 @@ function apply() {
     router.get(location.pathname, { ...keep, ...next }, { preserveState: true, preserveScroll: true, replace: true });
 }
 let timer: ReturnType<typeof setTimeout> | undefined;
-const applySoon = () => { clearTimeout(timer); timer = setTimeout(() => !composing.value && apply(), 300); };
+const applySoon = () => { clearTimeout(timer); timer = setTimeout(() => { timer = undefined; if (!composing.value) apply(); }, 300); };
 onBeforeUnmount(() => clearTimeout(timer));
-watch(() => props.filters, (f) => { Object.keys(state).forEach((k) => delete state[k]); Object.assign(state, f); });
+const norm = (f?: FilterValues) => JSON.stringify(Object.entries(f ?? {}).filter(([, v]) => v).sort(([a], [b]) => a.localeCompare(b)));
+// Resync only when idle (no pending debounce, no IME composition) and the values truly differ; never calls apply().
+watch(() => props.filters, (f) => {
+    if (timer !== undefined || composing.value || norm(f) === norm(state)) return;
+    Object.keys(state).forEach((k) => delete state[k]);
+    Object.assign(state, f);
+});
 const toggle = (key: string, value: string) => { state[key] = state[key] === value ? undefined : value; apply(); };
 const clear = () => { Object.keys(state).forEach((k) => delete state[k]); apply(); };
 const ring = 'focus-visible:ring-primary/70';
