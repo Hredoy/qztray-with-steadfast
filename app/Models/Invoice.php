@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Invoice extends Model
 {
+    /**
+     * Delivery statuses that mean the courier finished the drop-off (fully or partially).
+     */
+    private const DELIVERED_STATUSES = ['delivered', 'partial_delivered'];
+
     protected $fillable = [
         'customer_id',
         'order_note_id',
@@ -27,6 +32,8 @@ class Invoice extends Model
         'address',
         'cod',
         'delivery_type',
+        'payment_method',
+        'cash_account_id',
         'total',
         'instruction',
         'notes',
@@ -49,8 +56,35 @@ class Invoice extends Model
         return $this->belongsTo(OrderNote::class);
     }
 
+    public function cashAccount(): BelongsTo
+    {
+        return $this->belongsTo(CashAccount::class);
+    }
+
     public function printJobs(): HasMany
     {
         return $this->hasMany(PrintJob::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::updated(function (Invoice $invoice) {
+            if (! $invoice->wasChanged('delivery_status')) {
+                return;
+            }
+
+            if (! in_array($invoice->delivery_status, self::DELIVERED_STATUSES, true)) {
+                return;
+            }
+
+            $orderNote = $invoice->orderNote;
+
+            if ($orderNote && (float) $orderNote->due > 0) {
+                $orderNote->update([
+                    'paid' => $orderNote->total,
+                    'due' => 0,
+                ]);
+            }
+        });
     }
 }

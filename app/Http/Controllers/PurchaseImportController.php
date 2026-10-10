@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\PurchaseCost;
 use App\Models\PurchaseImport;
 use App\Models\PurchaseImportItem;
+use App\Models\Supplier;
 use App\Services\GeminiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,13 +55,24 @@ class PurchaseImportController extends Controller
 
         $extracted = $gemini->extractInvoice($pdfBase64);
 
+        $supplierId = null;
+        $supplierName = trim($extracted['supplier'] ?? '');
+
+        if ($supplierName !== '') {
+            $supplierId = Supplier::firstOrCreate(['name' => $supplierName])->id;
+        }
+
+        $totalAmount = (float) ($extracted['total_amount'] ?? 0);
+
         // Save as pending import
         $import = PurchaseImport::create([
             'original_filename' => $file->getClientOriginalName(),
             'supplier' => $extracted['supplier'] ?? null,
+            'supplier_id' => $supplierId,
             'invoice_date' => $extracted['invoice_date'] ?? null,
             'invoice_number' => $extracted['invoice_number'] ?? null,
-            'total_amount' => $extracted['total_amount'] ?? 0,
+            'total_amount' => $totalAmount,
+            'due' => $totalAmount,
             'raw_extracted' => $extracted,
             'status' => 'pending',
         ]);
@@ -81,16 +94,19 @@ class PurchaseImportController extends Controller
 
     public function show(PurchaseImport $purchaseImport): Response
     {
-        $purchaseImport->load('items');
+        $purchaseImport->load('items', 'purchaseCosts');
 
         return Inertia::render('PurchaseImport/Show', [
             'purchaseImport' => [
                 'id' => $purchaseImport->id,
                 'original_filename' => $purchaseImport->original_filename,
                 'supplier' => $purchaseImport->supplier,
+                'supplier_id' => $purchaseImport->supplier_id,
                 'invoice_number' => $purchaseImport->invoice_number,
                 'invoice_date' => $purchaseImport->invoice_date?->format('Y-m-d'),
                 'total_amount' => $purchaseImport->total_amount,
+                'amount_paid' => $purchaseImport->amount_paid,
+                'due' => $purchaseImport->due,
                 'status' => $purchaseImport->status,
                 'items' => $purchaseImport->items->map(fn ($item) => [
                     'id' => $item->id,
@@ -101,8 +117,43 @@ class PurchaseImportController extends Controller
                     'unit_cost' => $item->unit_cost,
                     'total_cost' => $item->total_cost,
                 ]),
+                'purchase_costs' => $purchaseImport->purchaseCosts->map(fn ($cost) => [
+                    'id' => $cost->id,
+                    'type' => $cost->type,
+                    'amount' => $cost->amount,
+                    'notes' => $cost->notes,
+                ]),
             ],
+            'costTypes' => PurchaseCost::TYPES,
         ]);
+    }
+
+    public function storeCost(Request $request, PurchaseImport $purchaseImport)
+    {
+        $data = $request->validate([
+            'type' => ['required', 'string', 'in:'.implode(',', PurchaseCost::TYPES)],
+            'amount' => ['required', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $purchaseImport->purchaseCosts()->create($data);
+
+        if ($purchaseImport->status === 'confirmed') {
+            $purchaseImport->applyLandedCosts();
+        }
+
+        return back()->with('success', 'Landed cost added.');
+    }
+
+    public function destroyCost(PurchaseImport $purchaseImport, PurchaseCost $cost)
+    {
+        $cost->delete();
+
+        if ($purchaseImport->status === 'confirmed') {
+            $purchaseImport->applyLandedCosts();
+        }
+
+        return back()->with('success', 'Landed cost removed.');
     }
 
     /**
@@ -178,6 +229,8 @@ class PurchaseImportController extends Controller
             } // end foreach item
 
             $purchaseImport->update(['status' => 'confirmed']);
+
+            $purchaseImport->applyLandedCosts();
         });
 
         return redirect()->route('purchase-imports.index')

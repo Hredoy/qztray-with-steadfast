@@ -16,6 +16,7 @@ import {
   LoadingCard,
   Screen,
   SectionTitle,
+  SelectField,
   StatGrid,
 } from '../components'
 import { ThemeColors, useTheme } from '../theme'
@@ -30,7 +31,16 @@ import type {
   ProductVariant,
   PurchaseImport,
   PurchaseImportItem,
+  SelectOption,
 } from '../types'
+
+function customerToOption(customer: Customer): SelectOption {
+  return {
+    value: String(customer.id),
+    label: customer.name,
+    subtitle: customer.phone,
+  }
+}
 
 type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'products' | 'imports' | 'settings'
 
@@ -48,6 +58,21 @@ const menuItems: Array<{ key: TabKey; label: string; icon: MenuIconName; descrip
 
 function money(value: number | undefined) {
   return `${(value ?? 0).toFixed(2)} Tk`
+}
+
+function courierLabel(invoice: Invoice) {
+  if (invoice.courier === 'steadfast') return 'Steadfast'
+  if (invoice.courier === 'pathao') return 'Pathao'
+  if (invoice.courier === 'carrybee') return 'Carrybee'
+  return 'Not booked'
+}
+
+function trackingId(invoice: Invoice) {
+  return invoice.stead_fast_id || invoice.pathao_consignment_id || invoice.carrybee_consignment_id || null
+}
+
+function isBooked(invoice: Invoice) {
+  return Boolean(invoice.stead_fast_id || invoice.pathao_consignment_id || invoice.carrybee_consignment_id)
 }
 
 export function HomeScreen() {
@@ -476,9 +501,37 @@ function OrderNotesModule({ token }: { token: string }) {
     paid: '',
     due: '',
   })
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
+  const [customerOptions, setCustomerOptions] = useState<SelectOption[]>([])
+  const [customerLoading, setCustomerLoading] = useState(false)
+  const [customerMap, setCustomerMap] = useState<Record<string, Customer>>({})
 
   const resetForm = () => {
     setForm({ id: 0, customer_id: '', name: '', phone: '', address: '', product_list: '', paid: '', due: '' })
+    setSelectedCustomer(null)
+  }
+
+  const searchCustomers = async (q: string) => {
+    setCustomerLoading(true)
+    try {
+      const result = await apiRequest<{ data: Customer[] }>(`/customers?q=${encodeURIComponent(q)}`, { token })
+      setCustomerOptions(result.data.map(customerToOption))
+      setCustomerMap(Object.fromEntries(result.data.map((customer) => [String(customer.id), customer])))
+    } finally {
+      setCustomerLoading(false)
+    }
+  }
+
+  const selectCustomer = (option: SelectOption) => {
+    const customer = customerMap[option.value]
+    setForm((old) => ({
+      ...old,
+      customer_id: option.value,
+      name: customer?.name ?? old.name,
+      phone: customer?.phone ?? old.phone,
+      address: customer?.addresses[0]?.address ?? old.address,
+    }))
+    setSelectedCustomer(customer ?? null)
   }
 
   const openCreate = () => {
@@ -544,6 +597,7 @@ function OrderNotesModule({ token }: { token: string }) {
         paid: String(note.paid),
         due: String(note.due),
       })
+      setSelectedCustomer(note.customer ?? null)
       setModalVisible(true)
     } catch (error) {
       toast.error('Load failed', error instanceof Error ? error.message : 'Try again.')
@@ -600,7 +654,17 @@ function OrderNotesModule({ token }: { token: string }) {
       )}
 
       <AppModal visible={modalVisible} title={form.id ? 'Edit Order Note' : 'New Order Note'} onClose={closeModal}>
-        <Input label="Customer ID" value={form.customer_id} onChangeText={(value) => setForm((old) => ({ ...old, customer_id: value }))} keyboardType="numeric" />
+        <SelectField
+          label="Customer"
+          placeholder="Search by name or phone…"
+          value={selectedCustomer ? customerToOption(selectedCustomer) : null}
+          options={customerOptions}
+          loading={customerLoading}
+          remote
+          onOpen={() => searchCustomers('')}
+          onQueryChange={searchCustomers}
+          onSelect={selectCustomer}
+        />
         <Input label="Name" value={form.name} onChangeText={(value) => setForm((old) => ({ ...old, name: value }))} />
         <Input label="Phone" value={form.phone} onChangeText={(value) => setForm((old) => ({ ...old, phone: value }))} keyboardType="phone-pad" />
         <Input label="Address" value={form.address} onChangeText={(value) => setForm((old) => ({ ...old, address: value }))} multiline />
@@ -625,7 +689,7 @@ function InvoicesModule({ token }: { token: string }) {
     id: 0,
     customer_id: '',
     order_note_id: '',
-    wgt: '0.5',
+    wgt: '0.1',
     name: '',
     phone: '',
     address: '',
@@ -635,13 +699,17 @@ function InvoicesModule({ token }: { token: string }) {
     instruction: '',
     notes: '',
   })
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
+  const [customerOptions, setCustomerOptions] = useState<SelectOption[]>([])
+  const [customerLoading, setCustomerLoading] = useState(false)
+  const [customerMap, setCustomerMap] = useState<Record<string, Customer>>({})
 
   const resetForm = () => {
     setForm({
       id: 0,
       customer_id: '',
       order_note_id: '',
-      wgt: '0.5',
+      wgt: '0.1',
       name: '',
       phone: '',
       address: '',
@@ -651,6 +719,30 @@ function InvoicesModule({ token }: { token: string }) {
       instruction: '',
       notes: '',
     })
+    setSelectedCustomer(null)
+  }
+
+  const searchCustomers = async (q: string) => {
+    setCustomerLoading(true)
+    try {
+      const result = await apiRequest<{ data: Customer[] }>(`/customers?q=${encodeURIComponent(q)}`, { token })
+      setCustomerOptions(result.data.map(customerToOption))
+      setCustomerMap(Object.fromEntries(result.data.map((customer) => [String(customer.id), customer])))
+    } finally {
+      setCustomerLoading(false)
+    }
+  }
+
+  const selectCustomer = (option: SelectOption) => {
+    const customer = customerMap[option.value]
+    setForm((old) => ({
+      ...old,
+      customer_id: option.value,
+      name: customer?.name ?? old.name,
+      phone: customer?.phone ?? old.phone,
+      address: customer?.addresses[0]?.address ?? old.address,
+    }))
+    setSelectedCustomer(customer ?? null)
   }
 
   const populateForm = (invoice: Invoice) => {
@@ -658,7 +750,7 @@ function InvoicesModule({ token }: { token: string }) {
       id: invoice.id,
       customer_id: invoice.customer_id ? String(invoice.customer_id) : '',
       order_note_id: invoice.order_note_id ? String(invoice.order_note_id) : '',
-      wgt: invoice.wgt ?? '0.5',
+      wgt: invoice.wgt ?? '0.1',
       name: invoice.name,
       phone: invoice.phone,
       address: invoice.address,
@@ -668,6 +760,7 @@ function InvoicesModule({ token }: { token: string }) {
       instruction: invoice.instruction ?? '',
       notes: invoice.notes ?? '',
     })
+    setSelectedCustomer(invoice.customer ?? null)
   }
 
   const openCreate = () => {
@@ -719,12 +812,16 @@ function InvoicesModule({ token }: { token: string }) {
     try {
       if (form.id) {
         await apiRequest(`/invoices/${form.id}`, { token, method: 'PUT', body: payload })
+        closeModal()
+        await load()
+        toast.success('Invoice saved', 'Invoice updated successfully.')
       } else {
-        await apiRequest('/invoices', { token, method: 'POST', body: payload })
+        const result = await apiRequest<{ data: Invoice }>('/invoices', { token, method: 'POST', body: payload })
+        closeModal()
+        await load()
+        toast.success('Invoice created', 'Choose a courier to book delivery.')
+        openCourier(result.data)
       }
-      closeModal()
-      await load()
-      toast.success('Invoice saved', 'Invoice updated successfully.')
     } catch (error) {
       toast.error('Save failed', error instanceof Error ? error.message : 'Try again.')
     }
@@ -763,16 +860,16 @@ function InvoicesModule({ token }: { token: string }) {
     }
   }
 
-  const book = async (id: number) => {
+  const refreshTracking = async (id: number) => {
     try {
-      const result = await apiRequest<{ data?: Invoice }>(`/invoices/${id}/steadfast`, { token, method: 'POST' })
-      if (result.data && selectedInvoice?.id === id) {
+      const result = await apiRequest<{ data: Invoice }>(`/invoices/${id}/refresh-tracking`, { token, method: 'POST' })
+      if (selectedInvoice?.id === id) {
         setSelectedInvoice(result.data)
       }
       await load()
-      toast.success('Courier booked', 'Steadfast booking completed.')
+      toast.success('Status refreshed', result.data.delivery_status ? `Status: ${result.data.delivery_status}` : 'No status yet.')
     } catch (error) {
-      toast.error('Steadfast failed', error instanceof Error ? error.message : 'Try again.')
+      toast.error('Refresh failed', error instanceof Error ? error.message : 'Try again.')
     }
   }
 
@@ -782,6 +879,221 @@ function InvoicesModule({ token }: { token: string }) {
       toast.success('Print queued', 'The server-side print command was sent.')
     } catch (error) {
       toast.error('Print failed', error instanceof Error ? error.message : 'Try again.')
+    }
+  }
+
+  const [courierModalVisible, setCourierModalVisible] = useState(false)
+  const [courierInvoice, setCourierInvoice] = useState<Invoice | null>(null)
+  const [courierStep, setCourierStep] = useState<'choose' | 'pathao' | 'carrybee'>('choose')
+  const [courierBooking, setCourierBooking] = useState(false)
+
+  const emptyCourierForm = () => ({
+    city: null as SelectOption | null,
+    zone: null as SelectOption | null,
+    area: null as SelectOption | null,
+    weight: '0.5',
+    description: '',
+  })
+
+  const [pathaoCities, setPathaoCities] = useState<SelectOption[]>([])
+  const [pathaoZones, setPathaoZones] = useState<SelectOption[]>([])
+  const [pathaoAreas, setPathaoAreas] = useState<SelectOption[]>([])
+  const [pathaoLoading, setPathaoLoading] = useState({ cities: false, zones: false, areas: false })
+  const [pathaoForm, setPathaoForm] = useState(emptyCourierForm())
+
+  const [carrybeeCities, setCarrybeeCities] = useState<SelectOption[]>([])
+  const [carrybeeZones, setCarrybeeZones] = useState<SelectOption[]>([])
+  const [carrybeeAreas, setCarrybeeAreas] = useState<SelectOption[]>([])
+  const [carrybeeLoading, setCarrybeeLoading] = useState({ cities: false, zones: false, areas: false })
+  const [carrybeeForm, setCarrybeeForm] = useState({ ...emptyCourierForm(), weight: '500' })
+
+  const openCourier = (invoice: Invoice) => {
+    setCourierInvoice(invoice)
+    setCourierStep('choose')
+    setCourierModalVisible(true)
+  }
+
+  const closeCourier = () => {
+    setCourierModalVisible(false)
+    setCourierInvoice(null)
+    setCourierStep('choose')
+    setPathaoForm(emptyCourierForm())
+    setCarrybeeForm({ ...emptyCourierForm(), weight: '500' })
+    setPathaoZones([])
+    setPathaoAreas([])
+    setCarrybeeZones([])
+    setCarrybeeAreas([])
+  }
+
+  const afterCourierBooked = async (updatedInvoice: Invoice) => {
+    if (selectedInvoice?.id === updatedInvoice.id) {
+      setSelectedInvoice(updatedInvoice)
+    }
+    await load()
+    closeCourier()
+  }
+
+  const submitSteadfast = async () => {
+    if (!courierInvoice) {
+      return
+    }
+    setCourierBooking(true)
+    try {
+      const result = await apiRequest<{ data: Invoice }>(`/invoices/${courierInvoice.id}/steadfast`, {
+        token,
+        method: 'POST',
+      })
+      toast.success('Steadfast booked', 'Courier booking completed.')
+      await afterCourierBooked(result.data)
+    } catch (error) {
+      toast.error('Steadfast failed', error instanceof Error ? error.message : 'Try again.')
+    } finally {
+      setCourierBooking(false)
+    }
+  }
+
+  const loadPathaoCities = async () => {
+    if (pathaoCities.length) {
+      return
+    }
+    setPathaoLoading((old) => ({ ...old, cities: true }))
+    try {
+      const result = await apiRequest<{ data: Array<{ city_id: number; city_name: string }> }>('/pathao/cities', { token })
+      setPathaoCities(result.data.map((city) => ({ value: String(city.city_id), label: city.city_name })))
+    } finally {
+      setPathaoLoading((old) => ({ ...old, cities: false }))
+    }
+  }
+
+  const selectPathaoCity = async (option: SelectOption) => {
+    setPathaoForm((old) => ({ ...old, city: option, zone: null, area: null }))
+    setPathaoZones([])
+    setPathaoAreas([])
+    setPathaoLoading((old) => ({ ...old, zones: true }))
+    try {
+      const result = await apiRequest<{ data: Array<{ zone_id: number; zone_name: string }> }>(
+        `/pathao/cities/${option.value}/zones`,
+        { token },
+      )
+      setPathaoZones(result.data.map((zone) => ({ value: String(zone.zone_id), label: zone.zone_name })))
+    } finally {
+      setPathaoLoading((old) => ({ ...old, zones: false }))
+    }
+  }
+
+  const selectPathaoZone = async (option: SelectOption) => {
+    setPathaoForm((old) => ({ ...old, zone: option, area: null }))
+    setPathaoAreas([])
+    setPathaoLoading((old) => ({ ...old, areas: true }))
+    try {
+      const result = await apiRequest<{ data: Array<{ area_id: number; area_name: string }> }>(
+        `/pathao/zones/${option.value}/areas`,
+        { token },
+      )
+      setPathaoAreas(result.data.map((area) => ({ value: String(area.area_id), label: area.area_name })))
+    } finally {
+      setPathaoLoading((old) => ({ ...old, areas: false }))
+    }
+  }
+
+  const submitPathao = async () => {
+    if (!courierInvoice || !pathaoForm.city || !pathaoForm.zone) {
+      toast.error('Missing info', 'Please select a city and zone.')
+      return
+    }
+    setCourierBooking(true)
+    try {
+      const result = await apiRequest<{ data: Invoice }>(`/invoices/${courierInvoice.id}/pathao`, {
+        token,
+        method: 'POST',
+        body: {
+          recipient_city: Number(pathaoForm.city.value),
+          recipient_zone: Number(pathaoForm.zone.value),
+          recipient_area: pathaoForm.area ? Number(pathaoForm.area.value) : null,
+          item_weight: Number(pathaoForm.weight || 0.5),
+          item_description: pathaoForm.description || undefined,
+        },
+      })
+      toast.success('Pathao booked', 'Courier booking completed.')
+      await afterCourierBooked(result.data)
+    } catch (error) {
+      toast.error('Pathao failed', error instanceof Error ? error.message : 'Try again.')
+    } finally {
+      setCourierBooking(false)
+    }
+  }
+
+  const loadCarrybeeCities = async () => {
+    if (carrybeeCities.length) {
+      return
+    }
+    setCarrybeeLoading((old) => ({ ...old, cities: true }))
+    try {
+      const result = await apiRequest<{ data: Array<{ id: number; name: string }> }>('/carrybee/cities', { token })
+      setCarrybeeCities(result.data.map((city) => ({ value: String(city.id), label: city.name })))
+    } finally {
+      setCarrybeeLoading((old) => ({ ...old, cities: false }))
+    }
+  }
+
+  const selectCarrybeeCity = async (option: SelectOption) => {
+    setCarrybeeForm((old) => ({ ...old, city: option, zone: null, area: null }))
+    setCarrybeeZones([])
+    setCarrybeeAreas([])
+    setCarrybeeLoading((old) => ({ ...old, zones: true }))
+    try {
+      const result = await apiRequest<{ data: Array<{ id: number; name: string }> }>(
+        `/carrybee/cities/${option.value}/zones`,
+        { token },
+      )
+      setCarrybeeZones(result.data.map((zone) => ({ value: String(zone.id), label: zone.name })))
+    } finally {
+      setCarrybeeLoading((old) => ({ ...old, zones: false }))
+    }
+  }
+
+  const selectCarrybeeZone = async (option: SelectOption) => {
+    setCarrybeeForm((old) => ({ ...old, zone: option, area: null }))
+    setCarrybeeAreas([])
+    if (!carrybeeForm.city) {
+      return
+    }
+    setCarrybeeLoading((old) => ({ ...old, areas: true }))
+    try {
+      const result = await apiRequest<{ data: Array<{ id: number; name: string }> }>(
+        `/carrybee/cities/${carrybeeForm.city.value}/zones/${option.value}/areas`,
+        { token },
+      )
+      setCarrybeeAreas(result.data.map((area) => ({ value: String(area.id), label: area.name })))
+    } finally {
+      setCarrybeeLoading((old) => ({ ...old, areas: false }))
+    }
+  }
+
+  const submitCarrybee = async () => {
+    if (!courierInvoice || !carrybeeForm.city || !carrybeeForm.zone) {
+      toast.error('Missing info', 'Please select a city and zone.')
+      return
+    }
+    setCourierBooking(true)
+    try {
+      const result = await apiRequest<{ data: Invoice }>(`/invoices/${courierInvoice.id}/carrybee`, {
+        token,
+        method: 'POST',
+        body: {
+          recipient_city: Number(carrybeeForm.city.value),
+          recipient_zone: Number(carrybeeForm.zone.value),
+          recipient_area: carrybeeForm.area ? Number(carrybeeForm.area.value) : null,
+          item_weight: Math.round(Number(carrybeeForm.weight || 500)),
+          item_description: carrybeeForm.description || undefined,
+        },
+      })
+      toast.success('Carrybee booked', 'Courier booking completed.')
+      await afterCourierBooked(result.data)
+    } catch (error) {
+      toast.error('Carrybee failed', error instanceof Error ? error.message : 'Try again.')
+    } finally {
+      setCourierBooking(false)
     }
   }
 
@@ -802,11 +1114,16 @@ function InvoicesModule({ token }: { token: string }) {
         items.map((item) => (
           <Card key={item.id}>
             <KeyValue label={item.invoice_id} value={`${item.name} • ${money(item.total)}`} />
-            <KeyValue label="Steadfast" value={item.stead_fast_id ?? 'Not booked'} />
+            <KeyValue label="Courier" value={`${courierLabel(item)}${trackingId(item) ? ` • ${trackingId(item)}` : ''}`} />
+            <KeyValue label="Status" value={item.delivery_status ?? 'Pending'} />
             <View style={stylesShared.rowWrap}>
               <Button label="View" variant="secondary" onPress={() => openView(item)} />
               <Button label="Edit" variant="secondary" onPress={() => openEdit(item)} />
-              <Button label="Book" onPress={() => book(item.id)} />
+              {isBooked(item) ? (
+                <Button label="Track" onPress={() => refreshTracking(item.id)} />
+              ) : (
+                <Button label="Book" onPress={() => openCourier(item)} />
+              )}
               <Button label="Slip" variant="secondary" onPress={() => Linking.openURL(item.print_urls.packaging_slip)} />
               <Button label="Delete" variant="danger" onPress={() => remove(item.id)} />
             </View>
@@ -823,7 +1140,17 @@ function InvoicesModule({ token }: { token: string }) {
       )}
 
       <AppModal visible={modalVisible} title={form.id ? 'Edit Invoice' : 'New Invoice'} onClose={closeModal}>
-        <Input label="Customer ID" value={form.customer_id} onChangeText={(value) => setForm((old) => ({ ...old, customer_id: value }))} keyboardType="numeric" />
+        <SelectField
+          label="Customer"
+          placeholder="Search by name or phone…"
+          value={selectedCustomer ? customerToOption(selectedCustomer) : null}
+          options={customerOptions}
+          loading={customerLoading}
+          remote
+          onOpen={() => searchCustomers('')}
+          onQueryChange={searchCustomers}
+          onSelect={selectCustomer}
+        />
         <Input label="Order Note ID" value={form.order_note_id} onChangeText={(value) => setForm((old) => ({ ...old, order_note_id: value }))} keyboardType="numeric" />
         <Input label="Weight" value={form.wgt} onChangeText={(value) => setForm((old) => ({ ...old, wgt: value }))} />
         <Input label="Name" value={form.name} onChangeText={(value) => setForm((old) => ({ ...old, name: value }))} />
@@ -849,7 +1176,12 @@ function InvoicesModule({ token }: { token: string }) {
               <KeyValue label="Weight" value={selectedInvoice.wgt ?? '-'} />
               <KeyValue label="COD" value={money(selectedInvoice.cod)} />
               <KeyValue label="Total" value={money(selectedInvoice.total)} />
-              <KeyValue label="Steadfast" value={selectedInvoice.stead_fast_id ?? 'Not booked'} />
+              <KeyValue label="Courier" value={courierLabel(selectedInvoice)} />
+              <KeyValue label="Tracking ID" value={trackingId(selectedInvoice) ?? 'Not booked'} />
+              <KeyValue label="Delivery Status" value={selectedInvoice.delivery_status ?? 'Pending'} />
+              {selectedInvoice.delivery_status_checked_at ? (
+                <KeyValue label="Last Checked" value={new Date(selectedInvoice.delivery_status_checked_at).toLocaleString()} />
+              ) : null}
             </Card>
 
             <Card>
@@ -877,7 +1209,11 @@ function InvoicesModule({ token }: { token: string }) {
 
             <View style={stylesShared.rowWrap}>
               <Button label="Edit" onPress={() => openEdit(selectedInvoice)} />
-              <Button label="Book" variant="secondary" onPress={() => book(selectedInvoice.id)} />
+              {isBooked(selectedInvoice) ? (
+                <Button label="Refresh Status" variant="secondary" onPress={() => refreshTracking(selectedInvoice.id)} />
+              ) : (
+                <Button label="Book Courier" variant="secondary" onPress={() => openCourier(selectedInvoice)} />
+              )}
               <Button label="Slip" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.packaging_slip)} />
               <Button label="Instruction" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.instruction_pdf)} />
               <Button label="Combined" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.combined_receipt)} />
@@ -885,6 +1221,131 @@ function InvoicesModule({ token }: { token: string }) {
               <Button label="Server Print" variant="secondary" onPress={() => directPrint(selectedInvoice.id, 'packaging-slip')} />
             </View>
           </>
+        ) : null}
+      </AppModal>
+
+      <AppModal
+        visible={courierModalVisible}
+        title={courierInvoice ? `Book Courier • ${courierInvoice.invoice_id}` : 'Book Courier'}
+        onClose={closeCourier}
+      >
+        {courierStep === 'choose' ? (
+          <Card>
+            <SectionTitle title="Choose a courier" />
+            <Button label={courierBooking ? 'Booking…' : 'Steadfast'} onPress={submitSteadfast} disabled={courierBooking} />
+            <Button
+              label="Pathao"
+              variant="secondary"
+              onPress={() => {
+                setCourierStep('pathao')
+                loadPathaoCities()
+              }}
+            />
+            <Button
+              label="Carrybee"
+              variant="secondary"
+              onPress={() => {
+                setCourierStep('carrybee')
+                loadCarrybeeCities()
+              }}
+            />
+          </Card>
+        ) : null}
+
+        {courierStep === 'pathao' ? (
+          <Card>
+            <SectionTitle title="Book with Pathao" />
+            <SelectField
+              label="City"
+              placeholder="Select city"
+              value={pathaoForm.city}
+              options={pathaoCities}
+              loading={pathaoLoading.cities}
+              onSelect={selectPathaoCity}
+            />
+            <SelectField
+              label="Zone"
+              placeholder="Select zone"
+              value={pathaoForm.zone}
+              options={pathaoZones}
+              loading={pathaoLoading.zones}
+              disabled={!pathaoForm.city}
+              onSelect={selectPathaoZone}
+            />
+            <SelectField
+              label="Area (optional)"
+              placeholder="Select area"
+              value={pathaoForm.area}
+              options={pathaoAreas}
+              loading={pathaoLoading.areas}
+              disabled={!pathaoForm.zone}
+              onSelect={(option) => setPathaoForm((old) => ({ ...old, area: option }))}
+            />
+            <Input
+              label="Weight (kg)"
+              value={pathaoForm.weight}
+              onChangeText={(value) => setPathaoForm((old) => ({ ...old, weight: value }))}
+              keyboardType="numeric"
+            />
+            <Input
+              label="Item description"
+              value={pathaoForm.description}
+              onChangeText={(value) => setPathaoForm((old) => ({ ...old, description: value }))}
+              multiline
+            />
+            <View style={stylesShared.rowWrap}>
+              <Button label="Back" variant="secondary" onPress={() => setCourierStep('choose')} />
+              <Button label={courierBooking ? 'Booking…' : 'Confirm Pathao Booking'} onPress={submitPathao} disabled={courierBooking} />
+            </View>
+          </Card>
+        ) : null}
+
+        {courierStep === 'carrybee' ? (
+          <Card>
+            <SectionTitle title="Book with Carrybee" />
+            <SelectField
+              label="City"
+              placeholder="Select city"
+              value={carrybeeForm.city}
+              options={carrybeeCities}
+              loading={carrybeeLoading.cities}
+              onSelect={selectCarrybeeCity}
+            />
+            <SelectField
+              label="Zone"
+              placeholder="Select zone"
+              value={carrybeeForm.zone}
+              options={carrybeeZones}
+              loading={carrybeeLoading.zones}
+              disabled={!carrybeeForm.city}
+              onSelect={selectCarrybeeZone}
+            />
+            <SelectField
+              label="Area (optional)"
+              placeholder="Select area"
+              value={carrybeeForm.area}
+              options={carrybeeAreas}
+              loading={carrybeeLoading.areas}
+              disabled={!carrybeeForm.zone}
+              onSelect={(option) => setCarrybeeForm((old) => ({ ...old, area: option }))}
+            />
+            <Input
+              label="Weight (grams)"
+              value={carrybeeForm.weight}
+              onChangeText={(value) => setCarrybeeForm((old) => ({ ...old, weight: value }))}
+              keyboardType="numeric"
+            />
+            <Input
+              label="Item description"
+              value={carrybeeForm.description}
+              onChangeText={(value) => setCarrybeeForm((old) => ({ ...old, description: value }))}
+              multiline
+            />
+            <View style={stylesShared.rowWrap}>
+              <Button label="Back" variant="secondary" onPress={() => setCourierStep('choose')} />
+              <Button label={courierBooking ? 'Booking…' : 'Confirm Carrybee Booking'} onPress={submitCarrybee} disabled={courierBooking} />
+            </View>
+          </Card>
         ) : null}
       </AppModal>
     </Screen>

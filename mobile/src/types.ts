@@ -40,12 +40,24 @@ export type OrderNote = {
   invoice?: Invoice | null
 }
 
+export type TrackingLog = {
+  status: string
+  message?: string | null
+  checked_at: string
+}
+
 export type Invoice = {
   id: number
   customer_id?: number | null
   order_note_id?: number | null
   invoice_id: string
   stead_fast_id?: string | null
+  courier?: string | null
+  pathao_consignment_id?: string | null
+  carrybee_consignment_id?: string | null
+  delivery_status?: string | null
+  delivery_status_checked_at?: string | null
+  tracking_logs?: TrackingLog[] | null
   wgt?: string | null
   name: string
   phone: string
@@ -109,6 +121,12 @@ export type PurchaseImport = {
   created_at?: string
   items?: PurchaseImportItem[]
   items_count?: number
+}
+
+export type SelectOption = {
+  value: string
+  label: string
+  subtitle?: string
 }
 
 export type PaginationMeta = {

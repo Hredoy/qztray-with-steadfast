@@ -10,8 +10,6 @@ use App\Services\IdGenerateService;
 use App\Support\MobileData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use SabitAhmad\SteadFast\DTO\OrderRequest;
-use SabitAhmad\SteadFast\SteadFast;
 
 class OrderNoteApiController extends Controller
 {
@@ -112,7 +110,7 @@ class OrderNoteApiController extends Controller
         return response()->json(['message' => 'Order note deleted successfully.']);
     }
 
-    public function convert(Request $request, OrderNote $orderNote, IdGenerateService $idGenerateService, SteadFast $steadfast)
+    public function convert(Request $request, OrderNote $orderNote, IdGenerateService $idGenerateService)
     {
         if ($orderNote->invoice_id) {
             return response()->json([
@@ -126,7 +124,7 @@ class OrderNoteApiController extends Controller
                 'customer_id' => $orderNote->customer_id,
                 'order_note_id' => $orderNote->id,
                 'invoice_id' => $idGenerateService->generateNextSaleInvoiceNo(),
-                'wgt' => '0.5',
+                'wgt' => '0.1',
                 'name' => $orderNote->name,
                 'phone' => $orderNote->phone,
                 'address' => $orderNote->address,
@@ -142,24 +140,8 @@ class OrderNoteApiController extends Controller
             return $invoice;
         });
 
-        $order = new OrderRequest(
-            invoice: $invoice->invoice_id,
-            recipient_name: $invoice->name,
-            recipient_phone: $invoice->phone,
-            recipient_address: $invoice->address,
-            cod_amount: $invoice->cod,
-            note: 'Handle with care'
-        );
-
-        $response = $steadfast->createOrder($order);
-
-        if ($response->status) {
-            $invoice->stead_fast_id = $response->consignment['consignment_id'];
-            $invoice->save();
-        }
-
         return response()->json([
-            'message' => 'Order note converted successfully.',
+            'message' => 'Order note converted successfully. Choose a courier to book delivery.',
             'data' => MobileData::invoice($invoice, $request->bearerToken()),
         ]);
     }

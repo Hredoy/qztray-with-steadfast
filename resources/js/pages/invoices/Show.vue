@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatDateTime, formatStatus } from '@/lib/utils';
 import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import axios from "axios";
 import AppLayout from "@/layouts/AppLayout.vue";
@@ -308,17 +309,17 @@ function doPrint() {
 
                     <!-- Booked -->
                     <template v-else>
-                        <span v-if="props.invoice.stead_fast_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 font-medium">
+                        <span v-if="props.invoice.stead_fast_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 dark:bg-muted dark:text-foreground font-medium">
                             Steadfast: {{ props.invoice.stead_fast_id }}
                         </span>
-                        <span v-if="props.invoice.pathao_consignment_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 font-medium">
+                        <span v-if="props.invoice.pathao_consignment_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 dark:bg-muted dark:text-foreground font-medium">
                             Pathao: {{ props.invoice.pathao_consignment_id }}
                         </span>
-                        <span v-if="props.invoice.carrybee_consignment_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 font-medium">
+                        <span v-if="props.invoice.carrybee_consignment_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 dark:bg-muted dark:text-foreground font-medium">
                             Carrybee: {{ props.invoice.carrybee_consignment_id }}
                         </span>
-                        <span v-if="props.invoice.delivery_status" class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-800">
-                            Status: {{ props.invoice.delivery_status }}
+                        <span v-if="props.invoice.delivery_status" class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
+                            Status: {{ formatStatus(props.invoice.delivery_status) }}
                         </span>
                         <button
                             :disabled="trackingRefreshing"
@@ -583,7 +584,7 @@ function doPrint() {
                     <div><span class="font-medium">SteadFast ID:</span> {{ invoice.stead_fast_id ?? "-" }}</div>
                     <div><span class="font-medium">Pathao Consignment ID:</span> {{ invoice.pathao_consignment_id ?? "-" }}</div>
                     <div><span class="font-medium">Carrybee Consignment ID:</span> {{ invoice.carrybee_consignment_id ?? "-" }}</div>
-                    <div><span class="font-medium">Delivery Status:</span> {{ invoice.delivery_status ?? "-" }}</div>
+                    <div><span class="font-medium">Delivery Status:</span> {{ formatStatus(invoice.delivery_status) }}</div>
                     <div><span class="font-medium">Weight:</span> {{ invoice.wgt }}</div>
                     <div><span class="font-medium">COD:</span> {{ invoice.cod }}</div>
                     <div><span class="font-medium">Name:</span> {{ invoice.name }}</div>
@@ -603,7 +604,7 @@ function doPrint() {
                     <div class="md:col-span-2"><span class="font-medium">Address:</span> {{ invoice.address }}</div>
                     <div class="md:col-span-2">
                         <span class="font-medium">Instruction:</span>
-                        <div class="mt-1 whitespace-pre-wrap text-gray-700">{{ invoice.instruction ?? "-" }}</div>
+                        <div class="mt-1 whitespace-pre-wrap text-foreground">{{ invoice.instruction ?? "-" }}</div>
                     </div>
                 </div>
             </div>
@@ -611,10 +612,10 @@ function doPrint() {
             <div class="mt-4 rounded-xl border p-4 text-sm">
                 <div class="mb-3 flex items-center justify-between">
                     <h3 class="font-semibold">Recent Print Jobs</h3>
-                    <span class="text-xs text-gray-500">Server printer: {{ printJobs[0]?.printer_name ?? "not queued yet" }}</span>
+                    <span class="text-xs text-muted-foreground">Server printer: {{ printJobs[0]?.printer_name ?? "not queued yet" }}</span>
                 </div>
 
-                <div v-if="!printJobs.length" class="text-gray-500">
+                <div v-if="!printJobs.length" class="text-muted-foreground">
                     No print jobs for this invoice yet.
                 </div>
 
@@ -638,10 +639,10 @@ function doPrint() {
                                 <span
                                     class="rounded px-2 py-1 text-xs font-medium"
                                     :class="{
-                                        'bg-yellow-100 text-yellow-800': job.status === 'queued',
-                                        'bg-blue-100 text-blue-800': job.status === 'printing',
-                                        'bg-green-100 text-green-800': job.status === 'printed',
-                                        'bg-red-100 text-red-800': job.status === 'failed',
+                                        'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200': job.status === 'queued',
+                                        'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200': job.status === 'printing',
+                                        'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200': job.status === 'printed',
+                                        'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200': job.status === 'failed',
                                     }"
                                 >
                                     {{ job.status }}

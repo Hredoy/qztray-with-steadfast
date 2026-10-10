@@ -1,11 +1,17 @@
 <?php
 
+use App\Http\Controllers\AssetController;
 use App\Http\Controllers\BarcodeController;
+use App\Http\Controllers\CashAccountController;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrderNoteController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseImportController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\WholesaleController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
@@ -18,7 +24,8 @@ Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard
 Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('dashboard/sales-series', [DashboardController::class, 'salesSeries'])->name('dashboard.sales-series');
     Route::resource('customers', CustomerController::class);
     Route::resource('order-notes', OrderNoteController::class);
     Route::post('/order-notes/{orderNote}/convert', [OrderNoteController::class, 'convert'])
@@ -26,14 +33,35 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('invoices', InvoiceController::class);
     Route::get('products', [ProductController::class, 'index'])->name('products.index');
     Route::get('products/search', [ProductController::class, 'search'])->name('products.search');
+    Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
+    Route::post('products', [ProductController::class, 'store'])->name('products.store');
+    Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
+    Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
+    Route::post('product-variants/{variant}/adjust-stock', [ProductController::class, 'adjustStock'])->name('product-variants.adjust-stock');
     Route::get('products/barcodes', [BarcodeController::class, 'index'])->name('products.barcodes');
     Route::post('products/barcodes/generate-all', [BarcodeController::class, 'generateAll'])->name('products.barcodes.generate-all');
     Route::post('products/barcodes/print-pdf', [BarcodeController::class, 'printPdf'])->name('products.barcodes.print-pdf');
+    Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');
+
     Route::get('purchase-imports', [PurchaseImportController::class, 'index'])->name('purchase-imports.index');
     Route::get('purchase-imports/create', [PurchaseImportController::class, 'create'])->name('purchase-imports.create');
     Route::post('purchase-imports/extract', [PurchaseImportController::class, 'extract'])->name('purchase-imports.extract');
     Route::get('purchase-imports/{purchaseImport}', [PurchaseImportController::class, 'show'])->name('purchase-imports.show');
     Route::post('purchase-imports/{purchaseImport}/confirm', [PurchaseImportController::class, 'confirm'])->name('purchase-imports.confirm');
+    Route::post('purchase-imports/{purchaseImport}/costs', [PurchaseImportController::class, 'storeCost'])->name('purchase-imports.costs.store');
+    Route::delete('purchase-imports/{purchaseImport}/costs/{cost}', [PurchaseImportController::class, 'destroyCost'])->name('purchase-imports.costs.destroy');
+
+    Route::resource('suppliers', SupplierController::class)->except(['destroy']);
+    Route::post('suppliers/{supplier}/bulk-payment', [SupplierController::class, 'bulkPayment'])->name('suppliers.bulk-payment');
+
+    Route::resource('expenses', ExpenseController::class)->except(['show']);
+    Route::resource('assets', AssetController::class)->except(['show', 'edit']);
+
+    Route::get('cash-accounts', [CashAccountController::class, 'index'])->name('cash-accounts.index');
+    Route::get('cash-accounts/create', [CashAccountController::class, 'create'])->name('cash-accounts.create');
+    Route::post('cash-accounts', [CashAccountController::class, 'store'])->name('cash-accounts.store');
+    Route::post('cash-accounts/{cashAccount}/capital-transactions', [CashAccountController::class, 'storeCapitalTransaction'])->name('cash-accounts.capital-transactions.store');
+
     Route::get('wholesale-products', [WholesaleController::class, 'index'])->name('wholesale-products.index');
     Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update');
 

@@ -1,6 +1,19 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { LayoutGrid, NotebookPen, Package, PackageCheck, PackageSearch, Settings, ShoppingCart, Users } from 'lucide-vue-next';
+import {
+    Archive,
+    LayoutGrid,
+    NotebookPen,
+    Package,
+    PackageCheck,
+    PackageSearch,
+    Receipt,
+    Settings,
+    ShoppingCart,
+    Truck,
+    Users,
+    Wallet,
+} from 'lucide-vue-next';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -52,6 +65,26 @@ const mainNavItems: NavItem[] = [
         title: 'Purchase Imports',
         href: '/purchase-imports',
         icon: PackageSearch,
+    },
+    {
+        title: 'Suppliers',
+        href: '/suppliers',
+        icon: Truck,
+    },
+    {
+        title: 'Expenses',
+        href: '/expenses',
+        icon: Receipt,
+    },
+    {
+        title: 'Assets',
+        href: '/assets',
+        icon: Archive,
+    },
+    {
+        title: 'Cash Accounts',
+        href: '/cash-accounts',
+        icon: Wallet,
     },
 
     {

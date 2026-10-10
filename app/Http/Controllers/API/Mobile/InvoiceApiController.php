@@ -53,6 +53,7 @@ class InvoiceApiController extends Controller
             $data['cod'] = 0;
         }
 
+        $data['wgt'] = trim((string) ($data['wgt'] ?? '')) ?: '0.1';
         $invoice = Invoice::create($data);
 
         return response()->json([
@@ -279,6 +280,47 @@ class InvoiceApiController extends Controller
             'message' => 'Carrybee order created: '.$invoice->carrybee_consignment_id,
             'data' => MobileData::invoice($invoice->fresh(), $request->bearerToken()),
         ]);
+    }
+
+    public function refreshTracking(Request $request, Invoice $invoice, PathaoCourierService $pathao, CarrybeeCourierService $carrybee, SteadFast $steadfast)
+    {
+        try {
+            if ($invoice->courier === 'pathao' && $invoice->pathao_consignment_id) {
+                $info = $pathao->orderInfo($invoice->pathao_consignment_id);
+                $status = $info['order_status'] ?? null;
+                $this->applyStatus($invoice, $status);
+            } elseif ($invoice->courier === 'carrybee' && $invoice->carrybee_consignment_id) {
+                $info = $carrybee->orderInfo($invoice->carrybee_consignment_id);
+                $status = $info['transfer_status'] ?? null;
+                $this->applyStatus($invoice, $status);
+            } elseif ($invoice->stead_fast_id) {
+                $response = $steadfast->checkStatusByConsignmentId((int) $invoice->stead_fast_id);
+                $this->applyStatus($invoice, $response->isSuccessful() ? $response->delivery_status : null);
+            } else {
+                return response()->json(['message' => 'This invoice has no courier booking yet.'], 422);
+            }
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Status check failed: '.$e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Delivery status refreshed.',
+            'data' => MobileData::invoice($invoice->fresh(), $request->bearerToken()),
+        ]);
+    }
+
+    private function applyStatus(Invoice $invoice, ?string $status): void
+    {
+        if ($status && $status !== $invoice->delivery_status) {
+            $invoice->tracking_logs = [
+                ...($invoice->tracking_logs ?? []),
+                ['status' => $status, 'checked_at' => now()->toIso8601String()],
+            ];
+        }
+
+        $invoice->delivery_status = $status ?? $invoice->delivery_status;
+        $invoice->delivery_status_checked_at = now();
+        $invoice->save();
     }
 
     public function directPrint(Request $request, Invoice $invoice, DirectPrintService $printer, WebInvoiceController $webInvoiceController)

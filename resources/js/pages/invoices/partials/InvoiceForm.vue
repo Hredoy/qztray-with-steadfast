@@ -5,6 +5,7 @@ import axios from "axios";
 const props = defineProps<{
     form: any;
     submitText?: string;
+    cashAccounts?: { id: number; name: string; type: string }[];
 }>();
 
 const submitLabel = computed(() => props.submitText ?? "Save");
@@ -97,6 +98,7 @@ if (props.form.cod == null) props.form.cod = 0;
 
 const isPickup = computed(() => Number(props.form.delivery_type) === 1);
 const showCod = computed(() => !isPickup.value);
+const showPaymentMethod = computed(() => isPickup.value);
 
 // When Pickup → force COD = 0 and clear error
 watch(
@@ -170,7 +172,7 @@ const codLocalError = computed(() => {
         <div>
             <label class="mb-1 block text-sm font-medium">Delivery Type</label>
             <select v-model="form.delivery_type" class="w-full rounded-lg border bg-background p-2 text-foreground">
-                <option :value="1">Pickup</option>
+                <option :value="1">Pickup (Walk-in / Local Sale)</option>
                 <option :value="2">Delivery</option>
             </select>
             <div v-if="form.errors.delivery_type" class="mt-1 text-sm text-red-600">
@@ -184,6 +186,33 @@ const codLocalError = computed(() => {
             <input v-model="form.cod" type="number" min="0" class="w-full rounded-lg border p-2" />
             <div v-if="form.errors.cod" class="mt-1 text-sm text-red-600">{{ form.errors.cod }}</div>
             <div v-else-if="codLocalError" class="mt-1 text-sm text-red-600">{{ codLocalError }}</div>
+        </div>
+
+        <!-- ✅ Payment Method (only for Pickup / walk-in sales) -->
+        <div v-if="showPaymentMethod">
+            <label class="mb-1 block text-sm font-medium">Payment Method</label>
+            <select v-model="form.payment_method" class="w-full rounded-lg border bg-background p-2 text-foreground">
+                <option value="">Select payment method</option>
+                <option value="cash">Cash</option>
+                <option value="bkash">bKash</option>
+                <option value="nagad">Nagad</option>
+                <option value="bank">Bank Transfer</option>
+            </select>
+            <div v-if="form.errors.payment_method" class="mt-1 text-sm text-red-600">
+                {{ form.errors.payment_method }}
+            </div>
+        </div>
+
+        <!-- ✅ Cash Account (only for Pickup / walk-in sales, if accounts are set up) -->
+        <div v-if="showPaymentMethod && cashAccounts?.length">
+            <label class="mb-1 block text-sm font-medium">Deposited To</label>
+            <select v-model="form.cash_account_id" class="w-full rounded-lg border bg-background p-2 text-foreground">
+                <option :value="null">— Not tracked in cash ledger —</option>
+                <option v-for="acc in cashAccounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+            </select>
+            <div v-if="form.errors.cash_account_id" class="mt-1 text-sm text-red-600">
+                {{ form.errors.cash_account_id }}
+            </div>
         </div>
 
         <div>

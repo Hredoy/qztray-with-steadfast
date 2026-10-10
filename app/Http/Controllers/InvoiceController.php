@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Jobs\ProcessPrintJob;
 use App\Models\BusinessSetting;
+use App\Models\CashAccount;
+use App\Models\CashLedgerEntry;
 use App\Models\Invoice;
 use App\Models\PrintJob;
+use App\Services\CashLedgerService;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
 use App\Services\InvoicePrintPdfService;
@@ -25,6 +28,8 @@ class InvoiceController extends Controller
     public function index(Request $request)
     {
         $q = $request->string('q')->toString();
+        $courier = $request->string('courier')->toString();
+        $status = $request->string('status')->toString();
 
         $query = Invoice::query()
             ->when($q, function ($query) use ($q) {
@@ -34,6 +39,16 @@ class InvoiceController extends Controller
                         ->orWhere('name', 'like', "%{$q}%")
                         ->orWhere('phone', 'like', "%{$q}%");
                 });
+            })
+            ->when($courier, function ($query) use ($courier) {
+                $courier === 'none'
+                    ? $query->whereNull('courier')
+                    : $query->where('courier', $courier);
+            })
+            ->when($status, function ($query) use ($status) {
+                $status === 'none'
+                    ? $query->whereNull('delivery_status')
+                    : $query->where('delivery_status', $status);
             });
 
         $invoices = (clone $query)
@@ -41,13 +56,21 @@ class InvoiceController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $totalInvoiceSum = Invoice::sum('total');
+        $totalInvoiceSum = (clone $query)->sum('total');
 
         return Inertia::render('invoices/Index', [
             'invoices' => $invoices,
             'filters' => [
                 'q' => $q,
+                'courier' => $courier,
+                'status' => $status,
             ],
+            'courierOptions' => ['steadfast', 'pathao', 'carrybee'],
+            'statusOptions' => Invoice::query()
+                ->whereNotNull('delivery_status')
+                ->distinct()
+                ->orderBy('delivery_status')
+                ->pluck('delivery_status'),
             'totalInvoiceSum' => $totalInvoiceSum,
             'recentPrintJobs' => PrintJob::query()
                 ->with('invoice:id,invoice_id,name')
@@ -59,18 +82,32 @@ class InvoiceController extends Controller
 
     public function create()
     {
-        return Inertia::render('invoices/Create');
+        return Inertia::render('invoices/Create', [
+            'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
+        ]);
     }
 
-    public function store(Request $request, IdGenerateService $idGenerateService)
+    public function store(Request $request, IdGenerateService $idGenerateService, CashLedgerService $ledger)
     {
         $data = $this->validated($request);
         $data['invoice_id'] = $idGenerateService->generateNextSaleInvoiceNo();
 
-        if ((int) $request->delivery_type === 1) {
-            $request->merge(['cod' => 0]);
+        $isWalkIn = (int) $request->delivery_type === 1;
+
+        if ($isWalkIn) {
+            $data['cod'] = 0;
+        } elseif (empty($data['payment_method'])) {
+            $data['payment_method'] = 'cod';
+            $data['cash_account_id'] = null;
         }
+        $data['wgt'] = trim((string) ($data['wgt'] ?? '')) ?: '0.1';
         $invoice = Invoice::create($data);
+
+        // Local/walk-in sales settle immediately in cash, unlike courier COD which
+        // is only collected on delivery — post it to the ledger right away.
+        if ($isWalkIn && $invoice->cash_account_id) {
+            $ledger->post($invoice->cashAccount, CashLedgerEntry::SOURCE_SALE, $invoice->id, (float) $invoice->total);
+        }
 
         return redirect()
             ->route('invoices.show', $invoice->id)
@@ -110,7 +147,9 @@ class InvoiceController extends Controller
         $data = $this->validated($request);
 
         if ((int) $request->delivery_type === 1) {
-            $request->merge(['cod' => 0]);
+            $data['cod'] = 0;
+        } elseif (empty($data['payment_method'])) {
+            $data['payment_method'] = 'cod';
         }
 
         $invoice->update($data);
@@ -641,18 +680,14 @@ class InvoiceController extends Controller
             'phone' => ['required', 'string', 'max:255'],
             'address' => ['required', 'string', 'max:255'],
             'delivery_type' => ['required', 'in:1,2'],
-            'cod' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                // required only if delivery_type == 2
-                function ($attr, $value, $fail) use ($request) {
-                    if ((int) $request->delivery_type === 2 && ($value === null || $value === '')) {
-                        $fail('COD is required for Delivery.');
-                    }
-                },
-            ],
+            // required_if is used (rather than 'nullable' + a plain closure) because plain
+            // closures aren't "implicit" rules in Laravel — they're silently skipped when
+            // the field is missing/empty, which would skip a required-only-if-X check too.
+            'cod' => ['required_if:delivery_type,2', 'nullable', 'numeric', 'min:0'],
             'total' => ['required', 'string', 'max:255'],
+            'cash_account_id' => ['nullable', 'exists:cash_accounts,id'],
+            // required only for Pickup/walk-in sales — courier deliveries settle via COD.
+            'payment_method' => ['required_if:delivery_type,1', 'nullable', 'in:cash,bkash,nagad,bank,cod'],
             'instruction' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
 

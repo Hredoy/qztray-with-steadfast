@@ -38,6 +38,8 @@ interface Product {
     id: number;
     name: string;
     sku: string | null;
+    category: string | null;
+    image_path: string | null;
     total_stock: number;
     total_purchased: number;
     variants: Variant[];
@@ -78,8 +80,11 @@ function money(value: number | string | null) {
                     <Link :href="route('products.barcodes')" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50">
                         Barcode Labels
                     </Link>
-                    <Link :href="route('purchase-imports.create')" class="rounded-lg bg-black px-4 py-2 text-white text-sm">
+                    <Link :href="route('purchase-imports.create')" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50">
                         + Import Invoice
+                    </Link>
+                    <Link :href="route('products.create')" class="rounded-lg bg-black px-4 py-2 text-white text-sm">
+                        + New Product
                     </Link>
                 </div>
             </div>
@@ -91,9 +96,11 @@ function money(value: number | string | null) {
                             <th class="w-8 p-3"></th>
                             <th class="p-3 text-left">Product</th>
                             <th class="p-3 text-left">SKU</th>
+                            <th class="p-3 text-left">Category</th>
                             <th class="p-3 text-center">Variants</th>
                             <th class="p-3 text-right">Purchased</th>
                             <th class="p-3 text-right">Total Stock</th>
+                            <th class="p-3 text-left">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -111,12 +118,19 @@ function money(value: number | string | null) {
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
                                     </svg>
                                 </td>
-                                <td class="p-3 font-medium">{{ product.name }}</td>
+                                <td class="p-3 font-medium">
+                                    <img v-if="product.image_path" :src="product.image_path" class="mr-2 inline-block h-6 w-6 rounded object-cover align-middle" />
+                                    {{ product.name }}
+                                </td>
                                 <td class="p-3 text-gray-500">{{ product.sku ?? '—' }}</td>
+                                <td class="p-3 text-gray-500">{{ product.category ?? '—' }}</td>
                                 <td class="p-3 text-center text-gray-500">{{ product.variants.length }}</td>
                                 <td class="p-3 text-right text-gray-500">{{ product.total_purchased }}</td>
                                 <td class="p-3 text-right font-semibold" :class="product.total_stock === 0 ? 'text-red-500' : ''">
                                     {{ product.total_stock }}
+                                </td>
+                                <td class="p-3" @click.stop>
+                                    <Link :href="route('products.edit', product.id)" class="underline">Edit</Link>
                                 </td>
                             </tr>
 
@@ -141,7 +155,7 @@ function money(value: number | string | null) {
                                     </tr>
                                     <tr v-if="v.price_details.length" class="border-b bg-white dark:bg-gray-950">
                                         <td class="p-3"></td>
-                                        <td colspan="5" class="p-3 pl-8">
+                                        <td colspan="7" class="p-3 pl-8">
                                             <div class="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
                                                 <table class="min-w-full text-xs">
                                                     <thead class="bg-gray-50 text-gray-500 dark:bg-gray-900">
@@ -182,7 +196,7 @@ function money(value: number | string | null) {
                                     </tr>
                                     <tr v-else class="border-b bg-white dark:bg-gray-950">
                                         <td class="p-3"></td>
-                                        <td colspan="5" class="p-3 pl-8 text-xs text-gray-500">
+                                        <td colspan="7" class="p-3 pl-8 text-xs text-gray-500">
                                             No confirmed purchase records linked to this variant yet.
                                         </td>
                                     </tr>
@@ -191,7 +205,7 @@ function money(value: number | string | null) {
                         </template>
 
                         <tr v-if="!products.length">
-                            <td colspan="6" class="p-6 text-center text-gray-500">
+                            <td colspan="8" class="p-6 text-center text-gray-500">
                                 No products yet. <Link :href="route('purchase-imports.create')" class="underline text-blue-600">Import your first invoice.</Link>
                             </td>
                         </tr>

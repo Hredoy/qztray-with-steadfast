@@ -3,15 +3,47 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    protected $fillable = ['name', 'sku', 'description'];
+    protected $fillable = ['name', 'sku', 'description', 'category_id', 'image_path'];
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
 
     public function variants(): HasMany
     {
         return $this->hasMany(ProductVariant::class);
+    }
+
+    /**
+     * Fuzzy-match candidates for duplicate detection: same-ish name via Levenshtein distance,
+     * or an exact SKU collision. Used to warn on save rather than block it.
+     */
+    public static function findLikelyDuplicates(string $name, ?string $sku, ?int $excludeId = null): \Illuminate\Support\Collection
+    {
+        $name = trim($name);
+
+        $candidates = self::query()
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
+            ->when($sku, fn ($q) => $q->orWhere('sku', $sku))
+            ->orWhere('name', 'like', '%'.$name.'%')
+            ->get();
+
+        return $candidates->filter(function (self $product) use ($name, $sku) {
+            if ($sku && $product->sku === $sku) {
+                return true;
+            }
+
+            $distance = levenshtein(mb_strtolower($product->name), mb_strtolower($name));
+            $threshold = max(2, (int) floor(mb_strlen($name) * 0.2));
+
+            return $distance <= $threshold;
+        })->values();
     }
 
     public function defaultVariant(): ProductVariant|null

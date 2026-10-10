@@ -16,18 +16,47 @@ interface ImportItem {
     _new?: boolean; // locally added rows (not yet persisted)
 }
 
+interface PurchaseCost {
+    id: number;
+    type: string;
+    amount: number;
+    notes: string | null;
+}
+
 const props = defineProps<{
     purchaseImport: {
         id: number;
         original_filename: string;
         supplier: string | null;
+        supplier_id: number | null;
         invoice_number: string | null;
         invoice_date: string | null;
         total_amount: number;
+        amount_paid: number;
+        due: number;
         status: 'pending' | 'confirmed';
         items: ImportItem[];
+        purchase_costs: PurchaseCost[];
     };
+    costTypes: string[];
 }>();
+
+const newCost = ref({ type: props.costTypes[0], amount: '', notes: '' });
+
+function addCost() {
+    router.post(
+        route('purchase-imports.costs.store', props.purchaseImport.id),
+        { ...newCost.value },
+        { preserveScroll: true, onSuccess: () => (newCost.value = { type: props.costTypes[0], amount: '', notes: '' }) }
+    );
+}
+
+function removeCost(costId: number) {
+    if (!confirm('Remove this landed cost?')) return;
+    router.delete(route('purchase-imports.costs.destroy', [props.purchaseImport.id, costId]), { preserveScroll: true });
+}
+
+const extraCostsTotal = computed(() => props.purchaseImport.purchase_costs.reduce((sum, c) => sum + Number(c.amount), 0));
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: route('dashboard') },
@@ -139,6 +168,51 @@ function confirm() {
                 <div>
                     <p class="text-gray-500">Total (extracted)</p>
                     <p class="font-medium">৳{{ Number(purchaseImport.total_amount).toLocaleString() }}</p>
+                </div>
+                <div>
+                    <p class="text-gray-500">Paid / Due</p>
+                    <p class="font-medium">
+                        ৳{{ Number(purchaseImport.amount_paid).toLocaleString() }} /
+                        <span :class="Number(purchaseImport.due) > 0 ? 'text-red-600' : 'text-green-600'">
+                            ৳{{ Number(purchaseImport.due).toLocaleString() }}
+                        </span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Landed costs -->
+            <div class="rounded-xl border p-4">
+                <h2 class="mb-2 font-medium">Landed Cost (China local / Freight / BD delivery / Customs)</h2>
+                <p class="mb-3 text-xs text-gray-500">
+                    These extra costs are allocated across items by value share and rolled into each variant's cost
+                    price when the import is confirmed (or immediately if already confirmed).
+                </p>
+
+                <table class="mb-3 min-w-full text-sm">
+                    <tbody>
+                        <tr v-for="cost in purchaseImport.purchase_costs" :key="cost.id" class="border-b">
+                            <td class="py-1.5 capitalize">{{ cost.type.replace(/_/g, ' ') }}</td>
+                            <td class="py-1.5 text-gray-500">{{ cost.notes ?? '—' }}</td>
+                            <td class="py-1.5 text-right font-medium">৳{{ Number(cost.amount).toLocaleString() }}</td>
+                            <td class="py-1.5 text-right">
+                                <button class="text-red-600 underline" @click="removeCost(cost.id)">Remove</button>
+                            </td>
+                        </tr>
+                        <tr v-if="extraCostsTotal > 0" class="border-t font-semibold">
+                            <td colspan="2" class="py-1.5">Total Extra Costs</td>
+                            <td class="py-1.5 text-right">৳{{ extraCostsTotal.toLocaleString() }}</td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="flex flex-wrap items-end gap-2">
+                    <select v-model="newCost.type" class="rounded border bg-background p-1.5 text-sm text-foreground">
+                        <option v-for="t in costTypes" :key="t" :value="t">{{ t.replace(/_/g, ' ') }}</option>
+                    </select>
+                    <input v-model="newCost.amount" type="number" min="0" step="0.01" placeholder="Amount" class="w-32 rounded border p-1.5 text-sm" />
+                    <input v-model="newCost.notes" placeholder="Notes" class="flex-1 rounded border p-1.5 text-sm" />
+                    <button class="rounded bg-black px-3 py-1.5 text-sm text-white" @click="addCost">+ Add Cost</button>
                 </div>
             </div>
 

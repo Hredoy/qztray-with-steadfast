@@ -42,7 +42,7 @@ class InvoicePrintPdfService
      */
     public function packagingSlipBulk(Collection $invoices)
     {
-        $brandLogo = $this->imgToDataUri(public_path('logo/logo.jpg'));
+        $brandLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'));
         $miniLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'));
         $packLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 3.svg'));
 
@@ -84,23 +84,33 @@ class InvoicePrintPdfService
         ))->build();
 
         $generator = new BarcodeGeneratorPNG;
+        $isCod = strtolower((string) $invoice->payment_method) !== 'paid' && (float) $invoice->cod > 0;
 
         return [
             'invoice' => $invoice,
             'courier' => $courier,
-            // Truncated defensively so a long real-world name/address can never
-            // push this fixed 3x4in label onto a second physical sticker.
-            'recipient' => [
-                'name' => Str::limit((string) $invoice->name, 24, '…'),
-                'phone' => (string) $invoice->phone,
-                'address' => Str::limit((string) $invoice->address, 65, '…'),
+            'shipment' => [
+                'invoice_id' => (string) $invoice->invoice_id,
+                'order_date' => $invoice->created_at?->format('d M Y') ?? now()->format('d M Y'),
+                'package_number' => '1/1',
+                'weight' => trim((string) ($invoice->wgt ?: '0.1')).' kg',
+                'payment_type' => $isCod ? 'COD' : 'PREPAID',
+                'cod_amount' => number_format((float) $invoice->cod, 2),
             ],
+            // Truncated defensively so long real-world details cannot push this
+            // fixed 2.98x3.98in label onto a second physical sticker.
+            'recipient' => [
+                'name' => Str::limit((string) $invoice->name, 26, '...'),
+                'phone' => (string) $invoice->phone,
+                'address' => Str::limit((string) $invoice->address, 125, '...'),
+            ],
+            'handling' => ['Handle with care', 'Keep dry', 'This side up'],
             'qrBase64' => 'data:image/png;base64,'.base64_encode($qrResult->getString()),
             'barcodeBase64' => 'data:image/png;base64,'.base64_encode(
-                $generator->getBarcode($qrText, $generator::TYPE_CODE_39, 2, 80)
+                $generator->getBarcode($qrText, $generator::TYPE_CODE_128, 2, 80)
             ),
             'barcodeText' => $qrText,
-            'brandLogo' => $this->imgToDataUri(public_path('logo/logo.jpg')),
+            'brandLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')),
             'miniLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')),
             'packLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 3.svg')),
         ];
@@ -116,7 +126,7 @@ class InvoicePrintPdfService
                 'key' => 'pathao',
                 'label' => 'PA-ID',
                 'consignment_id' => $invoice->pathao_consignment_id,
-                'store_name' => Str::limit(config('services.pathao.store_name') ?: 'Pathao Store', 16, '…'),
+                'store_name' => Str::limit(config('services.pathao.store_name') ?: 'Pathao Store', 14, '...'),
                 'store_id' => (string) (config('services.pathao.store_id') ?: '-'),
                 'name' => 'Pathao',
                 'site' => 'pathao.com',
@@ -125,11 +135,25 @@ class InvoicePrintPdfService
             ];
         }
 
+        if ($invoice->courier === 'carrybee' && $invoice->carrybee_consignment_id) {
+            return [
+                'key' => 'carrybee',
+                'label' => 'CB-ID',
+                'consignment_id' => $invoice->carrybee_consignment_id,
+                'store_name' => Str::limit(config('services.carrybee.store_name') ?: 'Carrybee Store', 14, '...'),
+                'store_id' => (string) (config('services.carrybee.store_id') ?: '-'),
+                'name' => 'Carrybee',
+                'site' => 'carrybee.com',
+                // No bundled Carrybee logo asset — the slip falls back to a text badge.
+                'logo' => null,
+            ];
+        }
+
         return [
             'key' => 'steadfast',
             'label' => 'SF-ID',
             'consignment_id' => $invoice->stead_fast_id,
-            'store_name' => Str::limit(config('services.steadfast.store_name') ?: 'Happy Pixel', 16, '…'),
+            'store_name' => Str::limit(config('services.steadfast.store_name') ?: 'Happy Pixel', 14, '...'),
             'store_id' => (string) (config('services.steadfast.store_id') ?: '-'),
             'name' => 'Steadfast',
             'site' => 'www.steadfast.com.bd',

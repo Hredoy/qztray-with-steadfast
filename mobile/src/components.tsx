@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   ActivityIndicator,
   Modal,
@@ -13,6 +13,7 @@ import {
 } from 'react-native'
 
 import { ThemeColors, useTheme } from './theme'
+import type { SelectOption } from './types'
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
@@ -87,6 +88,27 @@ function createStyles(colors: ThemeColors) {
     statCard: { width: '47%' },
     statLabel: { color: colors.textMuted, fontSize: 13 },
     statValue: { color: colors.brandStrong, fontWeight: '800', fontSize: 22 },
+    selectInput: { justifyContent: 'center' },
+    selectValue: { color: colors.textStrong, fontSize: 15, fontWeight: '600' },
+    selectPlaceholder: { color: colors.textMuted, fontSize: 15 },
+    selectOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+    selectSheet: {
+      backgroundColor: colors.bgElevated,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      padding: 20,
+      gap: 12,
+      maxHeight: '80%',
+    },
+    selectList: { maxHeight: 320 },
+    selectOption: {
+      paddingVertical: 12,
+      paddingHorizontal: 4,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    selectOptionLabel: { color: colors.textStrong, fontSize: 15, fontWeight: '600' },
+    selectOptionSubtitle: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
   })
 }
 
@@ -202,6 +224,107 @@ export function Input({
         keyboardType={keyboardType}
         style={[styles.input, multiline && styles.inputMultiline]}
       />
+    </View>
+  )
+}
+
+export function SelectField({
+  label,
+  placeholder = 'Tap to search…',
+  value,
+  options,
+  loading,
+  disabled,
+  remote,
+  onQueryChange,
+  onOpen,
+  onSelect,
+}: {
+  label: string
+  placeholder?: string
+  value?: SelectOption | null
+  options: SelectOption[]
+  loading?: boolean
+  disabled?: boolean
+  remote?: boolean
+  onQueryChange?: (query: string) => void
+  onOpen?: () => void
+  onSelect: (option: SelectOption) => void
+}) {
+  const { colors } = useTheme()
+  const styles = createStyles(colors)
+  const [visible, setVisible] = useState(false)
+  const [query, setQuery] = useState('')
+
+  const open = () => {
+    if (disabled) {
+      return
+    }
+    setQuery('')
+    setVisible(true)
+    onOpen?.()
+  }
+
+  useEffect(() => {
+    if (!visible || !remote) {
+      return
+    }
+
+    const timer = setTimeout(() => onQueryChange?.(query), 300)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, visible, remote])
+
+  const filtered = remote
+    ? options
+    : options.filter((option) => option.label.toLowerCase().includes(query.toLowerCase()))
+
+  return (
+    <View style={styles.inputWrap}>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <Pressable style={[styles.input, styles.selectInput, disabled && styles.buttonDisabled]} onPress={open}>
+        <Text style={value ? styles.selectValue : styles.selectPlaceholder}>{value ? value.label : placeholder}</Text>
+      </Pressable>
+
+      <Modal visible={visible} animationType="slide" transparent onRequestClose={() => setVisible(false)}>
+        <Pressable style={styles.selectOverlay} onPress={() => setVisible(false)}>
+          <Pressable style={styles.selectSheet} onPress={() => {}}>
+            <Text style={styles.modalTitle}>{label}</Text>
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Type to search…"
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+              autoFocus
+            />
+            {loading ? (
+              <ActivityIndicator color={colors.brand} style={{ marginVertical: 16 }} />
+            ) : (
+              <ScrollView style={styles.selectList} keyboardShouldPersistTaps="handled">
+                {filtered.length ? (
+                  filtered.map((option) => (
+                    <Pressable
+                      key={option.value}
+                      style={styles.selectOption}
+                      onPress={() => {
+                        onSelect(option)
+                        setVisible(false)
+                      }}
+                    >
+                      <Text style={styles.selectOptionLabel}>{option.label}</Text>
+                      {option.subtitle ? <Text style={styles.selectOptionSubtitle}>{option.subtitle}</Text> : null}
+                    </Pressable>
+                  ))
+                ) : (
+                  <Text style={styles.emptySubtitle}>No results found.</Text>
+                )}
+              </ScrollView>
+            )}
+            <Button label="Close" variant="secondary" onPress={() => setVisible(false)} />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   )
 }

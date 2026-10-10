@@ -45,6 +45,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::get('/carrybee/cities', [InvoiceApiController::class, 'carrybeeCities']);
         Route::get('/carrybee/cities/{cityId}/zones', [InvoiceApiController::class, 'carrybeeZones']);
         Route::get('/carrybee/cities/{cityId}/zones/{zoneId}/areas', [InvoiceApiController::class, 'carrybeeAreas']);
+        Route::post('/invoices/{invoice}/refresh-tracking', [InvoiceApiController::class, 'refreshTracking']);
         Route::post('/invoices/{invoice}/direct-print', [InvoiceApiController::class, 'directPrint']);
         Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceApiController::class, 'packagingSlipPdf']);
         Route::get('/invoices/{invoice}/print/instruction-pdf', [InvoiceApiController::class, 'instructionPdf']);
