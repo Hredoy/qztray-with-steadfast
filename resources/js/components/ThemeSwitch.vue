@@ -39,7 +39,10 @@ const items = [
                 @click="updateAppearance(i.v)"
             >
                 <component :is="i.icon" class="mr-2 size-4" />{{ t(i.k) }}
-                <span v-if="appearance === i.v" class="ml-auto text-primary"
+                <span
+                    v-if="appearance === i.v"
+                    class="ml-auto text-primary"
+                    aria-hidden="true"
                     >✓</span
                 >
             </DropdownMenuItem>

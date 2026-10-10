@@ -4,13 +4,14 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
 import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import { i18n, loadLocale } from './i18n';
+import { createAppI18n } from './i18n';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 createServer(
     async (page) => {
-        await loadLocale(String(page.props.locale ?? 'en'));
+        // Per-request instance: concurrent renders must not share locale state.
+        const i18n = await createAppI18n(String(page.props.locale ?? 'en'));
 
         return createInertiaApp({
             page,

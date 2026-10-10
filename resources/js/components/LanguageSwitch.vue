@@ -32,7 +32,10 @@ const { locale, availableLocales, setLocale } = useLocale();
                 @click="setLocale(String(code))"
             >
                 {{ label }}
-                <span v-if="locale === code" class="ml-auto text-primary"
+                <span
+                    v-if="locale === code"
+                    class="ml-auto text-primary"
+                    aria-hidden="true"
                     >✓</span
                 >
             </DropdownMenuItem>
