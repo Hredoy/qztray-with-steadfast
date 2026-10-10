@@ -13,7 +13,7 @@ class VariantNameParser
     {
         $name = trim((string) $name);
 
-        if ($name === '') {
+        if ($name === '' || strcasecmp($name, 'null') === 0) {
             return [];
         }
 

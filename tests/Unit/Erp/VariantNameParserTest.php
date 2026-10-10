@@ -22,7 +22,7 @@ class VariantNameParserTest extends TestCase
 
     public function test_numbered_style(): void
     {
-        $this->assertSame(['Style' => '3#Rose'], VariantNameParser::parse('3#Rose'));
+        $this->assertSame(['Style' => '6#Autumn has arrived'], VariantNameParser::parse('6#Autumn has arrived'));
     }
 
     public function test_other_text_becomes_variant(): void
@@ -34,5 +34,7 @@ class VariantNameParserTest extends TestCase
     {
         $this->assertSame([], VariantNameParser::parse(null));
         $this->assertSame([], VariantNameParser::parse('  '));
+        $this->assertSame([], VariantNameParser::parse('NULL'));
+        $this->assertSame([], VariantNameParser::parse(' null '));
     }
 }

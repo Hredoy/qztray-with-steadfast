@@ -34,18 +34,15 @@ class ErpDryRun extends Command
             ->selectRaw('product_variant_id, SUM(quantity) as purchased')->groupBy('product_variant_id');
         $mismatch = DB::table('product_variants as v')
             ->leftJoinSub($purchased, 'p', 'p.product_variant_id', '=', 'v.id')
-            ->whereRaw('v.stock <> COALESCE(p.purchased, 0)')
+            ->whereRaw('COALESCE(v.stock, 0) <> COALESCE(p.purchased, 0)')
             ->orderBy('v.id')
-            ->selectRaw('v.id as variant_id, v.product_id, v.variant_name, v.stock, COALESCE(p.purchased, 0) as purchased')
+            ->selectRaw('v.id as variant_id, v.product_id, v.variant_name, COALESCE(v.stock, 0) as stock, COALESCE(p.purchased, 0) as purchased')
             ->get()->map(fn ($r) => (array) $r)->all();
         $this->write($folder, 'stock-mismatch', ['variant_id', 'product_id', 'variant_name', 'stock', 'purchased'], $mismatch);
         $this->line('Stock mismatches: '.count($mismatch));
 
-        $dupes = DB::table('customers')->whereNotNull('phone')->where('phone', '<>', '')
-            ->groupBy('phone')->havingRaw('COUNT(*) > 1')
-            ->selectRaw('phone, COUNT(*) as customers')->orderBy('phone')
-            ->get()->map(fn ($r) => (array) $r)->all();
-        $this->write($folder, 'duplicate-phones', ['phone', 'customers'], $dupes);
+        $dupes = $this->duplicatePhones();
+        $this->write($folder, 'duplicate-phones', ['normalized_phone', 'customers', 'raw_phones'], $dupes);
         $this->line('Duplicate phones: '.count($dupes));
 
         $statuses = DB::table('invoices')->selectRaw('delivery_status, COUNT(*) as invoices')
@@ -57,12 +54,38 @@ class ErpDryRun extends Command
             $this->line("  {$s['delivery_status']}: {$s['invoices']}");
         }
 
-        $zero = DB::table('product_variants')->where('sale_price', '<=', 0)->orderBy('id')
+        $zero = DB::table('product_variants')->whereRaw('COALESCE(sale_price, 0) <= 0')->orderBy('id')
             ->get(['id', 'product_id', 'variant_name', 'sale_price'])->map(fn ($r) => (array) $r)->all();
         $this->write($folder, 'zero-sale-price', ['id', 'product_id', 'variant_name', 'sale_price'], $zero);
         $this->line('Zero sale price variants: '.count($zero));
 
         return self::SUCCESS;
+    }
+
+    private function duplicatePhones(): array
+    {
+        $groups = [];
+
+        DB::table('customers')->whereNotNull('phone')->orderBy('id')->get(['phone'])->each(function ($c) use (&$groups) {
+            $digits = preg_replace('/\D+/', '', $c->phone);
+            if ($digits === '') {
+                return;
+            }
+            if (str_starts_with($digits, '880')) {
+                $digits = '0'.substr($digits, 3);
+            }
+            $groups[$digits][] = $c->phone;
+        });
+
+        $rows = [];
+        ksort($groups);
+        foreach ($groups as $normalized => $raw) {
+            if (count($raw) > 1) {
+                $rows[] = ['normalized_phone' => (string) $normalized, 'customers' => count($raw), 'raw_phones' => implode(' | ', $raw)];
+            }
+        }
+
+        return $rows;
     }
 
     private function variantParse(): array
