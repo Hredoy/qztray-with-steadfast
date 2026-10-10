@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { formatDateTime, formatStatus } from '@/lib/utils';
-import { Head, Link, router, usePage } from "@inertiajs/vue3";
+import { Head, Link, router } from "@inertiajs/vue3";
 import axios from "axios";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
-import { onBeforeUnmount, onMounted, ref, computed } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 
 const props = defineProps<{ invoice: any, walink: string, printJobs: any[] }>();
 
@@ -14,8 +14,6 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: "View", href: `/invoices/${props.invoice.id}` },
 ];
 
-const page = usePage();
-const flash = computed(() => page.props.flash as { success?: string; error?: string } | undefined);
 
 function destroyInvoice() {
     if (!confirm("Delete this invoice?")) return;
@@ -272,14 +270,7 @@ function doPrint() {
     <Head title="Invoice Details" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="p-4">
-            <!-- Flash messages -->
-            <div v-if="flash?.success" class="mb-4 rounded-lg bg-green-100 px-4 py-2 text-green-800 text-sm">
-                {{ flash.success }}
-            </div>
-            <div v-if="flash?.error" class="mb-4 rounded-lg bg-red-100 px-4 py-2 text-red-800 text-sm">
-                {{ flash.error }}
-            </div>
-
+            <!-- Flash messages are shown as toasts by AppLayout -->
             <div class="mb-4 flex items-center justify-between">
                 <h2 class="text-lg font-semibold">Invoice #{{ props.invoice.id }}</h2>
 

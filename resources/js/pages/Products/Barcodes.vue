@@ -21,9 +21,9 @@ interface Product {
 const props = defineProps<{ products: Product[] }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: route('dashboard') },
-    { title: 'Products', href: route('products.index') },
-    { title: 'Barcodes', href: route('products.barcodes') },
+    { title: 'Dashboard', href: '/dashboard' },
+    { title: 'Products', href: '/products' },
+    { title: 'Barcodes', href: '/products/barcodes' },
 ];
 
 // qty map: variant_id → quantity (0 = not selected)
@@ -52,7 +52,7 @@ const printing   = ref(false);
 async function generateAll() {
     generating.value = true;
     try {
-        const { data } = await axios.post(route('products.barcodes.generate-all'));
+        const { data } = await axios.post('/products/barcodes/generate-all');
         alert(`Generated ${data.generated} barcode(s).`);
         router.reload({ only: ['products'] });
     } finally {
@@ -83,7 +83,7 @@ async function printPdf() {
     printing.value = true;
     try {
         const response = await axios.post(
-            route('products.barcodes.print-pdf'),
+            '/products/barcodes/print-pdf',
             { items },
             { responseType: 'blob' }
         );

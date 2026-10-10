@@ -27,6 +27,11 @@ Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCust
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Component gallery: local development only.
+    if (app()->environment('local')) {
+        Route::inertia('dev/ui', 'dev/Ui')->name('dev.ui');
+    }
     Route::get('dashboard/sales-series', [DashboardController::class, 'salesSeries'])->name('dashboard.sales-series');
     Route::resource('customers', CustomerController::class);
     Route::resource('order-notes', OrderNoteController::class);
