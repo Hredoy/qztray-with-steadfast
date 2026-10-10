@@ -20,9 +20,12 @@ createInertiaApp({
         await loadLocale(String(props.initialPage.props.locale ?? 'en'));
 
         // Keep UI language in sync with the shared `locale` prop on navigation.
-        router.on('navigate', (event) => {
-            void loadLocale(String(event.detail.page.props.locale ?? 'en'));
-        });
+        // `navigate` does not fire for same-URL preserveState visits (locale switch), so also hook `success`.
+        // loadLocale is idempotent: it only touches state when the locale actually changes.
+        const sync = (page: { props: Record<string, unknown> }) =>
+            void loadLocale(String(page.props.locale ?? 'en'));
+        router.on('navigate', (event) => sync(event.detail.page));
+        router.on('success', (event) => sync(event.detail.page));
 
         createApp({ render: () => h(App, props) })
             .use(plugin)

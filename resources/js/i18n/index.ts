@@ -53,9 +53,13 @@ export const i18n = createI18n({
 
 export async function loadLocale(l: string): Promise<void> {
     const locale = normalize(l);
+    const bundle = await loadBundle(locale);
 
-    i18n.global.setLocaleMessage(locale, await loadBundle(locale));
-    i18n.global.locale.value = locale as 'en';
+    // Re-check after the await: a newer call may have won; skip no-op writes.
+    if (i18n.global.locale.value !== locale) {
+        i18n.global.setLocaleMessage(locale, bundle);
+        i18n.global.locale.value = locale as 'en';
+    }
 
     if (typeof document !== 'undefined') {
         document.documentElement.lang = locale;
