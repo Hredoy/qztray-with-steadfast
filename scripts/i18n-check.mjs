@@ -1,7 +1,9 @@
-// Compares flattened key sets of en vs bn locale files. Exit 1 on missing keys.
+// Compares flattened key sets of en vs bn locale files, and compiles every message
+// with the vue-i18n message compiler. Exit 1 on missing keys or compile errors.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { baseCompile } from '@intlify/message-compiler';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'resources', 'js', 'i18n', 'locales');
 
@@ -20,6 +22,37 @@ function keysFor(locale) {
         for (const k of flatten(JSON.parse(readFileSync(join(dir, f), 'utf8')))) keys.add(`${ns}.${k}`);
     }
     return keys;
+}
+
+function compileErrors() {
+    const errors = [];
+    const walk = (obj, file, prefix) => {
+        for (const [k, v] of Object.entries(obj)) {
+            if (v && typeof v === 'object') walk(v, file, `${prefix}${k}.`);
+            else if (typeof v === 'string') {
+                try {
+                    baseCompile(v, { onError: (e) => { throw e; } });
+                } catch (e) {
+                    errors.push(`${file}:${prefix}${k} compile error code ${e.code ?? '?'} (${e.message})`);
+                }
+            }
+        }
+    };
+    for (const locale of ['en', 'bn']) {
+        const dir = join(root, locale);
+        if (!existsSync(dir)) continue;
+        for (const f of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+            walk(JSON.parse(readFileSync(join(dir, f), 'utf8')), `${locale}/${f}`, '');
+        }
+    }
+    return errors;
+}
+
+const compileFailures = compileErrors();
+for (const e of compileFailures) console.error(e);
+if (compileFailures.length) {
+    console.error(`i18n:check failed (${compileFailures.length} message(s) do not compile)`);
+    process.exit(1);
 }
 
 const en = keysFor('en');
