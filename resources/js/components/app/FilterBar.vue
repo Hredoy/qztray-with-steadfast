@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { useDebounceFn } from '@vueuse/core';
 import { Search, X } from 'lucide-vue-next';
-import { reactive, ref } from 'vue';
+import { onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,10 +19,13 @@ function apply() {
     const next = Object.fromEntries(Object.entries(state).filter(([, v]) => v)) as FilterValues;
     emit('update:filters', next);
     const keep = Object.fromEntries(new URLSearchParams(location.search));
-    for (const k of ['search', 'from', 'to', ...(props.chips ?? []).map((c) => c.key)]) delete keep[k];
+    for (const k of ['page', 'search', 'from', 'to', ...(props.chips ?? []).map((c) => c.key)]) delete keep[k];
     router.get(location.pathname, { ...keep, ...next }, { preserveState: true, preserveScroll: true, replace: true });
 }
-const applySoon = useDebounceFn(() => !composing.value && apply(), 300);
+let timer: ReturnType<typeof setTimeout> | undefined;
+const applySoon = () => { clearTimeout(timer); timer = setTimeout(() => !composing.value && apply(), 300); };
+onBeforeUnmount(() => clearTimeout(timer));
+watch(() => props.filters, (f) => { Object.keys(state).forEach((k) => delete state[k]); Object.assign(state, f); });
 const toggle = (key: string, value: string) => { state[key] = state[key] === value ? undefined : value; apply(); };
 const clear = () => { Object.keys(state).forEach((k) => delete state[k]); apply(); };
 const ring = 'focus-visible:ring-primary/70';

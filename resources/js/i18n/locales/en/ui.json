@@ -6,10 +6,14 @@
         "density": "Row density",
         "comfortable": "Comfortable",
         "compact": "Compact",
-        "sortBy": "Sort by {column}",
         "summary": "{from}-{to} of {total}",
         "prev": "Previous page",
-        "next": "Next page"
+        "next": "Next page",
+        "sorted": {
+            "asc": "sorted ascending",
+            "desc": "sorted descending",
+            "none": "not sorted, activate to sort"
+        }
     },
     "filter": {
         "search": "Search...",
@@ -82,5 +86,9 @@
         "orders": "Orders",
         "progress": "Progress",
         "date": "Date"
+    },
+    "calendar": {
+        "prev": "Previous month",
+        "next": "Next month"
     }
 }

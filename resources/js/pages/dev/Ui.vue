@@ -15,7 +15,7 @@ import StatCard from '@/components/app/StatCard.vue';
 import StatusBadge from '@/components/app/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
-import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { FormControl, FormDescription, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -92,7 +92,7 @@ const progress = ref(64);
             <section class="grid gap-3">
                 <h2 class="text-sm font-semibold">{{ t('ui.gallery.money') }}</h2>
                 <div class="flex flex-wrap gap-4 text-lg">
-                    <MoneyText :amount="1234567.89" /><MoneyText :amount="-980.5" /><MoneyText :amount="0" />
+                    <MoneyText :amount="1234567.89" /><MoneyText :amount="-980.5" /><MoneyText :amount="0" /><MoneyText :amount="null" /><MoneyText amount="abc" />
                 </div>
             </section>
 
@@ -158,7 +158,8 @@ const progress = ref(64);
                 <Command class="max-w-sm rounded-lg border">
                     <CommandInput :placeholder="t('ui.filter.search')" />
                     <CommandList>
-                        <CommandGroup>
+                        <CommandEmpty>{{ t('ui.table.empty') }}</CommandEmpty>
+                        <CommandGroup :heading="t('ui.gallery.channel')">
                             <CommandItem value="retail" :label="t('ui.gallery.optionA')">{{ t('ui.gallery.optionA') }}</CommandItem>
                             <CommandItem value="wholesale" :label="t('ui.gallery.optionB')">{{ t('ui.gallery.optionB') }}</CommandItem>
                         </CommandGroup>

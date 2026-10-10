@@ -18,8 +18,10 @@ import {
     type CalendarRootProps,
 } from 'reka-ui';
 import { computed, type HTMLAttributes } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { cn } from '@/lib/utils';
 
+const { t } = useI18n();
 const props = defineProps<CalendarRootProps & { class?: HTMLAttributes['class'] }>();
 const emits = defineEmits<CalendarRootEmits>();
 const forwarded = useForwardPropsEmits(
@@ -38,9 +40,9 @@ const cell =
 <template>
     <CalendarRoot v-slot="{ grid, weekDays }" v-bind="forwarded" :class="cn('p-3', props.class)">
         <CalendarHeader class="flex items-center justify-between">
-            <CalendarPrev :class="nav"><ChevronLeft class="size-4" /></CalendarPrev>
+            <CalendarPrev :class="nav" :aria-label="t('ui.calendar.prev')"><ChevronLeft class="size-4" /></CalendarPrev>
             <CalendarHeading class="text-sm font-medium" />
-            <CalendarNext :class="nav"><ChevronRight class="size-4" /></CalendarNext>
+            <CalendarNext :class="nav" :aria-label="t('ui.calendar.next')"><ChevronRight class="size-4" /></CalendarNext>
         </CalendarHeader>
         <CalendarGrid v-for="month in grid" :key="month.value.toString()" class="mt-3 w-full border-collapse">
             <CalendarGridHead>

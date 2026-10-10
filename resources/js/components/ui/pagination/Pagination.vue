@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { computed } from 'vue';
 import {
     PaginationEllipsis,
     PaginationList,
@@ -14,7 +15,13 @@ import {
 
 const props = defineProps<PaginationRootProps & { prevLabel?: string; nextLabel?: string }>();
 const emits = defineEmits<PaginationRootEmits>();
-const forwarded = useForwardPropsEmits(props, emits);
+const forwarded = useForwardPropsEmits(
+    computed(() => {
+        const { prevLabel: _p, nextLabel: _n, ...rest } = props;
+        return rest;
+    }),
+    emits,
+);
 const btn =
     'inline-flex size-11 items-center justify-center rounded-md border text-sm tabular-nums hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-40 sm:size-9';
 </script>

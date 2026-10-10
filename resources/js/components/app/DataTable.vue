@@ -31,6 +31,7 @@ function setSort(id: string) {
     emit('update:sort', id, d);
     visit({ sort: id, dir: d, page: 1 });
 }
+const rowKey = (r: T, i: number) => (r as { id?: string | number }).id ?? i;
 function setPage(p: number) { emit('update:page', p); visit({ page: p }); }
 function toggleDensity() {
     density.value = density.value === 'compact' ? 'comfortable' : 'compact';
@@ -40,9 +41,7 @@ function toggleDensity() {
 <template>
     <div class="flex flex-col gap-3">
         <div class="flex justify-end">
-            <Button variant="ghost" size="sm" class="focus-visible:ring-primary/70 hidden md:inline-flex" :aria-label="t('ui.table.density')" @click="toggleDensity">
-                <Rows3 />{{ t(`ui.table.${density}`) }}
-            </Button>
+            <Button variant="ghost" size="sm" class="focus-visible:ring-primary/70 hidden md:inline-flex" :aria-label="t('ui.table.density')" @click="toggleDensity"><Rows3 />{{ t(`ui.table.${density}`) }}</Button>
         </div>
         <div v-if="loading" class="grid gap-2" role="status" :aria-label="t('ui.table.loading')">
             <Skeleton v-for="i in 5" :key="i" class="h-10 w-full" />
@@ -50,7 +49,7 @@ function toggleDensity() {
         <EmptyState v-else-if="!rows.length" class="rounded-lg border" />
         <template v-else>
             <div v-if="$slots['mobile-card']" class="grid gap-2 md:hidden">
-                <div v-for="r in rows" :key="JSON.stringify(r)" class="bg-card rounded-lg border p-3"><slot name="mobile-card" :row="r" /></div>
+                <div v-for="(r, i) in rows" :key="rowKey(r, i)" class="bg-card rounded-lg border p-3"><slot name="mobile-card" :row="r" /></div>
             </div>
             <div class="rounded-lg border" :class="$slots['mobile-card'] ? 'hidden md:block' : ''">
                 <Table>
@@ -58,10 +57,10 @@ function toggleDensity() {
                         <TableRow v-for="hg in table.getHeaderGroups()" :key="hg.id">
                             <TableHead v-for="h in hg.headers" :key="h.id" :class="density === 'compact' ? 'h-8' : 'h-10'"
                                 :aria-sort="sort === h.column.id ? (dir === 'asc' ? 'ascending' : 'descending') : undefined">
-                                <button v-if="h.column.columnDef.enableSorting" type="button" :aria-label="t('ui.table.sortBy', { column: String(h.column.columnDef.header) })"
-                                    class="focus-visible:ring-primary/70 -mx-1 inline-flex items-center gap-1 rounded px-1 outline-none focus-visible:ring-[3px]" @click="setSort(h.column.id)">
+                                <button v-if="h.column.columnDef.enableSorting" type="button" class="focus-visible:ring-primary/70 -mx-1 inline-flex min-h-11 items-center gap-1 rounded px-1 outline-none focus-visible:ring-[3px] md:min-h-0" @click="setSort(h.column.id)">
                                     <FlexRender :render="h.column.columnDef.header" :props="h.getContext()" />
                                     <component :is="sort === h.column.id ? (dir === 'asc' ? ArrowUp : ArrowDown) : ChevronsUpDown" class="size-3.5" aria-hidden="true" />
+                                    <span class="sr-only">{{ t(`ui.table.sorted.${sort === h.column.id ? dir : 'none'}`) }}</span>
                                 </button>
                                 <FlexRender v-else-if="!h.isPlaceholder" :render="h.column.columnDef.header" :props="h.getContext()" />
                             </TableHead>

@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ListboxItem, type ListboxItemEmits, type ListboxItemProps } from 'reka-ui';
-import { inject, type HTMLAttributes } from 'vue';
+import { inject, onBeforeUnmount, watchEffect, type HTMLAttributes } from 'vue';
 import { cn } from '@/lib/utils';
-import { commandKey } from './context';
+import { commandGroupKey, commandKey } from './context';
 
 const props = defineProps<ListboxItemProps & { class?: HTMLAttributes['class']; label?: string }>();
 const emits = defineEmits<ListboxItemEmits>();
 const ctx = inject(commandKey)!;
+const group = inject(commandGroupKey, undefined);
+const id = Symbol('commandItem');
+watchEffect(() => ctx.register(id, props.label ?? String(props.value), group));
+onBeforeUnmount(() => ctx.unregister(id));
 </script>
 
 <template>
