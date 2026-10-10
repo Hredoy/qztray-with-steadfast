@@ -1,0 +1,18 @@
+{
+    "theme": {
+        "label": "Toggle theme",
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+    },
+    "language": {
+        "label": "Language"
+    },
+    "actions": {
+        "save": "Save",
+        "cancel": "Cancel",
+        "continue": "Continue",
+        "settings": "Settings",
+        "logout": "Log out"
+    }
+}

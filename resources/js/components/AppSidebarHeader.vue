@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
+import LanguageSwitch from '@/components/LanguageSwitch.vue';
+import ThemeSwitch from '@/components/ThemeSwitch.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem } from '@/types';
 
@@ -22,6 +24,10 @@ withDefaults(
             <template v-if="breadcrumbs && breadcrumbs.length > 0">
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>
+        </div>
+        <div class="ml-auto flex items-center gap-1">
+            <LanguageSwitch />
+            <ThemeSwitch />
         </div>
     </header>
 </template>

@@ -1,0 +1,37 @@
+// Compares flattened key sets of en vs bn locale files. Exit 1 on missing keys.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'resources', 'js', 'i18n', 'locales');
+
+function flatten(obj, prefix = '') {
+    return Object.entries(obj).flatMap(([k, v]) =>
+        v && typeof v === 'object' ? flatten(v, `${prefix}${k}.`) : [`${prefix}${k}`],
+    );
+}
+
+function keysFor(locale) {
+    const dir = join(root, locale);
+    const keys = new Set();
+    if (!existsSync(dir)) return keys;
+    for (const f of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+        const ns = f.replace(/\.json$/, '');
+        for (const k of flatten(JSON.parse(readFileSync(join(dir, f), 'utf8')))) keys.add(`${ns}.${k}`);
+    }
+    return keys;
+}
+
+const en = keysFor('en');
+const bn = keysFor('bn');
+const missingInBn = [...en].filter((k) => !bn.has(k));
+const missingInEn = [...bn].filter((k) => !en.has(k));
+
+for (const k of missingInBn) console.error(`missing in bn: ${k}`);
+for (const k of missingInEn) console.error(`missing in en: ${k}`);
+
+if (missingInBn.length || missingInEn.length) {
+    console.error(`i18n:check failed (${missingInBn.length} missing in bn, ${missingInEn.length} missing in en)`);
+    process.exit(1);
+}
+console.log(`i18n:check ok (${en.size} keys in en and bn)`);

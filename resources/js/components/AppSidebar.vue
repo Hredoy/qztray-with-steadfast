@@ -14,6 +14,8 @@ import {
     Users,
     Wallet,
 } from 'lucide-vue-next';
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -30,69 +32,71 @@ import type { NavItem } from '@/types';
 import AppLogo from './AppLogo.vue';
 import { dashboard } from '@/routes';
 
-const mainNavItems: NavItem[] = [
+const { t } = useI18n();
+
+const mainNavItems = computed<NavItem[]>(() => [
     {
-        title: 'Dashboard',
+        title: t('nav.dashboard'),
         href: dashboard(),
         icon: LayoutGrid,
     },
     {
-        title: 'Invoice',
+        title: t('nav.invoice'),
         href: '/invoices',
         icon: ShoppingCart,
     },
     {
-        title: 'Customers',
+        title: t('nav.customers'),
         href: '/customers',
         icon: Users,
     },
     {
-        title: 'Order Notes',
+        title: t('nav.orderNotes'),
         href: '/order-notes',
         icon: NotebookPen,
     },
     {
-        title: 'Products',
+        title: t('nav.products'),
         href: '/products',
         icon: Package,
     },
     {
-        title: 'Wholesale Products',
+        title: t('nav.wholesaleProducts'),
         href: '/wholesale-products',
         icon: PackageCheck,
     },
     {
-        title: 'Purchase Imports',
+        title: t('nav.purchaseImports'),
         href: '/purchase-imports',
         icon: PackageSearch,
     },
     {
-        title: 'Suppliers',
+        title: t('nav.suppliers'),
         href: '/suppliers',
         icon: Truck,
     },
     {
-        title: 'Expenses',
+        title: t('nav.expenses'),
         href: '/expenses',
         icon: Receipt,
     },
     {
-        title: 'Assets',
+        title: t('nav.assets'),
         href: '/assets',
         icon: Archive,
     },
     {
-        title: 'Cash Accounts',
+        title: t('nav.cashAccounts'),
         href: '/cash-accounts',
         icon: Wallet,
     },
 
     {
-        title: 'Business Settings',
+        title: t('nav.businessSettings'),
         href: '/business-settings/whatsapp',
         icon: Settings,
     },
-];
+]);
 
 const footerNavItems: NavItem[] = [
 ];

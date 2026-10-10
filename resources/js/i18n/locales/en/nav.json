@@ -1,0 +1,15 @@
+{
+    "platform": "Platform",
+    "dashboard": "Dashboard",
+    "invoice": "Invoice",
+    "customers": "Customers",
+    "orderNotes": "Order Notes",
+    "products": "Products",
+    "wholesaleProducts": "Wholesale Products",
+    "purchaseImports": "Purchase Imports",
+    "suppliers": "Suppliers",
+    "expenses": "Expenses",
+    "assets": "Assets",
+    "cashAccounts": "Cash Accounts",
+    "businessSettings": "Business Settings"
+}

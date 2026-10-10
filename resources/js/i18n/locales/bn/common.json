@@ -1,0 +1,18 @@
+{
+    "theme": {
+        "label": "থিম পরিবর্তন",
+        "light": "লাইট",
+        "dark": "ডার্ক",
+        "system": "সিস্টেম"
+    },
+    "language": {
+        "label": "ভাষা"
+    },
+    "actions": {
+        "save": "সংরক্ষণ",
+        "cancel": "বাতিল",
+        "continue": "চালিয়ে যান",
+        "settings": "সেটিংস",
+        "logout": "লগ আউট"
+    }
+}

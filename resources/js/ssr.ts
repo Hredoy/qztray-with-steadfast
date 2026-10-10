@@ -4,12 +4,15 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
 import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
+import { i18n, loadLocale } from './i18n';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 createServer(
-    (page) =>
-        createInertiaApp({
+    async (page) => {
+        await loadLocale(String(page.props.locale ?? 'en'));
+
+        return createInertiaApp({
             page,
             render: renderToString,
             title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -19,7 +22,10 @@ createServer(
                     import.meta.glob<DefineComponent>('./pages/**/*.vue'),
                 ),
             setup: ({ App, props, plugin }) =>
-                createSSRApp({ render: () => h(App, props) }).use(plugin),
-        }),
+                createSSRApp({ render: () => h(App, props) })
+                    .use(plugin)
+                    .use(i18n),
+        });
+    },
     { cluster: true },
 );

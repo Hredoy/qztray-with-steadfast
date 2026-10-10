@@ -1,0 +1,15 @@
+{
+    "platform": "প্ল্যাটফর্ম",
+    "dashboard": "ড্যাশবোর্ড",
+    "invoice": "ইনভয়েস",
+    "customers": "গ্রাহক",
+    "orderNotes": "অর্ডার নোট",
+    "products": "পণ্য",
+    "wholesaleProducts": "পাইকারি পণ্য",
+    "purchaseImports": "ক্রয় ইমপোর্ট",
+    "suppliers": "সরবরাহকারী",
+    "expenses": "খরচ",
+    "assets": "সম্পদ",
+    "cashAccounts": "ক্যাশ অ্যাকাউন্ট",
+    "businessSettings": "ব্যবসা সেটিংস"
+}
