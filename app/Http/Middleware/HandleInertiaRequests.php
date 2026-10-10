@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Feature;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -43,6 +44,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'locale' => app()->getLocale(),
             'availableLocales' => ['en' => 'English', 'bn' => 'বাংলা'],
+            'flags' => Feature::all(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [
                 'success' => $request->session()->get('success'),

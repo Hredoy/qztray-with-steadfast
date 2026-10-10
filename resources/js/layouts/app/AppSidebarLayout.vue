@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CommandPalette from '@/components/app/CommandPalette.vue';
 import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
@@ -21,5 +22,6 @@ withDefaults(defineProps<Props>(), {
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <slot />
         </AppContent>
+        <CommandPalette />
     </AppShell>
 </template>

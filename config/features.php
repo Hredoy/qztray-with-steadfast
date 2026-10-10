@@ -1,0 +1,36 @@
+<?php
+
+/*
+ | Navigation / module feature flags (spec section 10). Every flag defaults to
+ | false and is overridable via env FEATURE_<NAME> (dots become underscores,
+ | e.g. FEATURE_SALES_QUOTATIONS=true).
+ */
+$flag = fn (string $name): bool => filter_var(env('FEATURE_'.$name, false), FILTER_VALIDATE_BOOLEAN);
+
+return [
+    'catalog' => $flag('CATALOG'),
+    'purchasing' => $flag('PURCHASING'),
+    'inventory' => $flag('INVENTORY'),
+    'finance' => $flag('FINANCE'),
+    'reports' => $flag('REPORTS'),
+
+    'sales' => [
+        'quotations' => $flag('SALES_QUOTATIONS'),
+        'preorders' => $flag('SALES_PREORDERS'),
+        'fulfillment' => $flag('SALES_FULFILLMENT'),
+    ],
+
+    'customers' => [
+        'groups' => $flag('CUSTOMERS_GROUPS'),
+        'loyalty' => $flag('CUSTOMERS_LOYALTY'),
+    ],
+
+    'settings' => [
+        'tax' => $flag('SETTINGS_TAX'),
+        'loyalty' => $flag('SETTINGS_LOYALTY'),
+        'preorder' => $flag('SETTINGS_PREORDER'),
+        'numbering' => $flag('SETTINGS_NUMBERING'),
+        'warehouses' => $flag('SETTINGS_WAREHOUSES'),
+        'roles' => $flag('SETTINGS_ROLES'),
+    ],
+];

@@ -14,5 +14,15 @@
         "continue": "চালিয়ে যান",
         "settings": "সেটিংস",
         "logout": "লগ আউট"
+    },
+    "search": {
+        "label": "খুঁজুন",
+        "shortcut": "Ctrl K"
+    },
+    "palette": {
+        "title": "কমান্ড প্যালেট",
+        "description": "পেজ খুঁজুন এবং খুলতে Enter চাপুন।",
+        "placeholder": "পেজে যান...",
+        "empty": "কোনো পেজ পাওয়া যায়নি"
     }
 }
