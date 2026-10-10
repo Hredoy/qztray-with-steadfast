@@ -64,6 +64,10 @@ function go(index: number) {
 }
 
 function onInputKey(e: KeyboardEvent) {
+    if (e.isComposing || e.keyCode === 229) {
+        return;
+    }
+
     const n = results.value.length;
 
     if (e.key === 'ArrowDown') {
@@ -106,6 +110,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
                     v-model="query"
                     type="text"
                     role="combobox"
+                    aria-autocomplete="list"
                     aria-expanded="true"
                     aria-controls="command-palette-list"
                     :aria-activedescendant="results.length ? `cp-opt-${active}` : undefined"
@@ -125,7 +130,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey));
                     :key="r.href"
                     role="option"
                     :aria-selected="i === active"
-                    class="flex cursor-pointer items-center justify-between rounded-sm px-3 py-2 text-sm"
+                    class="flex min-h-11 cursor-pointer items-center justify-between rounded-sm px-3 py-2 text-sm md:min-h-9"
                     :class="i === active ? 'bg-accent text-accent-foreground' : ''"
                     @mousemove="active = i"
                     @click="go(i)"

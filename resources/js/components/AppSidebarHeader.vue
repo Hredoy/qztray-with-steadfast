@@ -36,7 +36,7 @@ const { show } = useCommandPalette();
             <Button
                 variant="outline"
                 size="sm"
-                class="gap-2 text-muted-foreground"
+                class="min-h-11 min-w-11 gap-2 text-muted-foreground md:min-h-8 md:min-w-0"
                 :aria-label="t('common.search.label')"
                 @click="show"
             >

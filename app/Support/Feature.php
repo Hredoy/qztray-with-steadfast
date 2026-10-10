@@ -9,7 +9,7 @@ class Feature
     /** Whether a flag (dot notation, e.g. "sales.quotations") is enabled. */
     public static function on(string $name): bool
     {
-        return (bool) config('features.'.$name, false);
+        return config('features.'.$name, false) === true;
     }
 
     /**

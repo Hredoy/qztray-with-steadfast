@@ -24,6 +24,15 @@ class FeatureFlagsTest extends TestCase
         $this->assertFalse(Feature::on('does.not.exist'));
     }
 
+    public function test_group_key_or_non_boolean_is_not_on(): void
+    {
+        $this->assertFalse(Feature::on('sales'));
+        $this->assertFalse(Feature::on('settings'));
+
+        config(['features.catalog' => 'yes']);
+        $this->assertFalse(Feature::on('catalog'));
+    }
+
     public function test_config_override_turns_a_flag_on(): void
     {
         config(['features.sales.quotations' => true, 'features.catalog' => true]);
