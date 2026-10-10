@@ -8,6 +8,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderNoteController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseImportController;
@@ -24,6 +25,7 @@ Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard
 Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('dashboard/sales-series', [DashboardController::class, 'salesSeries'])->name('dashboard.sales-series');
     Route::resource('customers', CustomerController::class);
