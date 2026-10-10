@@ -64,4 +64,15 @@ class FeatureFlagsTest extends TestCase
                 ->where('flags', fn ($flags) => $flags['reports'] === true
                     && $flags['catalog'] === false));
     }
+
+    public function test_non_boolean_override_is_false_in_shared_flags(): void
+    {
+        config(['features.catalog' => 'yes', 'features.reports' => 1]);
+
+        $this->assertFalse(Feature::all()['catalog']);
+        $this->actingAs(User::factory()->create())->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('flags.catalog', false)
+                ->where('flags.reports', false));
+    }
 }

@@ -83,7 +83,7 @@ function onInputKey(e: KeyboardEvent) {
 }
 
 function onGlobalKey(e: KeyboardEvent) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    if ((e.metaKey || e.ctrlKey) && e.key?.toLowerCase() === 'k') {
         e.preventDefault();
         toggle();
     }

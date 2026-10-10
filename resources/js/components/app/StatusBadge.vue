@@ -22,7 +22,11 @@ const DOT: Record<Tone, string> = {
     success: 'bg-success', warning: 'bg-warning', danger: 'bg-destructive', info: 'bg-info', neutral: 'bg-muted-foreground',
 };
 const tone = computed<Tone>(() => TONES[props.status] ?? 'neutral');
-const label = computed(() => te(`ui.status.${props.status}`) ? t(`ui.status.${props.status}`) : t('ui.status.unknown'));
+const humanize = (s: string) => {
+    const w = s.replace(/[_-]+/g, ' ').trim().toLowerCase();
+    return w ? w.charAt(0).toUpperCase() + w.slice(1) : t('ui.status.unknown');
+};
+const label = computed(() => te(`ui.status.${props.status}`) ? t(`ui.status.${props.status}`) : humanize(props.status ?? ''));
 </script>
 
 <template>

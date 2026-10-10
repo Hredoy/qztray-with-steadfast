@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
-import { h, ref } from 'vue';
+import { computed, h, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { toast } from 'vue-sonner';
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
@@ -37,14 +37,14 @@ const rows: Row[] = [
     { id: 4, customer: 'Nasrin Fashion', total: 0, status: 'draft' },
 ];
 const statuses = ['paid', 'unpaid', 'partial', 'pending', 'completed', 'cancelled', 'draft', 'overdue', 'active', 'inactive'];
-const columns: ColumnDef<Row>[] = [
+const columns = computed<ColumnDef<Row>[]>(() => [
     { accessorKey: 'customer', header: t('ui.gallery.customer'), enableSorting: true },
     { accessorKey: 'total', header: t('ui.gallery.total'), enableSorting: true, cell: ({ row }) => h(MoneyText, { amount: row.original.total }) },
     { accessorKey: 'status', header: t('ui.gallery.status'), cell: ({ row }) => h(StatusBadge, { status: row.original.status }) },
-];
-const chips: FilterChip[] = [
+]);
+const chips = computed<FilterChip[]>(() => [
     { key: 'status', label: t('ui.gallery.status'), options: ['paid', 'pending'].map((s) => ({ value: s, label: t(`ui.status.${s}`) })) },
-];
+]);
 const confirmOpen = ref(false);
 const notify = ref(true);
 const channel = ref('sms');

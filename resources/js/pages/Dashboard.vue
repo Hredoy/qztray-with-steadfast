@@ -99,7 +99,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: dashboard().url },
 ];
 
-function money(value: number | string | null | undefined) {
+function formatMoney(value: number | string | null | undefined) {
     return '৳' + Number(value || 0).toLocaleString(undefined, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -131,8 +131,8 @@ function courierLabel(row: { courier: string | null }): string {
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div class="text-2xl font-bold">{{ money(business.totalRevenue) }}</div>
-                            <p class="mt-1 text-xs text-muted-foreground">{{ money(business.monthRevenue) }} this month</p>
+                            <div class="text-2xl font-bold">{{ formatMoney(business.totalRevenue) }}</div>
+                            <p class="mt-1 text-xs text-muted-foreground">{{ formatMoney(business.monthRevenue) }} this month</p>
                         </CardContent>
                     </Card>
 
@@ -144,7 +144,7 @@ function courierLabel(row: { courier: string | null }): string {
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div class="text-2xl font-bold">{{ money(business.todayRevenue) }}</div>
+                            <div class="text-2xl font-bold">{{ formatMoney(business.todayRevenue) }}</div>
                             <p class="mt-1 text-xs text-muted-foreground">{{ business.todayInvoices }} invoice(s) today</p>
                         </CardContent>
                     </Card>
@@ -209,7 +209,7 @@ function courierLabel(row: { courier: string | null }): string {
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div class="text-2xl font-bold">{{ money(business.orderNotesDue) }}</div>
+                            <div class="text-2xl font-bold">{{ formatMoney(business.orderNotesDue) }}</div>
                             <p class="mt-1 text-xs text-muted-foreground">{{ business.orderNotesWithDueCount }} order note(s) awaiting collection</p>
                         </CardContent>
                     </Card>
@@ -251,9 +251,9 @@ function courierLabel(row: { courier: string | null }): string {
                             <Banknote class="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                            <div class="text-2xl font-bold">{{ money(money.netProfit) }}</div>
+                            <div class="text-2xl font-bold">{{ formatMoney(money.netProfit) }}</div>
                             <p class="mt-1 text-xs text-muted-foreground">
-                                Rev {{ money(money.revenue) }} − Exp {{ money(money.expenses) }}. Excludes COGS — no per-sale line items yet.
+                                Rev {{ formatMoney(money.revenue) }} − Exp {{ formatMoney(money.expenses) }}. Excludes COGS — no per-sale line items yet.
                             </p>
                         </CardContent>
                     </Card>
@@ -263,7 +263,7 @@ function courierLabel(row: { courier: string | null }): string {
                             <PackageCheck class="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                            <div class="text-2xl font-bold">{{ money(money.inventoryValuation) }}</div>
+                            <div class="text-2xl font-bold">{{ formatMoney(money.inventoryValuation) }}</div>
                             <p class="mt-1 text-xs text-muted-foreground">stock × cost price, all variants</p>
                         </CardContent>
                     </Card>
@@ -273,7 +273,7 @@ function courierLabel(row: { courier: string | null }): string {
                             <Wallet class="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                            <div class="text-2xl font-bold">{{ money(money.cashAccountsBalance) }}</div>
+                            <div class="text-2xl font-bold">{{ formatMoney(money.cashAccountsBalance) }}</div>
                             <p class="mt-1 text-xs text-muted-foreground">across all cash accounts</p>
                         </CardContent>
                     </Card>
@@ -283,11 +283,11 @@ function courierLabel(row: { courier: string | null }): string {
                             <FileWarning class="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                            <div class="text-2xl font-bold">{{ money(money.payablesAging.total) }}</div>
+                            <div class="text-2xl font-bold">{{ formatMoney(money.payablesAging.total) }}</div>
                             <p class="mt-1 text-xs text-muted-foreground">
-                                0-30d {{ money(money.payablesAging['0_30']) }} ·
-                                31-60d {{ money(money.payablesAging['31_60']) }} ·
-                                60d+ {{ money(money.payablesAging['60_plus']) }}
+                                0-30d {{ formatMoney(money.payablesAging['0_30']) }} ·
+                                31-60d {{ formatMoney(money.payablesAging['31_60']) }} ·
+                                60d+ {{ formatMoney(money.payablesAging['60_plus']) }}
                             </p>
                         </CardContent>
                     </Card>
@@ -304,8 +304,8 @@ function courierLabel(row: { courier: string | null }): string {
                                 <tbody>
                                     <tr v-for="row in money.cashFlow" :key="row.period" class="border-t">
                                         <td class="py-1.5">{{ row.period }}</td>
-                                        <td class="py-1.5 text-right text-green-600">{{ money(row.cash_in) }}</td>
-                                        <td class="py-1.5 text-right text-red-600">{{ money(row.cash_out) }}</td>
+                                        <td class="py-1.5 text-right text-green-600">{{ formatMoney(row.cash_in) }}</td>
+                                        <td class="py-1.5 text-right text-red-600">{{ formatMoney(row.cash_out) }}</td>
                                     </tr>
                                     <tr v-if="!money.cashFlow.length">
                                         <td colspan="3" class="py-3 text-center text-muted-foreground">No cash ledger activity yet.</td>
@@ -324,8 +324,8 @@ function courierLabel(row: { courier: string | null }): string {
                                 <tbody>
                                     <tr v-for="row in money.productMargins" :key="(row.product ?? '') + (row.variant ?? '')" class="border-t">
                                         <td class="py-1.5">{{ row.product }}<span v-if="row.variant" class="text-muted-foreground"> / {{ row.variant }}</span></td>
-                                        <td class="py-1.5 text-right">{{ money(row.sale_price) }}</td>
-                                        <td class="py-1.5 text-right">{{ money(row.cost_price) }}</td>
+                                        <td class="py-1.5 text-right">{{ formatMoney(row.sale_price) }}</td>
+                                        <td class="py-1.5 text-right">{{ formatMoney(row.cost_price) }}</td>
                                         <td class="py-1.5 text-right" :class="row.margin < 15 ? 'text-red-600' : 'text-green-600'">{{ row.margin }}%</td>
                                     </tr>
                                     <tr v-if="!money.productMargins.length">
@@ -376,8 +376,8 @@ function courierLabel(row: { courier: string | null }): string {
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div class="text-2xl font-bold">{{ money(courier.codCollected) }}</div>
-                            <p class="mt-1 text-xs text-muted-foreground">{{ money(courier.codPendingDelivery) }} pending</p>
+                            <div class="text-2xl font-bold">{{ formatMoney(courier.codCollected) }}</div>
+                            <p class="mt-1 text-xs text-muted-foreground">{{ formatMoney(courier.codPendingDelivery) }} pending</p>
                         </CardContent>
                     </Card>
 
@@ -453,7 +453,7 @@ function courierLabel(row: { courier: string | null }): string {
                                     </td>
                                     <td class="py-1.5 pr-2">{{ courierLabel(row) }}</td>
                                     <td class="py-1.5 pr-2 capitalize">{{ row.delivery_status?.replace(/_/g, ' ') ?? '-' }}</td>
-                                    <td class="py-1.5">{{ money(row.cod) }}</td>
+                                    <td class="py-1.5">{{ formatMoney(row.cod) }}</td>
                                 </tr>
                                 </tbody>
                             </table>
@@ -491,7 +491,7 @@ function courierLabel(row: { courier: string | null }): string {
                                 <td class="py-1.5 pr-2">{{ row.name ?? '-' }}</td>
                                 <td class="py-1.5 pr-2">{{ courierLabel(row) }}</td>
                                 <td class="py-1.5 pr-2 capitalize">{{ row.delivery_status?.replace(/_/g, ' ') ?? 'Not booked' }}</td>
-                                <td class="py-1.5 pr-2">{{ money(row.total) }}</td>
+                                <td class="py-1.5 pr-2">{{ formatMoney(row.total) }}</td>
                                 <td class="py-1.5 text-muted-foreground">{{ row.created_at }}</td>
                             </tr>
                             </tbody>

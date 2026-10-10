@@ -10,13 +10,16 @@ export function useLocale() {
     const availableLocales = computed(() => page.props.availableLocales);
     const intlTag = computed(() => (locale.value === 'bn' ? 'bn-BD' : 'en-BD'));
 
-    const money = (n: number | string) =>
-        new Intl.NumberFormat(intlTag.value, {
-            style: 'currency',
-            currency: 'BDT',
-            currencyDisplay: 'narrowSymbol',
+    // Symbol always leads the amount (sign first), in every locale.
+    const money = (n: number | string) => {
+        const v = Number(n);
+        const body = new Intl.NumberFormat(intlTag.value, {
+            minimumFractionDigits: 2,
             maximumFractionDigits: 2,
-        }).format(Number(n));
+        }).format(Math.abs(v));
+
+        return `${v < 0 ? '-' : ''}৳${body}`;
+    };
     const number = (n: number) =>
         new Intl.NumberFormat(intlTag.value).format(n);
     const date = (d: string | Date) =>

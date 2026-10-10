@@ -19,6 +19,6 @@ class Feature
      */
     public static function all(): array
     {
-        return array_map('boolval', Arr::dot(config('features', [])));
+        return array_map(fn ($v) => $v === true, Arr::dot(config('features', [])));
     }
 }
