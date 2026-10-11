@@ -51,5 +51,15 @@
     "current": "Current",
     "newCount": "New count",
     "reason": "Reason (e.g. physical count 2026-09-24)",
-    "saveCount": "Save Count"
+    "saveCount": "Save Count",
+    "costLast": "Last cost",
+    "costUseExisting": "Use existing cost",
+    "costSetNew": "Set new cost",
+    "costNew": "New cost",
+    "costHistory": "Cost history",
+    "costOld": "Old",
+    "costNewCol": "New",
+    "costSource": "Source",
+    "costBy": "By",
+    "costNone": "No cost changes yet"
 }
