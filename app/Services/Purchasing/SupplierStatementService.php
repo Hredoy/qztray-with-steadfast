@@ -4,6 +4,7 @@ namespace App\Services\Purchasing;
 
 use App\Models\PurchaseImport;
 use App\Models\PurchasePayment;
+use App\Models\PurchaseReturn;
 use App\Models\Supplier;
 
 /** Read-only supplier ledger: balance = purchases - payments - returns (positive = we owe the supplier). */
@@ -22,6 +23,10 @@ class SupplierStatementService
         foreach ($payments as $p) {
             $entries[] = ['date' => $p->paid_at->toDateString(), 'sort' => 1, 'type' => 'payment',
                 'ref' => $p->reference ?: ($p->method ?? "#{$p->id}"), 'debit' => 0.0, 'credit' => (float) $p->amount];
+        }
+        foreach (PurchaseReturn::where('supplier_id', $supplier->id)->get() as $r) {
+            $entries[] = ['date' => $r->returned_at->toDateString(), 'sort' => 1, 'type' => 'return',
+                'ref' => $r->number, 'debit' => 0.0, 'credit' => (float) $r->total];
         }
         // Amounts marked paid directly on a purchase (pre-ledger data) with no payment row.
         $direct = round((float) $purchases->sum('amount_paid') - (float) $payments->sum('amount'), 2);

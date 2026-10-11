@@ -101,6 +101,7 @@ function submitPayment() {
                                 <th class="p-2 text-left">Invoice</th>
                                 <th class="p-2 text-left">Date</th>
                                 <th class="p-2 text-right">Total</th>
+                                <th class="p-2"></th>
                                 <th class="p-2 text-right">Due</th>
                             </tr>
                         </thead>
@@ -121,12 +122,13 @@ function submitPayment() {
                                 </td>
                                 <td class="p-2 text-gray-500">{{ imp.invoice_date ?? '—' }}</td>
                                 <td class="p-2 text-right">BDT {{ money(imp.total_amount) }}</td>
+                                <td class="p-2 text-right"><Link :href="route('purchase-returns.create', { purchase: imp.id })" class="text-xs underline">{{ t('purchaseReturns.return') }}</Link></td>
                                 <td class="p-2 text-right" :class="Number(imp.due) > 0 ? 'text-red-600' : 'text-green-600'">
                                     BDT {{ money(imp.due) }}
                                 </td>
                             </tr>
                             <tr v-if="!imports.length">
-                                <td colspan="5" class="p-4 text-center text-gray-500">No purchase invoices yet.</td>
+                                <td colspan="6" class="p-4 text-center text-gray-500">No purchase invoices yet.</td>
                             </tr>
                         </tbody>
                     </table>
