@@ -259,7 +259,7 @@ class ProductController extends Controller
             'variants.*.barcode' => ['nullable', 'string', 'max:255', 'distinct', function ($attr, $value, $fail) use ($request) {
                 $id = $request->input(preg_replace('/barcode$/', 'id', $attr));
                 if ($value !== null && $value !== '' && ProductVariant::where('barcode', $value)->when($id, fn ($q) => $q->where('id', '!=', $id))->exists()) {
-                    $fail("The barcode {$value} is already used by another variant.");
+                    $fail(__('The barcode :value is already used by another variant.', ['value' => $value]));
                 }
             }],
             'defaults' => ['nullable', 'array'],

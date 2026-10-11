@@ -105,4 +105,16 @@ class Phase2FollowupTest extends TestCase
         $this->assertEquals(50, (float) $v->last_cost); // documented: no landed share on mobile
         $this->assertEquals(45, (float) $v->avg_cost);
     }
+
+    public function test_duplicate_barcode_message_is_translated(): void
+    {
+        ProductVariant::create(['product_id' => Product::create(['name' => 'A'])->id, 'barcode' => '999', 'sku' => 'A']);
+        $post = fn ($u) => $this->actingAs($u)->post('/products', ['name' => 'B', 'type' => 'variable', 'status' => 'active', 'force_create' => true,
+            'options' => [['name' => 'Size', 'values' => ['S']]], 'variants' => [['option_values' => ['Size' => 'S'], 'barcode' => '999']]]);
+
+        $post(\App\Models\User::factory()->create(['locale' => 'en']))
+            ->assertSessionHasErrors(['variants.0.barcode' => 'The barcode 999 is already used by another variant.']);
+        $post(\App\Models\User::factory()->create(['locale' => 'bn']));
+        $this->assertStringContainsString("\u{09AC}\u{09BE}\u{09B0}\u{0995}\u{09CB}\u{09A1}", session('errors')->first('variants.0.barcode')); // "barcode" in Bangla
+    }
 }
