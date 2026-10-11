@@ -91,4 +91,22 @@ class ProductListTest extends TestCase
         $this->actingAs($u)->post('/products/bulk', ['ids' => [$p->id], 'action' => 'status', 'status' => 'bogus'])->assertSessionHasErrors('status');
         $this->actingAs($u)->post('/products/bulk', ['ids' => [$p->id], 'action' => 'category'])->assertSessionHasErrors('category_id');
     }
+
+    public function test_sorts_by_whitelisted_key(): void
+    {
+        $b = $this->product('B', 5);
+        $a = $this->product('A', 9);
+        $c = $this->product('C', 1);
+        $b->variants()->update(['sale_price' => 30]);
+        $a->variants()->update(['sale_price' => 20]);
+        $c->variants()->update(['sale_price' => 10]);
+        $u = User::factory()->create();
+        $order = fn ($sort) => collect($this->actingAs($u)->get('/products?sort='.$sort)->viewData('page')['props']['products']['data'])->pluck('name')->all();
+
+        $this->assertSame(['A', 'B', 'C'], $order('name'));
+        $this->assertSame(['A', 'B', 'C'], $order('stock'));
+        $this->assertSame(['C', 'A', 'B'], $order('price'));
+        $this->assertSame(['C', 'A', 'B'], $order('newest'));
+        $this->actingAs($u)->get('/products?sort=password;drop')->assertSessionHasErrors('sort');
+    }
 }

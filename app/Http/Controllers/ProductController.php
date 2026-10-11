@@ -60,6 +60,7 @@ class ProductController extends Controller
     public function index(Request $request): Response
     {
         $total = '(select coalesce(sum(stock),0) from product_variants where product_variants.product_id = products.id)';
+        $request->validate(['sort' => ['nullable', 'in:name,stock,price,newest']]); // whitelist
         $stock = $request->string('stock')->toString();
         $search = $request->string('search')->toString();
 
@@ -74,7 +75,10 @@ class ProductController extends Controller
             ->when($stock === 'out', fn ($q) => $q->whereRaw("$total <= 0"))
             ->when($stock === 'in', fn ($q) => $q->whereRaw("$total > 0"))
             ->when($stock === 'low', fn ($q) => $q->whereHas('variants', fn ($v) => $v->where('stock', '>', 0)->whereColumn('stock', '<=', 'reorder_level')))
-            ->latest('id')
+            ->when($request->input('sort') === 'name', fn ($q) => $q->orderBy('name')->orderBy('id'))
+            ->when($request->input('sort') === 'stock', fn ($q) => $q->orderByRaw("$total desc")->orderBy('id'))
+            ->when($request->input('sort') === 'price', fn ($q) => $q->orderByRaw('(select min(sale_price) from product_variants where product_variants.product_id = products.id) asc')->orderBy('id'))
+            ->when(! in_array($request->input('sort'), ['name', 'stock', 'price'], true), fn ($q) => $q->latest('id'))
             ->paginate(20)
             ->withQueryString()
             ->through(fn ($p) => [
@@ -97,7 +101,7 @@ class ProductController extends Controller
 
         return Inertia::render('Products/Index', [
             'products' => $products,
-            'filters' => $request->only(['search', 'category_id', 'brand_id', 'status', 'stock']),
+            'filters' => $request->only(['search', 'category_id', 'brand_id', 'status', 'stock', 'sort']),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'brands' => Brand::orderBy('name')->get(['id', 'name']),
         ]);
