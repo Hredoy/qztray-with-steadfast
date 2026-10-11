@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Toaster } from '@/components/ui/sonner';
+import { useFlashToasts } from '@/composables/useFlashToasts';
 import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 
@@ -9,10 +11,13 @@ type Props = {
 withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
 });
+
+useFlashToasts();
 </script>
 
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
         <slot />
     </AppLayout>
+    <Toaster rich-colors close-button />
 </template>

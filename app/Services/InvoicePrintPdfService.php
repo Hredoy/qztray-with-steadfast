@@ -15,7 +15,7 @@ use Picqer\Barcode\BarcodeGeneratorPNG;
 
 class InvoicePrintPdfService
 {
-    public const TYPES = ['packaging-slip', 'logo', 'instruction', 'combined'];
+    public const TYPES = ['packaging-slip', 'logo', 'instruction', 'combined', 'a4', 'thermal'];
 
     public function build(Invoice $invoice, string $type)
     {
@@ -23,6 +23,8 @@ class InvoicePrintPdfService
             'logo' => $this->logo($invoice),
             'instruction' => $this->instruction($invoice),
             'combined' => $this->combined($invoice),
+            'a4' => $this->invoiceA4($invoice),
+            'thermal' => $this->invoiceThermal($invoice),
             default => $this->packagingSlip($invoice),
         };
     }
@@ -42,7 +44,7 @@ class InvoicePrintPdfService
      */
     public function packagingSlipBulk(Collection $invoices)
     {
-        $brandLogo = $this->imgToDataUri(public_path('logo/logo.jpg'));
+        $brandLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'));
         $miniLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'));
         $packLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 3.svg'));
 
@@ -84,23 +86,33 @@ class InvoicePrintPdfService
         ))->build();
 
         $generator = new BarcodeGeneratorPNG;
+        $isCod = strtolower((string) $invoice->payment_method) !== 'paid' && (float) $invoice->cod > 0;
 
         return [
             'invoice' => $invoice,
             'courier' => $courier,
-            // Truncated defensively so a long real-world name/address can never
-            // push this fixed 3x4in label onto a second physical sticker.
-            'recipient' => [
-                'name' => Str::limit((string) $invoice->name, 24, '…'),
-                'phone' => (string) $invoice->phone,
-                'address' => Str::limit((string) $invoice->address, 65, '…'),
+            'shipment' => [
+                'invoice_id' => (string) $invoice->invoice_id,
+                'order_date' => $invoice->created_at?->format('d M Y') ?? now()->format('d M Y'),
+                'package_number' => '1/1',
+                'weight' => trim((string) ($invoice->wgt ?: '0.1')).' kg',
+                'payment_type' => $isCod ? 'COD' : 'PREPAID',
+                'cod_amount' => number_format((float) $invoice->cod, 2),
             ],
+            // Truncated defensively so long real-world details cannot push this
+            // fixed 2.98x3.98in label onto a second physical sticker.
+            'recipient' => [
+                'name' => Str::limit((string) $invoice->name, 26, '...'),
+                'phone' => (string) $invoice->phone,
+                'address' => Str::limit((string) $invoice->address, 125, '...'),
+            ],
+            'handling' => ['Handle with care', 'Keep dry', 'This side up'],
             'qrBase64' => 'data:image/png;base64,'.base64_encode($qrResult->getString()),
             'barcodeBase64' => 'data:image/png;base64,'.base64_encode(
-                $generator->getBarcode($qrText, $generator::TYPE_CODE_39, 2, 80)
+                $generator->getBarcode($qrText, $generator::TYPE_CODE_128, 2, 80)
             ),
             'barcodeText' => $qrText,
-            'brandLogo' => $this->imgToDataUri(public_path('logo/logo.jpg')),
+            'brandLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')),
             'miniLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')),
             'packLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 3.svg')),
         ];
@@ -116,7 +128,7 @@ class InvoicePrintPdfService
                 'key' => 'pathao',
                 'label' => 'PA-ID',
                 'consignment_id' => $invoice->pathao_consignment_id,
-                'store_name' => Str::limit(config('services.pathao.store_name') ?: 'Pathao Store', 16, '…'),
+                'store_name' => Str::limit(config('services.pathao.store_name') ?: 'Pathao Store', 14, '...'),
                 'store_id' => (string) (config('services.pathao.store_id') ?: '-'),
                 'name' => 'Pathao',
                 'site' => 'pathao.com',
@@ -125,11 +137,25 @@ class InvoicePrintPdfService
             ];
         }
 
+        if ($invoice->courier === 'carrybee' && $invoice->carrybee_consignment_id) {
+            return [
+                'key' => 'carrybee',
+                'label' => 'CB-ID',
+                'consignment_id' => $invoice->carrybee_consignment_id,
+                'store_name' => Str::limit(config('services.carrybee.store_name') ?: 'Carrybee Store', 14, '...'),
+                'store_id' => (string) (config('services.carrybee.store_id') ?: '-'),
+                'name' => 'Carrybee',
+                'site' => 'carrybee.com',
+                // No bundled Carrybee logo asset — the slip falls back to a text badge.
+                'logo' => null,
+            ];
+        }
+
         return [
             'key' => 'steadfast',
             'label' => 'SF-ID',
             'consignment_id' => $invoice->stead_fast_id,
-            'store_name' => Str::limit(config('services.steadfast.store_name') ?: 'Happy Pixel', 16, '…'),
+            'store_name' => Str::limit(config('services.steadfast.store_name') ?: 'Happy Pixel', 14, '...'),
             'store_id' => (string) (config('services.steadfast.store_id') ?: '-'),
             'name' => 'Steadfast',
             'site' => 'www.steadfast.com.bd',
@@ -137,12 +163,75 @@ class InvoicePrintPdfService
         ];
     }
 
+    /**
+     * Lines for any print: invoice_items when present, else the legacy free-text
+     * `instruction` parsed into rows (flagged legacy, no prices).
+     *
+     * @return array{lines: array<int, array<string, mixed>>, legacy: bool}
+     */
+    public function lines(Invoice $invoice): array
+    {
+        $invoice->loadMissing('items');
+
+        if ($invoice->items->isNotEmpty()) {
+            return ['legacy' => false, 'lines' => $invoice->items->map(fn ($i) => [
+                'name' => $i->name, 'sku' => $i->sku, 'qty' => (int) $i->qty,
+                'unit_price' => (float) $i->unit_price, 'discount' => (float) $i->discount,
+                'tax_amount' => (float) $i->tax_amount, 'line_total' => (float) $i->line_total,
+                'details' => '', 'note' => '',
+            ])->all()];
+        }
+
+        return ['legacy' => true, 'lines' => collect(app(ParseInstructionService::class)->parse($invoice->instruction ?? ''))
+            ->map(fn ($r) => [
+                'name' => $r['item'] ?? '', 'sku' => null, 'qty' => $r['qty'] ?? '',
+                'unit_price' => null, 'discount' => null, 'tax_amount' => null, 'line_total' => null,
+                'details' => $r['details'] ?? '', 'note' => $r['note'] ?? '',
+            ])->all()];
+    }
+
+    /** Rows in the {item, qty, details, note} shape the 80mm receipt views already render. */
+    public function receiptItems(Invoice $invoice): array
+    {
+        $r = $this->lines($invoice);
+
+        return array_map(fn ($l) => [
+            'item' => trim($l['name'].($l['sku'] ? " ({$l['sku']})" : '')),
+            'qty' => $l['qty'],
+            'details' => $r['legacy'] ? $l['details'] : '@ '.number_format($l['unit_price'], 2).($l['discount'] > 0 ? ' - '.number_format($l['discount'], 2) : ''),
+            'note' => $l['note'],
+        ], $r['lines']);
+    }
+
+    public function documentData(Invoice $invoice): array
+    {
+        $invoice->loadMissing('payments');
+
+        return $this->lines($invoice) + [
+            'invoice' => $invoice,
+            'payments' => $invoice->payments,
+            'logo' => $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg')),
+        ];
+    }
+
+    public function invoiceA4(Invoice $invoice)
+    {
+        return Pdf::loadView('prints.pdf.invoice-a4', $this->documentData($invoice))
+            ->setPaper('a4')->setOptions(['defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
+    }
+
+    public function invoiceThermal(Invoice $invoice)
+    {
+        return Pdf::loadView('prints.pdf.invoice-thermal', $this->documentData($invoice))
+            ->setPaper([0, 0, 226.77, 841.89])->setOptions(['dpi' => 203, 'defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
+    }
+
     public function combined(Invoice $invoice)
     {
         return Pdf::loadView('prints.pdf.combined-receipt', [
             'invoice' => $invoice,
             'logo' => $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg')),
-            'items' => app(ParseInstructionService::class)->parse($invoice->instruction ?? ''),
+            'items' => $this->receiptItems($invoice),
         ])->setPaper(config('printing.paper.receipt'))->setOptions([
             'dpi' => 203,
             'defaultFont' => 'DejaVu Sans',
@@ -155,7 +244,7 @@ class InvoicePrintPdfService
         return Pdf::loadView('prints.pdf.instruction-receipt', [
             'invoice' => $invoice,
             'logo' => $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg')),
-            'items' => app(ParseInstructionService::class)->parse($invoice->instruction ?? ''),
+            'items' => $this->receiptItems($invoice),
         ])->setPaper(config('printing.paper.receipt'))->setOptions([
             'dpi' => 203,
             'defaultFont' => 'DejaVu Sans',

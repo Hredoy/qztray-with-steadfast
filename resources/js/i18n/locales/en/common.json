@@ -1,0 +1,43 @@
+{
+    "theme": {
+        "label": "Toggle theme",
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+    },
+    "language": {
+        "label": "Language"
+    },
+    "actions": {
+        "save": "Save",
+        "cancel": "Cancel",
+        "continue": "Continue",
+        "settings": "Settings",
+        "logout": "Log out",
+        "remove": "Remove"
+    },
+    "search": {
+        "label": "Search",
+        "shortcut": "Ctrl K"
+    },
+    "palette": {
+        "title": "Command palette",
+        "description": "Search pages and press Enter to open one.",
+        "placeholder": "Go to page...",
+        "empty": "No matching pages"
+    },
+    "barcode": {
+        "placeholder": "Type or scan barcode",
+        "scan": "Scan barcode",
+        "generate": "Generate barcode"
+    },
+    "productSelect": {
+        "placeholder": "Search product by name or SKU, or scan",
+        "notFound": "Not found",
+        "noCode": "No product with code {code}",
+        "outOfStock": "Out of stock",
+        "stock": "Stock: {n}",
+        "sku": "SKU",
+        "manual": "Or type product list manually"
+    }
+}

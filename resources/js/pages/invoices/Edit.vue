@@ -20,6 +20,7 @@ const form = useForm({
     cod: props.invoice.cod ?? "",
     total: props.invoice.total ?? "",
     delivery_type: props.invoice.delivery_type ?? "",
+    payment_method: props.invoice.payment_method ?? "",
     notes: props.invoice.notes ?? "",
     instruction: props.invoice.instruction ?? "",
 });

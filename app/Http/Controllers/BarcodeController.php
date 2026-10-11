@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\BarcodeGenerator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,18 +14,26 @@ class BarcodeController extends Controller
 {
     public function index()
     {
-        $products = Product::with('variants')->latest()->get()->map(fn ($p) => [
+        $products = Product::with(['variants' => fn ($q) => $q->sellable()])->latest()->get()->map(fn ($p) => [
             'id'       => $p->id,
             'name'     => $p->name,
             'variants' => $p->variants->map(fn ($v) => [
                 'id'           => $v->id,
                 'variant_name' => $v->variant_name,
-                'sku'          => $v->sku,
-                'has_barcode'  => !empty($v->sku),
+                'sku'          => $v->barcode ?: $v->sku,
+                'has_barcode'  => !empty($v->barcode) || !empty($v->sku),
             ]),
         ]);
 
         return Inertia::render('Products/Barcodes', compact('products'));
+    }
+
+    public function generate(Request $request, BarcodeGenerator $gen)
+    {
+        $type = $request->query('type', 'ean13');
+        abort_unless(in_array($type, ['ean13', 'sku'], true), 422);
+
+        return response()->json(['code' => $type === 'sku' ? $gen->sku() : $gen->ean13()]);
     }
 
     public function generateAll()
@@ -56,7 +65,7 @@ class BarcodeController extends Controller
                 continue;
             }
 
-            $code = $variant->sku
+            $code = $variant->barcode ?: $variant->sku
                 ?: 'V' . str_pad($variant->id, 6, '0', STR_PAD_LEFT);
 
             // CODE_128: widthFactor=1 keeps it narrow enough for 3 cm label

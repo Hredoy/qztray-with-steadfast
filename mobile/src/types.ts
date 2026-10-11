@@ -15,6 +15,10 @@ export type Customer = {
   id: number
   name: string
   phone: string
+  code?: string | null // v3: CUS-000123
+  type?: string | null // retail | wholesale | business
+  orders_count?: number
+  total_spent?: number
   addresses: Address[]
   totals?: {
     spend: number
@@ -40,12 +44,24 @@ export type OrderNote = {
   invoice?: Invoice | null
 }
 
+export type TrackingLog = {
+  status: string
+  message?: string | null
+  checked_at: string
+}
+
 export type Invoice = {
   id: number
   customer_id?: number | null
   order_note_id?: number | null
   invoice_id: string
   stead_fast_id?: string | null
+  courier?: string | null
+  pathao_consignment_id?: string | null
+  carrybee_consignment_id?: string | null
+  delivery_status?: string | null
+  delivery_status_checked_at?: string | null
+  tracking_logs?: TrackingLog[] | null
   wgt?: string | null
   name: string
   phone: string
@@ -53,6 +69,13 @@ export type Invoice = {
   cod: number
   delivery_type: number
   total: number
+  // v3 additive fields (older servers omit them)
+  grand_total?: number
+  paid?: number
+  due?: number
+  payment_status?: string | null
+  fulfillment_status?: string | null
+  stock_state?: string | null
   instruction?: string | null
   notes?: string | null
   customer?: Customer | null
@@ -73,6 +96,7 @@ export type ProductVariant = {
   cost_price: number
   sale_price: number
   stock: number
+  is_active?: boolean // false = disabled but still stocked; server rejects selling it
   product_name?: string
   label?: string
 }
@@ -109,6 +133,12 @@ export type PurchaseImport = {
   created_at?: string
   items?: PurchaseImportItem[]
   items_count?: number
+}
+
+export type SelectOption = {
+  value: string
+  label: string
+  subtitle?: string
 }
 
 export type PaginationMeta = {

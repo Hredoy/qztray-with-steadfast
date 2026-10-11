@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from "@inertiajs/vue3";
+import { formatDateTime, formatStatus } from '@/lib/utils';
+import { Head, Link, router } from "@inertiajs/vue3";
 import axios from "axios";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
-import { onBeforeUnmount, onMounted, ref, computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-const props = defineProps<{ invoice: any, walink: string, printJobs: any[] }>();
+const props = defineProps<{
+    invoice: any; walink: string; printJobs: any[];
+    fulfillment: string;
+    couriers: { id: number; code: string; name: string; driver: string }[];
+    shipments: any[];
+    preorder?: { held: number; default: string; cashAccounts: { id: number; name: string }[]; targets: { id: number; invoice_id: string; grand_total: number }[] } | null;
+}>();
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: "Dashboard", href: "/dashboard" },
@@ -13,167 +23,125 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: "View", href: `/invoices/${props.invoice.id}` },
 ];
 
-const page = usePage();
-const flash = computed(() => page.props.flash as { success?: string; error?: string } | undefined);
 
 function destroyInvoice() {
     if (!confirm("Delete this invoice?")) return;
     router.delete(`/invoices/${props.invoice.id}`);
 }
 
-const bookingInProgress = ref(false);
-function bookSteadfast() {
-    if (!confirm("Create Steadfast order for this invoice?")) return;
-    bookingInProgress.value = true;
-    router.post(
-        route("invoices.steadfast", props.invoice.id),
-        {},
-        { onFinish: () => (bookingInProgress.value = false) }
-    );
+/** Fulfillment actions (Day 50): state machine lives on the server, we only post transitions. */
+const { t } = useI18n();
+const tab = ref<"details" | "shipments">("details");
+const shipOpen = ref(false);
+const reasonAction = ref<"return" | "cancel" | null>(null);
+const reason = ref("");
+// Pre-order cancel (Day 63): staff choose what happens to the deposit; anything but the policy default needs a reason.
+const depositOpen = ref(false);
+const depositForm = ref({ amount: "" as number | string, method: "cash", cash_account_id: null as number | null });
+const canDeposit = computed(() => !!props.preorder && Number(depositForm.value.amount) > 0 && Number(depositForm.value.amount) <= Number(props.invoice.due_amount) + 0.001 && !busy.value);
+function openDeposit() {
+    depositForm.value = { amount: props.invoice.due_amount > 0 ? Number(props.invoice.due_amount) : "", method: "cash", cash_account_id: props.preorder?.cashAccounts[0]?.id ?? null };
+    depositOpen.value = true;
 }
+function submitDeposit() {
+    if (!canDeposit.value) return;
+    post(route("invoices.preorder-deposit", props.invoice.id), depositForm.value, () => (depositOpen.value = false));
+}
+const preCancelOpen = ref(false);
+const preChoice = ref<"refund" | "credit" | "transfer">("refund");
+const preReason = ref("");
+const preAccount = ref<number | null>(null);
+const preTarget = ref<number | null>(null);
+const overridden = computed(() => !!props.preorder && preChoice.value !== props.preorder.default);
+const canPreCancel = computed(() => {
+    if (!props.preorder || busy.value) return false;
+    if (overridden.value && !preReason.value.trim()) return false;
+    if (props.preorder.held <= 0) return true;
+    return preChoice.value === "refund" ? !!preAccount.value : preChoice.value === "transfer" ? !!preTarget.value : true;
+});
+function openPreCancel() {
+    preChoice.value = (props.preorder?.default as "refund" | "credit" | "transfer") ?? "refund";
+    preAccount.value = props.preorder?.cashAccounts[0]?.id ?? null;
+    preTarget.value = props.preorder?.targets[0]?.id ?? null;
+    preReason.value = "";
+    preCancelOpen.value = true;
+}
+function submitPreCancel() {
+    if (!canPreCancel.value) return;
+    post(route("invoices.preorder-cancel", props.invoice.id), {
+        choice: preChoice.value, reason: preReason.value, cash_account_id: preChoice.value === "refund" ? preAccount.value : null,
+        target_invoice_id: preChoice.value === "transfer" ? preTarget.value : null,
+    }, () => (preCancelOpen.value = false));
+}
+const busy = ref(false);
+const shipForm = ref({
+    courier_id: null as number | null,
+    cod_amount: props.invoice.cod ?? 0,
+    cost: "" as number | string,
+    options: { recipient_city: "", recipient_zone: "", recipient_area: "" } as Record<string, any>,
+});
+const selectedCourier = computed(() => props.couriers.find((c) => c.id === shipForm.value.courier_id));
+const needsArea = computed(() => ["pathao", "carrybee"].includes(selectedCourier.value?.driver ?? ""));
 
-/** Pathao courier booking */
-const pathaoPanelOpen = ref(false);
-const pathaoBookingInProgress = ref(false);
-const pathaoCities = ref<Array<{ city_id: number; city_name: string }>>([]);
-const pathaoZones = ref<Array<{ zone_id: number; zone_name: string }>>([]);
-const pathaoAreas = ref<Array<{ area_id: number; area_name: string }>>([]);
-const pathaoLoading = ref({ cities: false, zones: false, areas: false });
-const pathaoForm = ref({
-    recipient_city: null as number | null,
-    recipient_zone: null as number | null,
-    recipient_area: null as number | null,
-    item_weight: props.invoice.wgt || "0.5",
-    item_description: props.invoice.instruction || "",
+type Opt = { id: number; name: string };
+const geo = ref<{ cities: Opt[]; zones: Opt[]; areas: Opt[] }>({ cities: [], zones: [], areas: [] });
+const isPathao = computed(() => selectedCourier.value?.driver === "pathao");
+const norm = (rows: any[], idKey: string, nameKey: string): Opt[] => (rows ?? []).map((r) => ({ id: r[idKey], name: r[nameKey] }));
+async function loadGeo(level: "cities" | "zones" | "areas") {
+    const o = shipForm.value.options;
+    const p = isPathao.value;
+    const url =
+        level === "cities" ? route(p ? "pathao.cities" : "carrybee.cities")
+        : level === "zones" ? route(p ? "pathao.zones" : "carrybee.zones", o.recipient_city)
+        : p ? route("pathao.areas", o.recipient_zone) : route("carrybee.areas", [o.recipient_city, o.recipient_zone]);
+    const key = level === "cities" ? ["city_id", "city_name"] : level === "zones" ? ["zone_id", "zone_name"] : ["area_id", "area_name"];
+    try {
+        const { data } = await axios.get(url);
+        geo.value[level] = p ? norm(data.data, key[0], key[1]) : norm(data.data, "id", "name");
+    } catch {
+        geo.value[level] = []; // dialog falls back to typing the id
+    }
+}
+watch(selectedCourier, () => {
+    geo.value = { cities: [], zones: [], areas: [] };
+    shipForm.value.options = { recipient_city: "", recipient_zone: "", recipient_area: "" };
+    needsArea.value && loadGeo("cities");
+});
+watch(() => shipForm.value.options.recipient_city, (c) => {
+    shipForm.value.options.recipient_zone = "";
+    shipForm.value.options.recipient_area = "";
+    geo.value.zones = [];
+    geo.value.areas = [];
+    c && loadGeo("zones");
+});
+watch(() => shipForm.value.options.recipient_zone, (z) => {
+    shipForm.value.options.recipient_area = "";
+    geo.value.areas = [];
+    z && loadGeo("areas");
 });
 
-async function openPathaoPanel() {
-    pathaoPanelOpen.value = true;
-    if (pathaoCities.value.length) return;
-    pathaoLoading.value.cities = true;
-    try {
-        const { data } = await axios.get(route("pathao.cities"));
-        pathaoCities.value = data.data ?? [];
-    } finally {
-        pathaoLoading.value.cities = false;
-    }
+function post(url: string, data: Record<string, any> = {}, onSuccess?: () => void) {
+    busy.value = true;
+    router.post(url, data, { preserveScroll: true, onSuccess, onFinish: () => (busy.value = false) });
 }
-
-async function onCityChange() {
-    pathaoForm.value.recipient_zone = null;
-    pathaoForm.value.recipient_area = null;
-    pathaoZones.value = [];
-    pathaoAreas.value = [];
-    if (!pathaoForm.value.recipient_city) return;
-
-    pathaoLoading.value.zones = true;
-    try {
-        const { data } = await axios.get(route("pathao.zones", pathaoForm.value.recipient_city));
-        pathaoZones.value = data.data ?? [];
-    } finally {
-        pathaoLoading.value.zones = false;
-    }
+function transition(action: "start" | "deliver") {
+    post(route("invoices.fulfillment", [props.invoice.id, action]));
 }
-
-async function onZoneChange() {
-    pathaoForm.value.recipient_area = null;
-    pathaoAreas.value = [];
-    if (!pathaoForm.value.recipient_zone) return;
-
-    pathaoLoading.value.areas = true;
-    try {
-        const { data } = await axios.get(route("pathao.areas", pathaoForm.value.recipient_zone));
-        pathaoAreas.value = data.data ?? [];
-    } finally {
-        pathaoLoading.value.areas = false;
-    }
-}
-
-function bookPathao() {
-    if (!pathaoForm.value.recipient_city || !pathaoForm.value.recipient_zone) {
-        alert("Please select a city and zone.");
-        return;
-    }
-    if (!confirm("Create Pathao order for this invoice?")) return;
-
-    pathaoBookingInProgress.value = true;
-    router.post(route("invoices.pathao", props.invoice.id), pathaoForm.value, {
-        onFinish: () => (pathaoBookingInProgress.value = false),
-        onSuccess: () => (pathaoPanelOpen.value = false),
+function submitReason() {
+    if (!reasonAction.value || !reason.value.trim()) return;
+    post(route("invoices.fulfillment", [props.invoice.id, reasonAction.value]), { reason: reason.value }, () => {
+        reasonAction.value = null;
+        reason.value = "";
     });
 }
-
-/** Carrybee courier booking */
-const carrybeePanelOpen = ref(false);
-const carrybeeBookingInProgress = ref(false);
-const carrybeeCities = ref<Array<{ id: number; name: string }>>([]);
-const carrybeeZones = ref<Array<{ id: number; name: string; city_id: number }>>([]);
-const carrybeeAreas = ref<Array<{ id: number; name: string; zone_id: number }>>([]);
-const carrybeeLoading = ref({ cities: false, zones: false, areas: false });
-const carrybeeForm = ref({
-    recipient_city: null as number | null,
-    recipient_zone: null as number | null,
-    recipient_area: null as number | null,
-    item_weight: props.invoice.wgt ? Math.round(Number(props.invoice.wgt) * 1000) : 500,
-    item_description: props.invoice.instruction || "",
-});
-
-async function openCarrybeePanel() {
-    carrybeePanelOpen.value = true;
-    if (carrybeeCities.value.length) return;
-    carrybeeLoading.value.cities = true;
-    try {
-        const { data } = await axios.get(route("carrybee.cities"));
-        carrybeeCities.value = data.data ?? [];
-    } finally {
-        carrybeeLoading.value.cities = false;
-    }
+function submitShip() {
+    if (!shipForm.value.courier_id) return;
+    const { options, cost, ...rest } = shipForm.value;
+    const opts = Object.fromEntries(Object.entries(options).filter(([, v]) => v !== ""));
+    post(route("invoices.ship", props.invoice.id), { ...rest, cost: cost === "" ? null : cost, options: opts }, () => (shipOpen.value = false));
 }
-
-async function onCarrybeeCityChange() {
-    carrybeeForm.value.recipient_zone = null;
-    carrybeeForm.value.recipient_area = null;
-    carrybeeZones.value = [];
-    carrybeeAreas.value = [];
-    if (!carrybeeForm.value.recipient_city) return;
-
-    carrybeeLoading.value.zones = true;
-    try {
-        const { data } = await axios.get(route("carrybee.zones", carrybeeForm.value.recipient_city));
-        carrybeeZones.value = data.data ?? [];
-    } finally {
-        carrybeeLoading.value.zones = false;
-    }
-}
-
-async function onCarrybeeZoneChange() {
-    carrybeeForm.value.recipient_area = null;
-    carrybeeAreas.value = [];
-    if (!carrybeeForm.value.recipient_city || !carrybeeForm.value.recipient_zone) return;
-
-    carrybeeLoading.value.areas = true;
-    try {
-        const { data } = await axios.get(
-            route("carrybee.areas", [carrybeeForm.value.recipient_city, carrybeeForm.value.recipient_zone])
-        );
-        carrybeeAreas.value = data.data ?? [];
-    } finally {
-        carrybeeLoading.value.areas = false;
-    }
-}
-
-function bookCarrybee() {
-    if (!carrybeeForm.value.recipient_city || !carrybeeForm.value.recipient_zone) {
-        alert("Please select a city and zone.");
-        return;
-    }
-    if (!confirm("Create Carrybee order for this invoice?")) return;
-
-    carrybeeBookingInProgress.value = true;
-    router.post(route("invoices.carrybee", props.invoice.id), carrybeeForm.value, {
-        onFinish: () => (carrybeeBookingInProgress.value = false),
-        onSuccess: () => (carrybeePanelOpen.value = false),
-    });
+function trackShipment(id: number) {
+    post(route("shipments.track", id));
 }
 
 const trackingRefreshing = ref(false);
@@ -271,64 +239,35 @@ function doPrint() {
     <Head title="Invoice Details" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="p-4">
-            <!-- Flash messages -->
-            <div v-if="flash?.success" class="mb-4 rounded-lg bg-green-100 px-4 py-2 text-green-800 text-sm">
-                {{ flash.success }}
-            </div>
-            <div v-if="flash?.error" class="mb-4 rounded-lg bg-red-100 px-4 py-2 text-red-800 text-sm">
-                {{ flash.error }}
-            </div>
-
+            <!-- Flash messages are shown as toasts by AppLayout -->
             <div class="mb-4 flex items-center justify-between">
                 <h2 class="text-lg font-semibold">Invoice #{{ props.invoice.id }}</h2>
 
                 <div class="flex flex-wrap gap-3">
-                    <!-- Courier: none booked yet -->
-                    <template v-if="!props.invoice.stead_fast_id && !props.invoice.pathao_consignment_id && !props.invoice.carrybee_consignment_id">
-                        <button
-                            :disabled="bookingInProgress"
-                            class="rounded-lg bg-blue-600 px-4 py-2 text-white font-medium hover:bg-blue-700 transition disabled:opacity-50"
-                            @click="bookSteadfast"
-                        >
-                            {{ bookingInProgress ? "Booking…" : "Book with Steadfast" }}
-                        </button>
-                        <button
-                            class="rounded-lg bg-rose-600 px-4 py-2 text-white font-medium hover:bg-rose-700 transition"
-                            @click="openPathaoPanel"
-                        >
-                            Book with Pathao
-                        </button>
-                        <button
-                            class="rounded-lg bg-amber-600 px-4 py-2 text-white font-medium hover:bg-amber-700 transition"
-                            @click="openCarrybeePanel"
-                        >
-                            Book with Carrybee
-                        </button>
-                    </template>
-
-                    <!-- Booked -->
-                    <template v-else>
-                        <span v-if="props.invoice.stead_fast_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 font-medium">
-                            Steadfast: {{ props.invoice.stead_fast_id }}
-                        </span>
-                        <span v-if="props.invoice.pathao_consignment_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 font-medium">
-                            Pathao: {{ props.invoice.pathao_consignment_id }}
-                        </span>
-                        <span v-if="props.invoice.carrybee_consignment_id" class="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 font-medium">
-                            Carrybee: {{ props.invoice.carrybee_consignment_id }}
-                        </span>
-                        <span v-if="props.invoice.delivery_status" class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-800">
-                            Status: {{ props.invoice.delivery_status }}
-                        </span>
-                        <button
-                            :disabled="trackingRefreshing"
-                            class="rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
-                            @click="refreshTracking"
-                        >
-                            {{ trackingRefreshing ? "Refreshing…" : "Refresh Status" }}
-                        </button>
-                    </template>
-
+                    <span class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">
+                        {{ t(`fulfillment.status.${fulfillment}`) }}
+                    </span>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <button :disabled="busy" class="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+                                {{ t('fulfillment.action') }}
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem v-if="['confirmed', 'ready'].includes(fulfillment)" @select="transition('start')">{{ t('fulfillment.moveToFulfillment') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="fulfillment === 'fulfilling'" @select="shipOpen = true">{{ t('fulfillment.ship') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="fulfillment === 'shipped'" @select="transition('deliver')">{{ t('fulfillment.markDelivered') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="['shipped', 'delivered'].includes(fulfillment)" @select="reasonAction = 'return'">{{ t('fulfillment.return') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="['confirmed', 'fulfilling'].includes(fulfillment)" @select="reasonAction = 'cancel'">{{ t('fulfillment.cancel') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="preorder && Number(invoice.due_amount) > 0" @select="openDeposit">{{ t('preorder.deposit.add') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="preorder" @select="openPreCancel">{{ t('fulfillment.cancel') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="['returned', 'cancelled'].includes(fulfillment)" disabled>{{ t('fulfillment.noActions') }}</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    <Link v-if="['shipped', 'delivered'].includes(fulfillment)" :href="route('sale-returns.create', { invoice: invoice.id })" class="rounded-lg border px-3 py-2 text-sm">{{ t('saleReturns.button') }}</Link>
+                    <button v-if="invoice.stead_fast_id || invoice.pathao_consignment_id || invoice.carrybee_consignment_id" :disabled="trackingRefreshing" class="rounded-lg border px-3 py-2 text-sm disabled:opacity-50" @click="refreshTracking">
+                        {{ trackingRefreshing ? t('fulfillment.refreshing') : t('fulfillment.refreshStatus') }}
+                    </button>
                     <!-- Direct USB Print: Packaging Slip (3×4 in) -->
                     <button
                         :disabled="slipStatus === 'printing'"
@@ -406,184 +345,146 @@ function doPrint() {
                 </div>
             </div>
 
-            <!-- Pathao booking panel -->
-            <div v-if="pathaoPanelOpen" class="mb-4 rounded-xl border p-4">
-                <div class="mb-3 flex items-center justify-between">
-                    <h3 class="font-semibold">Book with Pathao</h3>
-                    <button class="text-sm underline" @click="pathaoPanelOpen = false">Close</button>
-                </div>
+            <Dialog :open="shipOpen" @update:open="shipOpen = $event">
+                <DialogContent>
+                    <DialogHeader><DialogTitle>{{ t('fulfillment.chooseCourier') }}</DialogTitle></DialogHeader>
+                    <div class="grid gap-3 text-sm">
+                        <p v-if="!couriers.length" class="text-muted-foreground">{{ t('fulfillment.noCouriers') }}</p>
+                        <label v-for="c in couriers" :key="c.id" class="flex items-center gap-2 rounded border p-2">
+                            <input v-model="shipForm.courier_id" type="radio" :value="c.id" /> {{ c.name }}
+                        </label>
+                        <label class="grid gap-1">{{ t('fulfillment.codAmount') }}
+                            <input v-model="shipForm.cod_amount" type="number" min="0" step="0.01" class="rounded border px-2 py-1" />
+                        </label>
+                        <label class="grid gap-1">{{ t('fulfillment.cost') }}
+                            <input v-model="shipForm.cost" type="number" min="0" step="0.01" class="rounded border px-2 py-1" />
+                        </label>
+                        <template v-if="needsArea">
+                            <label class="grid gap-1">{{ t('fulfillment.cityId') }}
+                                <select v-if="geo.cities.length" v-model="shipForm.options.recipient_city" class="rounded border px-2 py-1">
+                                    <option value="">-</option>
+                                    <option v-for="o in geo.cities" :key="o.id" :value="o.id">{{ o.name }}</option>
+                                </select>
+                                <input v-else v-model="shipForm.options.recipient_city" type="number" class="rounded border px-2 py-1" />
+                            </label>
+                            <label class="grid gap-1">{{ t('fulfillment.zoneId') }}
+                                <select v-if="geo.zones.length" v-model="shipForm.options.recipient_zone" class="rounded border px-2 py-1">
+                                    <option value="">-</option>
+                                    <option v-for="o in geo.zones" :key="o.id" :value="o.id">{{ o.name }}</option>
+                                </select>
+                                <input v-else v-model="shipForm.options.recipient_zone" type="number" class="rounded border px-2 py-1" />
+                            </label>
+                            <label class="grid gap-1">{{ t('fulfillment.areaId') }}
+                                <select v-if="geo.areas.length" v-model="shipForm.options.recipient_area" class="rounded border px-2 py-1">
+                                    <option value="">-</option>
+                                    <option v-for="o in geo.areas" :key="o.id" :value="o.id">{{ o.name }}</option>
+                                </select>
+                                <input v-else v-model="shipForm.options.recipient_area" type="number" class="rounded border px-2 py-1" />
+                            </label>
+                        </template>
+                    </div>
+                    <DialogFooter>
+                        <button class="rounded-lg border px-4 py-2" @click="shipOpen = false">{{ t('fulfillment.close') }}</button>
+                        <button :disabled="busy || !shipForm.courier_id" class="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50" @click="submitShip">{{ t('fulfillment.bookAndShip') }}</button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
-                <div class="grid gap-3 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1 block text-sm font-medium">City</label>
-                        <select
-                            v-model="pathaoForm.recipient_city"
-                            class="w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground"
-                            :disabled="pathaoLoading.cities"
-                            @change="onCityChange"
-                        >
-                            <option :value="null">{{ pathaoLoading.cities ? "Loading…" : "Select city" }}</option>
-                            <option v-for="city in pathaoCities" :key="city.city_id" :value="city.city_id">
-                                {{ city.city_name }}
-                            </option>
+            <Dialog v-if="preorder" :open="depositOpen" @update:open="(o: boolean) => (depositOpen = o)">
+                <DialogContent>
+                    <DialogHeader><DialogTitle>{{ t('preorder.deposit.add') }}</DialogTitle></DialogHeader>
+                    <p class="text-sm">{{ t('preorder.deposit.balance', { n: Number(invoice.due_amount).toFixed(2) }) }}</p>
+                    <label class="grid gap-1 text-sm">{{ t('preorder.deposit.amount') }}<input v-model="depositForm.amount" type="number" min="0.01" step="0.01" class="bg-background rounded border p-2" /></label>
+                    <label class="grid gap-1 text-sm">{{ t('preorder.deposit.method') }}
+                        <select v-model="depositForm.method" class="bg-background rounded border p-2"><option v-for="m in ['cash', 'bkash', 'nagad', 'bank']" :key="m" :value="m">{{ t(`sales.${m}`) }}</option></select>
+                    </label>
+                    <label class="grid gap-1 text-sm">{{ t('preorder.deposit.account') }}
+                        <select v-model="depositForm.cash_account_id" class="bg-background rounded border p-2"><option :value="null">{{ t('sales.noAccount') }}</option><option v-for="a in preorder.cashAccounts" :key="a.id" :value="a.id">{{ a.name }}</option></select>
+                    </label>
+                    <DialogFooter>
+                        <button class="rounded-lg border px-4 py-2" @click="depositOpen = false">{{ t('fulfillment.close') }}</button>
+                        <button :disabled="!canDeposit" class="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50" @click="submitDeposit">{{ t('fulfillment.confirm') }}</button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog v-if="preorder" :open="preCancelOpen" @update:open="(o: boolean) => (preCancelOpen = o)">
+                <DialogContent>
+                    <DialogHeader><DialogTitle>{{ t('preorder.cancel.title') }}</DialogTitle></DialogHeader>
+                    <p class="text-sm">{{ t('preorder.cancel.held', { n: Number(preorder.held).toFixed(2) }) }}</p>
+                    <fieldset class="grid gap-1 text-sm">
+                        <label v-for="c in ['refund', 'credit', 'transfer']" :key="c" class="flex items-center gap-2">
+                            <input v-model="preChoice" type="radio" :value="c" /> {{ t(`preorder.policy.rules.${c}`) }}
+                            <span v-if="c === preorder.default" class="bg-muted rounded-full border px-2 text-xs">{{ t('preorder.cancel.default') }}</span>
+                        </label>
+                    </fieldset>
+                    <select v-if="preChoice === 'refund' && preorder.held > 0" v-model="preAccount" class="bg-background rounded border p-2 text-sm" :aria-label="t('preorder.cancel.account')">
+                        <option :value="null">{{ t('preorder.cancel.account') }}</option>
+                        <option v-for="a in preorder.cashAccounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+                    </select>
+                    <template v-if="preChoice === 'transfer' && preorder.held > 0">
+                        <select v-if="preorder.targets.length" v-model="preTarget" class="bg-background rounded border p-2 text-sm" :aria-label="t('preorder.cancel.target')">
+                            <option :value="null">{{ t('preorder.cancel.target') }}</option>
+                            <option v-for="x in preorder.targets" :key="x.id" :value="x.id">{{ x.invoice_id }} · ৳{{ x.grand_total }}</option>
                         </select>
-                    </div>
+                        <p v-else class="text-sm text-red-600">{{ t('preorder.cancel.noTargets') }}</p>
+                    </template>
+                    <label class="grid gap-1 text-sm">{{ overridden ? t('preorder.cancel.reasonRequired') : t('fulfillment.reason') }}
+                        <textarea v-model="preReason" rows="3" class="rounded border px-2 py-1"></textarea>
+                    </label>
+                    <DialogFooter>
+                        <button class="rounded-lg border px-4 py-2" @click="preCancelOpen = false">{{ t('fulfillment.close') }}</button>
+                        <button :disabled="!canPreCancel" class="rounded-lg bg-red-600 px-4 py-2 text-white disabled:opacity-50" @click="submitPreCancel">{{ t('fulfillment.confirm') }}</button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
-                    <div>
-                        <label class="mb-1 block text-sm font-medium">Zone</label>
-                        <select
-                            v-model="pathaoForm.recipient_zone"
-                            class="w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground"
-                            :disabled="!pathaoForm.recipient_city || pathaoLoading.zones"
-                            @change="onZoneChange"
-                        >
-                            <option :value="null">{{ pathaoLoading.zones ? "Loading…" : "Select zone" }}</option>
-                            <option v-for="zone in pathaoZones" :key="zone.zone_id" :value="zone.zone_id">
-                                {{ zone.zone_name }}
-                            </option>
-                        </select>
-                    </div>
+            <Dialog :open="reasonAction !== null" @update:open="(o: boolean) => !o && (reasonAction = null)">
+                <DialogContent>
+                    <DialogHeader><DialogTitle>{{ reasonAction ? t(`fulfillment.${reasonAction}`) : '' }}</DialogTitle></DialogHeader>
+                    <label class="grid gap-1 text-sm">{{ t('fulfillment.reason') }}
+                        <textarea v-model="reason" rows="3" class="rounded border px-2 py-1"></textarea>
+                    </label>
+                    <DialogFooter>
+                        <button class="rounded-lg border px-4 py-2" @click="reasonAction = null">{{ t('fulfillment.close') }}</button>
+                        <button :disabled="busy || !reason.trim()" class="rounded-lg bg-red-600 px-4 py-2 text-white disabled:opacity-50" @click="submitReason">{{ t('fulfillment.confirm') }}</button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
-                    <div>
-                        <label class="mb-1 block text-sm font-medium">Area (optional)</label>
-                        <select
-                            v-model="pathaoForm.recipient_area"
-                            class="w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground"
-                            :disabled="!pathaoForm.recipient_zone || pathaoLoading.areas"
-                        >
-                            <option :value="null">{{ pathaoLoading.areas ? "Loading…" : "Select area" }}</option>
-                            <option v-for="area in pathaoAreas" :key="area.area_id" :value="area.area_id">
-                                {{ area.area_name }}
-                            </option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="mb-1 block text-sm font-medium">Weight (kg)</label>
-                        <input
-                            v-model="pathaoForm.item_weight"
-                            type="number"
-                            step="0.1"
-                            min="0.1"
-                            class="w-full rounded-lg border px-3 py-2 text-sm"
-                        />
-                    </div>
-
-                    <div class="md:col-span-2">
-                        <label class="mb-1 block text-sm font-medium">Item description</label>
-                        <textarea
-                            v-model="pathaoForm.item_description"
-                            rows="2"
-                            class="w-full rounded-lg border px-3 py-2 text-sm"
-                        />
-                    </div>
-                </div>
-
-                <div class="mt-3">
-                    <button
-                        :disabled="pathaoBookingInProgress"
-                        class="rounded-lg bg-rose-600 px-4 py-2 text-white font-medium hover:bg-rose-700 transition disabled:opacity-50"
-                        @click="bookPathao"
-                    >
-                        {{ pathaoBookingInProgress ? "Booking…" : "Confirm Pathao Booking" }}
-                    </button>
-                </div>
+            <div class="mb-3 flex gap-2 text-sm">
+                <button :class="['rounded-lg border px-3 py-1', tab === 'details' && 'bg-muted font-medium']" @click="tab = 'details'">{{ t('fulfillment.details') }}</button>
+                <button :class="['rounded-lg border px-3 py-1', tab === 'shipments' && 'bg-muted font-medium']" @click="tab = 'shipments'">{{ t('fulfillment.shipments') }} ({{ shipments.length }})</button>
             </div>
 
-            <!-- Carrybee booking panel -->
-            <div v-if="carrybeePanelOpen" class="mb-4 rounded-xl border p-4">
-                <div class="mb-3 flex items-center justify-between">
-                    <h3 class="font-semibold">Book with Carrybee</h3>
-                    <button class="text-sm underline" @click="carrybeePanelOpen = false">Close</button>
-                </div>
-
-                <div class="grid gap-3 md:grid-cols-2">
-                    <div>
-                        <label class="mb-1 block text-sm font-medium">City</label>
-                        <select
-                            v-model="carrybeeForm.recipient_city"
-                            class="w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground"
-                            :disabled="carrybeeLoading.cities"
-                            @change="onCarrybeeCityChange"
-                        >
-                            <option :value="null">{{ carrybeeLoading.cities ? "Loading…" : "Select city" }}</option>
-                            <option v-for="city in carrybeeCities" :key="city.id" :value="city.id">
-                                {{ city.name }}
-                            </option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="mb-1 block text-sm font-medium">Zone</label>
-                        <select
-                            v-model="carrybeeForm.recipient_zone"
-                            class="w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground"
-                            :disabled="!carrybeeForm.recipient_city || carrybeeLoading.zones"
-                            @change="onCarrybeeZoneChange"
-                        >
-                            <option :value="null">{{ carrybeeLoading.zones ? "Loading…" : "Select zone" }}</option>
-                            <option v-for="zone in carrybeeZones" :key="zone.id" :value="zone.id">
-                                {{ zone.name }}
-                            </option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="mb-1 block text-sm font-medium">Area (optional)</label>
-                        <select
-                            v-model="carrybeeForm.recipient_area"
-                            class="w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground"
-                            :disabled="!carrybeeForm.recipient_zone || carrybeeLoading.areas"
-                        >
-                            <option :value="null">{{ carrybeeLoading.areas ? "Loading…" : "Select area" }}</option>
-                            <option v-for="area in carrybeeAreas" :key="area.id" :value="area.id">
-                                {{ area.name }}
-                            </option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="mb-1 block text-sm font-medium">Weight (grams)</label>
-                        <input
-                            v-model="carrybeeForm.item_weight"
-                            type="number"
-                            step="1"
-                            min="1"
-                            max="25000"
-                            class="w-full rounded-lg border px-3 py-2 text-sm"
-                        />
-                    </div>
-
-                    <div class="md:col-span-2">
-                        <label class="mb-1 block text-sm font-medium">Item description</label>
-                        <textarea
-                            v-model="carrybeeForm.item_description"
-                            rows="2"
-                            class="w-full rounded-lg border px-3 py-2 text-sm"
-                        />
-                    </div>
-                </div>
-
-                <div class="mt-3">
-                    <button
-                        :disabled="carrybeeBookingInProgress"
-                        class="rounded-lg bg-amber-600 px-4 py-2 text-white font-medium hover:bg-amber-700 transition disabled:opacity-50"
-                        @click="bookCarrybee"
-                    >
-                        {{ carrybeeBookingInProgress ? "Booking…" : "Confirm Carrybee Booking" }}
-                    </button>
-                </div>
+            <div v-show="tab === 'shipments'" class="mb-4 rounded-xl border p-4 text-sm">
+                <p v-if="!shipments.length" class="text-muted-foreground">{{ t('fulfillment.noShipments') }}</p>
+                <table v-else class="w-full text-left">
+                    <thead><tr class="text-muted-foreground">
+                        <th class="py-1">{{ t('fulfillment.courier') }}</th><th>{{ t('fulfillment.tracking') }}</th><th>{{ t('fulfillment.statusLabel') }}</th><th>{{ t('fulfillment.codAmount') }}</th><th>{{ t('fulfillment.cost') }}</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                        <tr v-for="s in shipments" :key="s.id" class="border-t">
+                            <td class="py-1">{{ s.courier?.name }}</td>
+                            <td>{{ s.tracking_code }}</td>
+                            <td>{{ formatStatus(s.status) }}</td>
+                            <td>{{ s.cod_amount }}</td>
+                            <td>{{ s.cost ?? '-' }}</td>
+                            <td><button :disabled="busy" class="underline" @click="trackShipment(s.id)">{{ t('fulfillment.refreshTracking') }}</button></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
 
             <!-- Your existing details card -->
-            <div class="rounded-xl border  p-4 text-sm">
+            <div v-show="tab === 'details'" class="rounded-xl border  p-4 text-sm">
                 <div class="grid gap-3 md:grid-cols-2">
                     <div><span class="font-medium">Invoice:</span> {{ invoice.invoice_id }}</div>
                     <div><span class="font-medium">Courier:</span> {{ invoice.courier ?? "-" }}</div>
                     <div><span class="font-medium">SteadFast ID:</span> {{ invoice.stead_fast_id ?? "-" }}</div>
                     <div><span class="font-medium">Pathao Consignment ID:</span> {{ invoice.pathao_consignment_id ?? "-" }}</div>
                     <div><span class="font-medium">Carrybee Consignment ID:</span> {{ invoice.carrybee_consignment_id ?? "-" }}</div>
-                    <div><span class="font-medium">Delivery Status:</span> {{ invoice.delivery_status ?? "-" }}</div>
+                    <div><span class="font-medium">Delivery Status:</span> {{ formatStatus(invoice.delivery_status) }}</div>
                     <div><span class="font-medium">Weight:</span> {{ invoice.wgt }}</div>
                     <div><span class="font-medium">COD:</span> {{ invoice.cod }}</div>
                     <div><span class="font-medium">Name:</span> {{ invoice.name }}</div>
@@ -603,7 +504,7 @@ function doPrint() {
                     <div class="md:col-span-2"><span class="font-medium">Address:</span> {{ invoice.address }}</div>
                     <div class="md:col-span-2">
                         <span class="font-medium">Instruction:</span>
-                        <div class="mt-1 whitespace-pre-wrap text-gray-700">{{ invoice.instruction ?? "-" }}</div>
+                        <div class="mt-1 whitespace-pre-wrap text-foreground">{{ invoice.instruction ?? "-" }}</div>
                     </div>
                 </div>
             </div>
@@ -611,10 +512,10 @@ function doPrint() {
             <div class="mt-4 rounded-xl border p-4 text-sm">
                 <div class="mb-3 flex items-center justify-between">
                     <h3 class="font-semibold">Recent Print Jobs</h3>
-                    <span class="text-xs text-gray-500">Server printer: {{ printJobs[0]?.printer_name ?? "not queued yet" }}</span>
+                    <span class="text-xs text-muted-foreground">Server printer: {{ printJobs[0]?.printer_name ?? "not queued yet" }}</span>
                 </div>
 
-                <div v-if="!printJobs.length" class="text-gray-500">
+                <div v-if="!printJobs.length" class="text-muted-foreground">
                     No print jobs for this invoice yet.
                 </div>
 
@@ -638,10 +539,10 @@ function doPrint() {
                                 <span
                                     class="rounded px-2 py-1 text-xs font-medium"
                                     :class="{
-                                        'bg-yellow-100 text-yellow-800': job.status === 'queued',
-                                        'bg-blue-100 text-blue-800': job.status === 'printing',
-                                        'bg-green-100 text-green-800': job.status === 'printed',
-                                        'bg-red-100 text-red-800': job.status === 'failed',
+                                        'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200': job.status === 'queued',
+                                        'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200': job.status === 'printing',
+                                        'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200': job.status === 'printed',
+                                        'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200': job.status === 'failed',
                                     }"
                                 >
                                     {{ job.status }}

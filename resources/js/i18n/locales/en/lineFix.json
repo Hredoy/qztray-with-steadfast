@@ -1,0 +1,22 @@
+{
+    "title": "Purchase line cleanup",
+    "description": "Turn delivery, shipping and carton lines into landed costs and link real products. Preview first; totals and payments never change.",
+    "links": "Link product lines (ITEM:VARIANT, comma separated)",
+    "preview": "Preview",
+    "apply": "Apply changes",
+    "confirm": "Apply these changes?",
+    "empty": "Nothing to clean up.",
+    "col": {
+        "purchase_id": "Purchase",
+        "item_id": "Line",
+        "action": "Action",
+        "name": "Name",
+        "amount": "Amount",
+        "cost_type": "Cost type",
+        "variant_id": "Variant",
+        "before_unit_cost": "Unit cost before",
+        "after_unit_cost": "Unit cost after",
+        "before_last_cost": "Last cost before",
+        "after_last_cost": "Last cost after"
+    }
+}

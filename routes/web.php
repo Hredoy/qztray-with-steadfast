@@ -1,11 +1,27 @@
 <?php
 
+use App\Http\Controllers\AssetController;
 use App\Http\Controllers\BarcodeController;
+use App\Http\Controllers\CashAccountController;
+use App\Http\Controllers\OpeningBalanceController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\LookupController;
+use App\Http\Controllers\Settings\DiscountLimitsController;
+use App\Http\Controllers\Settings\LoyaltySettingsController;
+use App\Http\Controllers\Settings\PreorderSettingsController;
+use App\Http\Controllers\Settings\TaxSettingsController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderNoteController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductImportController;
+use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\PurchaseImportController;
+use App\Http\Controllers\StockCountController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\WholesaleController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
@@ -15,27 +31,186 @@ Route::inertia('/', 'Welcome', [
 ])->name('home');
 
 Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard'])->name('customer-dashboard');
-Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store');
+Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Component gallery: local development only.
+    if (app()->environment('local')) {
+        Route::inertia('dev/ui', 'dev/Ui')->name('dev.ui');
+    }
+    Route::get('dashboard/sales-series', [DashboardController::class, 'salesSeries'])->name('dashboard.sales-series');
+    Route::get('receivables', [\App\Http\Controllers\ReceivableController::class, 'index'])->name('receivables.index')->middleware('can:finance.manage');
+    Route::post('customers/{customer}/collect', [\App\Http\Controllers\ReceivableController::class, 'collect'])->name('receivables.collect');
+    Route::get('customers/{customer}/statement', [\App\Http\Controllers\ReceivableController::class, 'statement'])->name('receivables.statement');
+    Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\ReceivableController::class, 'statementPdf'])->name('receivables.statement.pdf');
+    // Day 81: Team & Access (users, roles, departments, designations)
+    Route::middleware('can:roles.manage')->prefix('settings/access')->name('settings.access.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Settings\AccessController::class, 'index'])->name('index');
+        Route::post('users/{user}', [\App\Http\Controllers\Settings\AccessController::class, 'updateUser'])->name('users.update');
+        Route::post('roles', [\App\Http\Controllers\Settings\AccessController::class, 'storeRole'])->name('roles.store');
+        Route::put('roles/{role}', [\App\Http\Controllers\Settings\AccessController::class, 'updateRole'])->name('roles.update');
+        Route::delete('roles/{role}', [\App\Http\Controllers\Settings\AccessController::class, 'destroyRole'])->name('roles.destroy');
+        Route::post('{kind}', [\App\Http\Controllers\Settings\AccessController::class, 'storeLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.store');
+        Route::put('{kind}/{id}', [\App\Http\Controllers\Settings\AccessController::class, 'updateLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.update');
+        Route::delete('{kind}/{id}', [\App\Http\Controllers\Settings\AccessController::class, 'destroyLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.destroy');
+    });
+    // Menu entries that are views of existing pages.
+    Route::redirect('fulfillment', '/invoices?fulfillment=fulfilling');
+    Route::redirect('inventory/alerts', '/reports/inventory.low_stock');
+    Route::get('pos', [\App\Http\Controllers\PosController::class, 'index'])->name('pos.index');
+    Route::get('pos/register', [\App\Http\Controllers\PosController::class, 'summary'])->name('pos.register.summary');
+    Route::post('pos/register/open', [\App\Http\Controllers\PosController::class, 'open'])->name('pos.register.open');
+    Route::post('pos/register/close', [\App\Http\Controllers\PosController::class, 'close'])->name('pos.register.close');
+    Route::post('pos/checkout', [\App\Http\Controllers\PosController::class, 'checkout'])->name('pos.checkout');
+    Route::post('pos/hold', [\App\Http\Controllers\PosController::class, 'hold'])->name('pos.hold');
+    Route::get('pos/held', [\App\Http\Controllers\PosController::class, 'held'])->name('pos.held');
+    Route::post('pos/held/{held}/resume', [\App\Http\Controllers\PosController::class, 'resume'])->name('pos.held.resume');
+    Route::delete('pos/held/{held}', [\App\Http\Controllers\PosController::class, 'discard'])->name('pos.held.discard');
+    Route::get('pos/customers', [\App\Http\Controllers\PosController::class, 'customers'])->name('pos.customers');
+    Route::get('reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
+    Route::post('reports/reorder', [\App\Http\Controllers\ReorderController::class, 'store'])->name('reports.reorder');
+    Route::get('reports/{key}', [\App\Http\Controllers\ReportController::class, 'show'])->where('key', '[a-z_]+\.[a-z_]+')->name('reports.show');
+    Route::get('reports/{key}/export/{format}', [\App\Http\Controllers\ReportController::class, 'export'])->where('key', '[a-z_]+\.[a-z_]+')->name('reports.export');
+    Route::get('customers/segments', \App\Http\Controllers\CustomerSegmentController::class)->name('customers.segments');
+    Route::post('receivables/template', [\App\Http\Controllers\ReceivableController::class, 'saveTemplate'])->name('receivables.template')->middleware('can:finance.manage');
+    Route::post('receivables/{customer}/remind', [\App\Http\Controllers\ReceivableController::class, 'remind'])->name('receivables.remind')->middleware('can:finance.manage');
+    Route::get('customers/duplicates', [CustomerController::class, 'duplicates'])->name('customers.duplicates');
+    Route::post('customers/merge', [CustomerController::class, 'merge'])->name('customers.merge');
     Route::resource('customers', CustomerController::class);
-    Route::resource('order-notes', OrderNoteController::class);
-    Route::post('/order-notes/{orderNote}/convert', [OrderNoteController::class, 'convert'])
-        ->name('order-notes.convert');
+    Route::resource('customer-groups', \App\Http\Controllers\CustomerGroupController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::middleware(\App\Http\Middleware\RedirectOrderNotes::class)->group(function () {
+        Route::resource('order-notes', OrderNoteController::class);
+        Route::post('/order-notes/{orderNote}/convert', [OrderNoteController::class, 'convert'])
+            ->name('order-notes.convert');
+    });
+    Route::resource('sale-quotations', \App\Http\Controllers\SaleQuotationController::class)->except(['destroy']);
+    Route::post('sale-quotations/{sale_quotation}/status', [\App\Http\Controllers\SaleQuotationController::class, 'transition'])->name('sale-quotations.status');
+    Route::post('sale-quotations/{sale_quotation}/convert', [\App\Http\Controllers\SaleQuotationController::class, 'convert'])->name('sale-quotations.convert');
+    Route::get('sale-quotations/{sale_quotation}/pdf', [\App\Http\Controllers\SaleQuotationController::class, 'pdf'])->name('sale-quotations.pdf');
+    Route::redirect('preorders', '/invoices?sale_type=preorder')->name('preorders.index');
     Route::resource('invoices', InvoiceController::class);
     Route::get('products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('products/lookup', ProductLookupController::class)->name('products.lookup');
     Route::get('products/search', [ProductController::class, 'search'])->name('products.search');
+    Route::get('products/import', [ProductImportController::class, 'show'])->name('products.import');
+    Route::get('products/export', [ProductImportController::class, 'export'])->name('products.export');
+    Route::post('products/import/preview', [ProductImportController::class, 'preview'])->name('products.import.preview');
+    Route::post('products/import/apply', [ProductImportController::class, 'apply'])->name('products.import.apply');
+    Route::post('products/{product}/images', [ProductImportController::class, 'storeImages'])->name('products.images.store');
+    Route::delete('products/{product}/images/{image}', [ProductImportController::class, 'destroyImage'])->name('products.images.destroy');
+    Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
+    Route::post('products', [ProductController::class, 'store'])->name('products.store');
+    Route::post('products/bulk', [ProductController::class, 'bulk'])->name('products.bulk');
+    Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
+    Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
+    Route::post('product-variants/{variant}/adjust-stock', [ProductController::class, 'adjustStock'])->name('product-variants.adjust-stock');
     Route::get('products/barcodes', [BarcodeController::class, 'index'])->name('products.barcodes');
+    Route::get('products/barcodes/generate', [BarcodeController::class, 'generate'])->name('products.barcodes.generate');
     Route::post('products/barcodes/generate-all', [BarcodeController::class, 'generateAll'])->name('products.barcodes.generate-all');
     Route::post('products/barcodes/print-pdf', [BarcodeController::class, 'printPdf'])->name('products.barcodes.print-pdf');
+    Route::get('prices', [\App\Http\Controllers\PriceController::class, 'index'])->name('prices.index');
+    Route::post('prices', [\App\Http\Controllers\PriceController::class, 'update'])->name('prices.update');
+    Route::post('prices/copy', [\App\Http\Controllers\PriceController::class, 'copy'])->name('prices.copy');
+    Route::get('prices/history', [\App\Http\Controllers\PriceController::class, 'history'])->name('prices.history');
+    Route::get('prices/export', [\App\Http\Controllers\PriceController::class, 'export'])->name('prices.export');
+    Route::post('prices/import/preview', [\App\Http\Controllers\PriceController::class, 'importPreview'])->name('prices.import.preview');
+    Route::post('prices/import/apply', [\App\Http\Controllers\PriceController::class, 'importApply'])->name('prices.import.apply');
+    Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('collections/preview', [\App\Http\Controllers\CollectionController::class, 'preview'])->name('collections.preview');
+    Route::post('promotions/{promotion}/toggle', [\App\Http\Controllers\PromotionController::class, 'toggle'])->name('promotions.toggle');
+    Route::resource('promotions', \App\Http\Controllers\PromotionController::class);
+    Route::resource('collections', \App\Http\Controllers\CollectionController::class)->only(['index', 'store', 'update', 'destroy']);
+    foreach (['brands', 'units', 'taxes'] as $kind) {
+        Route::get($kind, [LookupController::class, 'index'])->defaults('kind', $kind)->name("$kind.index");
+        Route::post($kind, [LookupController::class, 'store'])->defaults('kind', $kind)->name("$kind.store");
+        Route::put("$kind/{id}", [LookupController::class, 'update'])->defaults('kind', $kind)->name("$kind.update");
+        Route::delete("$kind/{id}", [LookupController::class, 'destroy'])->defaults('kind', $kind)->name("$kind.destroy");
+    }
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::get('settings/tax', [TaxSettingsController::class, 'edit'])->name('settings.tax');
+        Route::put('settings/tax', [TaxSettingsController::class, 'update'])->name('settings.tax.update');
+    });
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::get('settings/discount-limits', [DiscountLimitsController::class, 'edit'])->name('settings.discount-limits');
+        Route::put('settings/discount-limits', [DiscountLimitsController::class, 'update'])->name('settings.discount-limits.update');
+    });
+    Route::post('sales/preview', \App\Http\Controllers\SalePreviewController::class)->name('sales.preview');
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::get('settings/loyalty', [LoyaltySettingsController::class, 'edit'])->name('settings.loyalty');
+        Route::put('settings/loyalty', [LoyaltySettingsController::class, 'update'])->name('settings.loyalty.update');
+        Route::post('settings/loyalty/backfill', [LoyaltySettingsController::class, 'backfill'])->name('settings.loyalty.backfill');
+    });
+    Route::get('loyalty', [\App\Http\Controllers\LoyaltyController::class, 'index'])->name('loyalty.index');
+    Route::post('customers/{customer}/loyalty', [\App\Http\Controllers\LoyaltyController::class, 'adjust'])->name('loyalty.adjust');
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::get('settings/preorder', [PreorderSettingsController::class, 'edit'])->name('settings.preorder');
+        Route::put('settings/preorder', [PreorderSettingsController::class, 'update'])->name('settings.preorder.update');
+    });
+
+    Route::redirect('purchases', '/purchase-imports'); // list lives at purchase-imports (imports + manual)
+    Route::resource('purchases', \App\Http\Controllers\PurchaseController::class)->only(['create', 'store', 'show', 'edit', 'update'])->parameters(['purchases' => 'purchase']);
+
+    Route::post('purchases/{purchase}/receive', [\App\Http\Controllers\PurchaseController::class, 'receive'])->name('purchases.receive');
+
     Route::get('purchase-imports', [PurchaseImportController::class, 'index'])->name('purchase-imports.index');
     Route::get('purchase-imports/create', [PurchaseImportController::class, 'create'])->name('purchase-imports.create');
     Route::post('purchase-imports/extract', [PurchaseImportController::class, 'extract'])->name('purchase-imports.extract');
     Route::get('purchase-imports/{purchaseImport}', [PurchaseImportController::class, 'show'])->name('purchase-imports.show');
     Route::post('purchase-imports/{purchaseImport}/confirm', [PurchaseImportController::class, 'confirm'])->name('purchase-imports.confirm');
+    Route::post('purchase-imports/{purchaseImport}/costs', [PurchaseImportController::class, 'storeCost'])->name('purchase-imports.costs.store');
+    Route::delete('purchase-imports/{purchaseImport}/costs/{cost}', [PurchaseImportController::class, 'destroyCost'])->name('purchase-imports.costs.destroy');
+
+    Route::get('demand-pool', [\App\Http\Controllers\DemandPoolController::class, 'index'])->name('demand-pool.index');
+    Route::post('demand-pool/supplier-failed', [\App\Http\Controllers\PreorderCancelController::class, 'supplierFailed'])->name('demand-pool.supplier-failed');
+    Route::post('invoices/{invoice}/preorder-deposit', [\App\Http\Controllers\PreorderCancelController::class, 'deposit'])->name('invoices.preorder-deposit');
+    Route::post('invoices/{invoice}/preorder-cancel', [\App\Http\Controllers\PreorderCancelController::class, 'cancel'])->name('invoices.preorder-cancel');
+    Route::post('demand-pool/request-quotation', [\App\Http\Controllers\DemandPoolController::class, 'requestQuotation'])->name('demand-pool.request-quotation');
+    Route::resource('purchase-quotations', \App\Http\Controllers\PurchaseQuotationController::class)->except(['destroy']);
+    Route::post('purchase-quotations/{purchase_quotation}/status', [\App\Http\Controllers\PurchaseQuotationController::class, 'transition'])->name('purchase-quotations.status');
+    Route::post('purchase-quotations/{purchase_quotation}/accept', [\App\Http\Controllers\PurchaseQuotationController::class, 'accept'])->name('purchase-quotations.accept');
+    Route::get('purchase-quotations/{purchase_quotation}/pdf', [\App\Http\Controllers\PurchaseQuotationController::class, 'pdf'])->name('purchase-quotations.pdf');
+
+    Route::resource('sale-returns', \App\Http\Controllers\SaleReturnController::class)->only(['index', 'create', 'store', 'show'])->parameters(['sale-returns' => 'saleReturn']);
+    Route::get('sale-returns/{saleReturn}/pdf', [\App\Http\Controllers\SaleReturnController::class, 'pdf'])->name('sale-returns.pdf');
+    Route::resource('purchase-returns', \App\Http\Controllers\PurchaseReturnController::class)->only(['index', 'create', 'store', 'show']);
+
+    Route::resource('suppliers', SupplierController::class)->except(['destroy']);
+    Route::get('suppliers/{supplier}/statement', [SupplierController::class, 'statement'])->name('suppliers.statement');
+    Route::get('suppliers/{supplier}/statement/pdf', [SupplierController::class, 'statementPdf'])->name('suppliers.statement.pdf');
+    Route::post('suppliers/{supplier}/bulk-payment', [SupplierController::class, 'bulkPayment'])->name('suppliers.bulk-payment');
+
+    Route::get('admin/purchase-line-fix', [\App\Http\Controllers\PurchaseLineFixController::class, 'index'])->name('purchase-line-fix.index');
+    Route::post('admin/purchase-line-fix', [\App\Http\Controllers\PurchaseLineFixController::class, 'apply'])->name('purchase-line-fix.apply');
+
+    Route::resource('expenses', ExpenseController::class)->except(['show'])->middleware('can:finance.manage');
+    Route::resource('assets', AssetController::class)->except(['show', 'edit']);
+
+    Route::get('cash-accounts', [CashAccountController::class, 'index'])->name('cash-accounts.index')->middleware('can:finance.manage');
+    Route::get('cash-accounts/create', [CashAccountController::class, 'create'])->name('cash-accounts.create')->middleware('can:finance.manage');
+    Route::post('cash-accounts', [CashAccountController::class, 'store'])->name('cash-accounts.store')->middleware('can:finance.manage');
+    Route::post('cash-accounts/{cashAccount}/capital-transactions', [CashAccountController::class, 'storeCapitalTransaction'])->name('cash-accounts.capital-transactions.store')->middleware('can:finance.manage');
+
+    Route::get('inventory', [\App\Http\Controllers\InventoryOverviewController::class, 'overview'])->name('inventory.overview');
+    Route::get('inventory/movements', [\App\Http\Controllers\InventoryOverviewController::class, 'movements'])->name('inventory.movements');
+    Route::get('inventory/stock-count',[StockCountController::class, 'show'])->name('inventory.stock-count.show')->middleware('can:inventory.manage');
+    Route::get('inventory/stock-count/template', [StockCountController::class, 'template'])->name('inventory.stock-count.template')->middleware('can:inventory.manage');
+    Route::post('inventory/stock-count/preview', [StockCountController::class, 'preview'])->name('inventory.stock-count.preview')->middleware('can:inventory.manage');
+    Route::post('inventory/stock-count/apply', [StockCountController::class, 'apply'])->name('inventory.stock-count.apply')->middleware('can:inventory.manage');
+
+    Route::get('finance/opening-balances', [OpeningBalanceController::class, 'show'])->name('finance.opening-balances.show')->middleware('can:finance.manage');
+    Route::get('finance/opening-balances/template', [OpeningBalanceController::class, 'template'])->name('finance.opening-balances.template')->middleware('can:finance.manage');
+    Route::post('finance/opening-balances/preview', [OpeningBalanceController::class, 'preview'])->name('finance.opening-balances.preview')->middleware('can:finance.manage');
+    Route::post('finance/opening-balances/apply', [OpeningBalanceController::class, 'apply'])->name('finance.opening-balances.apply')->middleware('can:finance.manage');
+
     Route::get('wholesale-products', [WholesaleController::class, 'index'])->name('wholesale-products.index');
-    Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update');
+    Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
+
+    Route::post('/invoices/{invoice}/fulfillment/{action}', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'transition'])->name('invoices.fulfillment');
+    Route::post('/invoices/{invoice}/ship', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'ship'])->name('invoices.ship');
+    Route::post('/shipments/{shipment}/track', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'track'])->name('shipments.track');
 
     Route::post('/invoices/{invoice}/steadfast', [InvoiceController::class, 'bookSteadfast'])
         ->name('invoices.steadfast');
@@ -77,6 +252,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/invoices/{invoice}/print/logo-pdf', [InvoiceController::class, 'logoPdf'])
         ->name('invoices.print.logoPdf');
+
+    Route::get('/invoices/{invoice}/print/document/{type}', [InvoiceController::class, 'invoicePdf'])
+        ->whereIn('type', ['a4', 'thermal'])->name('invoices.print.document');
 
     Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceController::class, 'packagingSlipPdf'])
         ->name('invoices.print.packagingSlip');

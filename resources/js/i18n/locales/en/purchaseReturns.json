@@ -1,0 +1,22 @@
+{
+    "title": "Purchase returns",
+    "description": "Send goods back to a supplier and credit what you owe them.",
+    "new": "New return",
+    "number": "Number",
+    "supplier": "Supplier",
+    "purchase": "Purchase",
+    "selectPurchase": "Select a received purchase",
+    "date": "Date",
+    "total": "Total",
+    "empty": "No purchase returns yet.",
+    "product": "Product",
+    "unitCost": "Unit cost",
+    "returnable": "Returnable",
+    "inStock": "In stock",
+    "qty": "Return qty",
+    "notes": "Notes",
+    "save": "Record return",
+    "credit": "Supplier credit",
+    "appliedToDue": "applied to due",
+    "return": "Return"
+}

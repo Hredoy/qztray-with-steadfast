@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\InvoiceController as WebInvoiceController;
 use App\Models\BusinessSetting;
 use App\Models\Invoice;
+use App\Models\ProductVariant;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
+use App\Services\Sales\SaleCreator;
 use App\Services\InvoicePrintPdfService;
 use App\Services\CarrybeeCourierService;
 use App\Services\PathaoCourierService;
@@ -22,17 +24,9 @@ class InvoiceApiController extends Controller
 {
     public function index(Request $request)
     {
-        $q = $request->string('q')->toString();
-
         $invoices = Invoice::query()
-            ->when($q, function ($query) use ($q) {
-                $query->where(function ($sub) use ($q) {
-                    $sub->where('invoice_id', 'like', "%{$q}%")
-                        ->orWhere('stead_fast_id', 'like', "%{$q}%")
-                        ->orWhere('name', 'like', "%{$q}%")
-                        ->orWhere('phone', 'like', "%{$q}%");
-                });
-            })
+            ->with(['items', 'shipments.courier:id,name,code'])
+            ->filter(array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to']), 'filled'))
             ->latest('id')
             ->paginate((int) $request->integer('per_page', 15))
             ->withQueryString();
@@ -44,15 +38,23 @@ class InvoiceApiController extends Controller
         ]);
     }
 
-    public function store(Request $request, IdGenerateService $idGenerateService)
+    public function store(Request $request, IdGenerateService $idGenerateService, SaleCreator $sales)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, $lines = SaleCreator::isLinePayload($request->all()));
         $data['invoice_id'] = $idGenerateService->generateNextSaleInvoiceNo();
+
+        if ($lines) {
+            return response()->json([
+                'message' => 'Invoice created successfully. Choose a courier to book delivery.',
+                'data' => MobileData::invoice($sales->create($data, $request->all()), $request->bearerToken()),
+            ], 201);
+        }
 
         if ((int) $request->delivery_type === 1) {
             $data['cod'] = 0;
         }
 
+        $data['wgt'] = trim((string) ($data['wgt'] ?? '')) ?: '0.1';
         $invoice = Invoice::create($data);
 
         return response()->json([
@@ -63,7 +65,7 @@ class InvoiceApiController extends Controller
 
     public function show(Request $request, Invoice $invoice, WhatsAppFreeService $whatsAppFreeService)
     {
-        $invoice->load(['customer', 'orderNote']);
+        $invoice->load(['customer', 'orderNote', 'items', 'shipments.courier:id,name,code']);
 
         $whatsappSettings = BusinessSetting::where('key', 'whatsapp')->first();
         $waLink = null;
@@ -84,7 +86,7 @@ class InvoiceApiController extends Controller
 
     public function update(Request $request, Invoice $invoice)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, false);
 
         if ((int) $request->delivery_type === 1) {
             $data['cod'] = 0;
@@ -151,6 +153,7 @@ class InvoiceApiController extends Controller
             'item_weight' => ['required', 'numeric', 'min:0.1'],
             'item_description' => ['nullable', 'string', 'max:500'],
         ]);
+
 
         $storeId = $pathao->storeId();
 
@@ -281,6 +284,47 @@ class InvoiceApiController extends Controller
         ]);
     }
 
+    public function refreshTracking(Request $request, Invoice $invoice, PathaoCourierService $pathao, CarrybeeCourierService $carrybee, SteadFast $steadfast)
+    {
+        try {
+            if ($invoice->courier === 'pathao' && $invoice->pathao_consignment_id) {
+                $info = $pathao->orderInfo($invoice->pathao_consignment_id);
+                $status = $info['order_status'] ?? null;
+                $this->applyStatus($invoice, $status);
+            } elseif ($invoice->courier === 'carrybee' && $invoice->carrybee_consignment_id) {
+                $info = $carrybee->orderInfo($invoice->carrybee_consignment_id);
+                $status = $info['transfer_status'] ?? null;
+                $this->applyStatus($invoice, $status);
+            } elseif ($invoice->stead_fast_id) {
+                $response = $steadfast->checkStatusByConsignmentId((int) $invoice->stead_fast_id);
+                $this->applyStatus($invoice, $response->isSuccessful() ? $response->delivery_status : null);
+            } else {
+                return response()->json(['message' => 'This invoice has no courier booking yet.'], 422);
+            }
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Status check failed: '.$e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Delivery status refreshed.',
+            'data' => MobileData::invoice($invoice->fresh(), $request->bearerToken()),
+        ]);
+    }
+
+    private function applyStatus(Invoice $invoice, ?string $status): void
+    {
+        if ($status && $status !== $invoice->delivery_status) {
+            $invoice->tracking_logs = [
+                ...($invoice->tracking_logs ?? []),
+                ['status' => $status, 'checked_at' => now()->toIso8601String()],
+            ];
+        }
+
+        $invoice->delivery_status = $status ?? $invoice->delivery_status;
+        $invoice->delivery_status_checked_at = now();
+        $invoice->save();
+    }
+
     public function directPrint(Request $request, Invoice $invoice, DirectPrintService $printer, WebInvoiceController $webInvoiceController)
     {
         return $webInvoiceController->directPrint($request, $invoice, $printer);
@@ -326,9 +370,9 @@ class InvoiceApiController extends Controller
         }
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $lines = false): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'customer_id' => ['nullable', 'exists:customers,id'],
             'order_note_id' => ['nullable', 'exists:order_notes,id'],
             'wgt' => ['nullable', 'string', 'max:255'],
@@ -337,9 +381,17 @@ class InvoiceApiController extends Controller
             'address' => ['required', 'string', 'max:255'],
             'delivery_type' => ['required', 'in:1,2'],
             'cod' => ['nullable', 'numeric', 'min:0'],
-            'total' => ['required', 'numeric', 'min:0'],
+            'total' => [$lines ? 'nullable' : 'required', 'numeric', 'min:0'],
             'instruction' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
-        ]);
+            'items' => ['nullable', 'array'],
+            'items.*.product_variant_id' => ['required_without:items.*.new_product', 'nullable', 'exists:product_variants,id'],
+            'allow_disabled' => ['nullable', 'boolean'],
+        ] + ($lines ? SaleCreator::rules() + ['payment_method' => ['nullable', 'in:cash,bkash,nagad,bank,cod'], 'cash_account_id' => ['nullable', 'exists:cash_accounts,id']] : []));
+        ProductVariant::assertSellable($data);
+
+        // legacy path: items are only a sale guard; line path: SaleCreator reads items/payments from the request
+        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled', 'payments', 'order_discount', 'order_discount_type', 'delivery_charge', 'sale_type', 'coupons', 'redeem_points']);
+
     }
 }

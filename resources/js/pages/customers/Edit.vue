@@ -4,7 +4,7 @@ import AppLayout from "@/layouts/AppLayout.vue";
 import CustomerForm from "./partials/CustomerForm.vue";
 import type { BreadcrumbItem } from "@/types";
 
-const props = defineProps<{ customer: any }>();
+const props = defineProps<{ customer: any; groups: { id: number; name: string }[] }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: "Dashboard", href: route("dashboard") },
@@ -15,6 +15,10 @@ const breadcrumbs: BreadcrumbItem[] = [
 const form = useForm({
     name: props.customer.name ?? "",
     phone: props.customer.phone ?? "",
+    customer_group_id: props.customer.customer_group_id ?? null,
+    type: props.customer.type ?? "retail",
+    email: props.customer.email ?? "",
+    notes: props.customer.notes ?? "",
     addresses: props.customer.addresses?.length
         ? props.customer.addresses.map((row: any) => ({ address: row.address }))
         : [{ address: "" }],
@@ -35,7 +39,7 @@ function submit() {
             </div>
 
             <div class="rounded-xl border p-4">
-                <CustomerForm :form="form" />
+                <CustomerForm :form="form" :groups="groups" />
                 <div class="mt-4 flex justify-end">
                     <button
                         class="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-50"

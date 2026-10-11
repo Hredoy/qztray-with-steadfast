@@ -6,7 +6,7 @@ import { ref } from 'vue';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: route('dashboard') },
-    { title: 'Purchase Imports', href: route('purchase-imports.index') },
+    { title: 'Purchases', href: route('purchase-imports.index') },
     { title: 'Import Invoice', href: route('purchase-imports.create') },
 ];
 

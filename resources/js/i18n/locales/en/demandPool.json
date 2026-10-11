@@ -1,0 +1,24 @@
+{
+    "title": "Demand Pool",
+    "description": "Open pre-order demand by variant. Select rows and request a supplier quotation.",
+    "selected": "{n} selected",
+    "supplier": "Supplier",
+    "chooseSupplier": "Choose supplier",
+    "request": "Request quotation",
+    "variant": "Variant",
+    "demanded": "Demanded",
+    "quoted": "Quoted",
+    "ordered": "Ordered",
+    "toBuy": "To buy",
+    "newProduct": "New product",
+    "noDeposit": "No deposit",
+    "empty": "No open pre-order demand.",
+    "status": {
+        "open": "Open",
+        "quoted": "Quoted",
+        "ordered": "Ordered",
+        "partial": "Partial"
+    },
+    "supplierFailed": "Supplier failed",
+    "confirmFailed": "Cancel {n} demand line(s)? Stock held for them goes to the next customer."
+}

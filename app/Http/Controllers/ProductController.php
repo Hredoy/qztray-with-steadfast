@@ -2,9 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\StockAdjustment;
+use App\Models\Tax;
+use App\Models\Unit;
+use App\Services\ProductVariantSync;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,7 +28,7 @@ class ProductController extends Controller
         }
 
         // Search variants by SKU (exact first), then product name or variant name
-        $variants = ProductVariant::with('product')
+        $variants = ProductVariant::with('product')->sellable()
             ->where(function ($query) use ($q) {
                 $query->where('sku', $q)                          // exact SKU / barcode match
                       ->orWhere('sku', 'like', "%{$q}%")         // partial SKU
@@ -40,30 +49,47 @@ class ProductController extends Controller
                 'sale_price'   => $v->sale_price,
                 'cost_price'   => $v->cost_price,
                 'stock'        => $v->stock,
+                'is_active'    => (bool) $v->is_active,
                 'label'        => $v->variant_name
-                    ? "{$v->product->name} — {$v->variant_name}"
+                    ? "{$v->product->name} â€” {$v->variant_name}"
                     : $v->product->name,
             ]);
 
         return response()->json($variants);
     }
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $products = Product::with([
-            'variants.purchaseImportItems' => fn ($query) => $query
-                ->whereHas('purchaseImport', fn ($importQuery) => $importQuery->where('status', 'confirmed'))
-                ->with('purchaseImport')
-                ->latest('id'),
-        ])
-            ->latest()
-            ->get()
-            ->map(fn ($p) => [
+        $total = '(select coalesce(sum(stock),0) from product_variants where product_variants.product_id = products.id)';
+        $request->validate(['sort' => ['nullable', 'in:name,stock,price,newest']]); // whitelist
+        $stock = $request->string('stock')->toString();
+        $search = $request->string('search')->toString();
+
+        $products = Product::with(['category', 'variants'])
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('sku', 'like', "%{$search}%")
+                ->orWhereHas('variants', fn ($v) => $v->where('sku', 'like', "%{$search}%"))))
+            ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
+            ->when($request->filled('brand_id'), fn ($q) => $q->where('brand_id', $request->integer('brand_id')))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->when($stock === 'out', fn ($q) => $q->whereRaw("$total <= 0"))
+            ->when($stock === 'in', fn ($q) => $q->whereRaw("$total > 0"))
+            ->when($stock === 'low', fn ($q) => $q->whereHas('variants', fn ($v) => $v->where('stock', '>', 0)->whereColumn('stock', '<=', 'reorder_level')))
+            ->when($request->input('sort') === 'name', fn ($q) => $q->orderBy('name')->orderBy('id'))
+            ->when($request->input('sort') === 'stock', fn ($q) => $q->orderByRaw("$total desc")->orderBy('id'))
+            ->when($request->input('sort') === 'price', fn ($q) => $q->orderByRaw('(select min(sale_price) from product_variants where product_variants.product_id = products.id) asc')->orderBy('id'))
+            ->when(! in_array($request->input('sort'), ['name', 'stock', 'price'], true), fn ($q) => $q->latest('id'))
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn ($p) => [
                 'id' => $p->id,
                 'name' => $p->name,
                 'sku' => $p->sku,
+                'status' => $p->status,
+                'category' => $p->category?->name,
+                'image_path' => $p->image_path ? Storage::url($p->image_path) : null,
                 'total_stock' => $p->variants->sum('stock'),
-                'total_purchased' => $p->variants->sum(fn ($v) => $v->purchaseImportItems->sum('quantity')),
                 'variants' => $p->variants->map(fn ($v) => [
                     'id' => $v->id,
                     'variant_name' => $v->variant_name,
@@ -71,30 +97,214 @@ class ProductController extends Controller
                     'cost_price' => $v->cost_price,
                     'sale_price' => $v->sale_price,
                     'stock' => $v->stock,
-                    'total_purchased' => $v->purchaseImportItems->sum('quantity'),
-                    'price_details' => $v->purchaseImportItems
-                        ->groupBy(fn ($item) => number_format((float) $item->unit_cost, 2, '.', ''))
-                        ->map(fn ($items, $unitCost) => [
-                            'unit_cost' => (float) $unitCost,
-                            'sale_price' => (float) $v->sale_price,
-                            'quantity' => $items->sum('quantity'),
-                            'total_cost' => $items->sum('total_cost'),
-                            'records' => $items->take(5)->map(fn ($item) => [
-                                'id' => $item->id,
-                                'purchase_import_id' => $item->purchase_import_id,
-                                'invoice_number' => $item->purchaseImport?->invoice_number,
-                                'supplier' => $item->purchaseImport?->supplier,
-                                'quantity' => $item->quantity,
-                                'unit_cost' => $item->unit_cost,
-                                'total_cost' => $item->total_cost,
-                                'created_at' => $item->created_at?->format('Y-m-d'),
-                            ])->values(),
-                        ])
-                        ->sortByDesc('unit_cost')
-                        ->values(),
-                ]),
+                ])->values(),
             ]);
 
-        return Inertia::render('Products/Index', compact('products'));
+        return Inertia::render('Products/Index', [
+            'products' => $products,
+            'filters' => $request->only(['search', 'category_id', 'brand_id', 'status', 'stock', 'sort']),
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'brands' => Brand::orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    public function bulk(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:products,id'],
+            'action' => ['required', 'in:status,category'],
+            'status' => ['required_if:action,status', 'in:active,inactive'],
+            'category_id' => ['required_if:action,category', 'exists:categories,id'],
+        ]);
+
+        Product::whereIn('id', $data['ids'])->update(
+            $data['action'] === 'status' ? ['status' => $data['status']] : ['category_id' => $data['category_id']]
+        );
+
+        return back();
+    }
+
+    public function create(): Response
+    {
+        return Inertia::render('Products/Create', ['categories' => Category::orderBy('name')->get(['id', 'name'])] + $this->lookups());
+    }
+
+    private function lookups(): array
+    {
+        return [
+            'brands' => Brand::orderBy('name')->get(['id', 'name']),
+            'units' => Unit::orderBy('name')->get(['id', 'name']),
+            'taxes' => Tax::orderBy('name')->get(['id', 'name', 'rate']),
+        ];
+    }
+
+    public function store(Request $request, ProductVariantSync $sync)
+    {
+        $data = $this->validateProduct($request);
+
+        if (! $request->boolean('force_create')) {
+            $duplicates = Product::findLikelyDuplicates($data['name'], $data['sku'] ?? null);
+
+            if ($duplicates->isNotEmpty()) {
+                return back()->withErrors([
+                    'duplicate' => 'A similar product already exists: '.$duplicates->pluck('name')->implode(', '),
+                ])->withInput();
+            }
+        }
+
+        $product = DB::transaction(function () use ($request, $data, $sync) {
+            if ($request->hasFile('image')) {
+                $data['image_path'] = $request->file('image')->store('products', 'public');
+            }
+
+            $product = Product::create([
+                'name' => $data['name'],
+                'sku' => $data['sku'] ?? null,
+                'description' => $data['description'] ?? null,
+                'category_id' => $data['category_id'] ?? null,
+                'image_path' => $data['image_path'] ?? null,
+            ] + $this->productFields($data));
+
+            if (($data['type'] ?? $product->type) === 'variable') {
+                $sync->sync($product, $data['options'], $data['variants'] ?? [], $data['defaults'] ?? []);
+
+                return $product;
+            }
+
+            $product->variants()->create([
+                'variant_name' => null,
+                'sku' => $data['sku'] ?? null,
+                'cost_price' => $data['cost_price'] ?? 0,
+                'sale_price' => $data['sale_price'] ?? 0,
+                'stock' => 0,
+            ]);
+
+            return $product;
+        });
+
+        return redirect()->route('products.index')->with('success', "Product \"{$product->name}\" created.");
+    }
+
+    public function edit(Product $product): Response
+    {
+        return Inertia::render('Products/Edit', [
+            'product' => $product->load(['variants', 'options.values']),
+            'images' => \App\Models\ProductImage::where('product_id', $product->id)->orderBy('position')->get()->map(fn ($i) => ['id' => $i->id, 'url' => Storage::url($i->path), 'product_variant_id' => $i->product_variant_id]),
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'levels' => DB::table('stock_levels')->join('warehouses', 'warehouses.id', '=', 'stock_levels.warehouse_id')
+                ->whereIn('product_variant_id', $product->variants->pluck('id'))
+                ->get(['product_variant_id', 'warehouses.name as warehouse', 'on_hand', 'reserved', 'damaged']),
+            'movements' => DB::table('stock_movements')->whereIn('product_variant_id', $product->variants->pluck('id'))
+                ->latest('id')->limit(20)->get(['id', 'product_variant_id', 'type', 'qty', 'on_hand_after', 'reason', 'created_at']),
+            'priceMatrix' => Gate::allows('prices.view') ? [
+                'lists' => \App\Models\PriceList::orderBy('id')->get(['id', 'name']),
+                'prices' => \App\Models\VariantPrice::whereIn('product_variant_id', $product->variants->pluck('id'))->where('min_qty', 1)
+                    ->get(['product_variant_id', 'price_list_id', 'price']),
+            ] : null,
+            'costHistory' => DB::table('variant_cost_history as h')
+                ->join('product_variants as v', 'v.id', '=', 'h.product_variant_id')
+                ->leftJoin('users as u', 'u.id', '=', 'h.user_id')
+                ->whereIn('h.product_variant_id', $product->variants->pluck('id'))
+                ->latest('h.id')->limit(50)
+                ->get(['h.id', 'v.variant_name', 'h.old_cost', 'h.new_cost', 'h.source', 'u.name as user', 'h.created_at']),
+        ] + $this->lookups());
+    }
+
+    public function update(Request $request, Product $product, ProductVariantSync $sync)
+    {
+        $data = $this->validateProduct($request, $product->id);
+
+        if ($request->hasFile('image')) {
+            $data['image_path'] = $request->file('image')->store('products', 'public');
+        }
+
+        $product->update([
+            'name' => $data['name'],
+            'sku' => $data['sku'] ?? null,
+            'description' => $data['description'] ?? null,
+            'category_id' => $data['category_id'] ?? null,
+            'image_path' => $data['image_path'] ?? $product->image_path,
+        ] + $this->productFields($data));
+
+        if (($data['type'] ?? $product->type) === 'variable') {
+            $sync->sync($product, $data['options'], $data['variants'] ?? [], $data['defaults'] ?? []);
+        }
+
+        return redirect()->route('products.index')->with('success', 'Product updated.');
+    }
+
+    private function productFields(array $data): array
+    {
+        return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'type', 'status']));
+    }
+
+    private function validateProduct(Request $request, ?int $excludeId = null): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'sku' => ['nullable', 'string', 'max:255', 'unique:products,sku,'.($excludeId ?? 'NULL').',id'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'category_id' => ['nullable', 'exists:categories,id'],
+            'cost_price' => ['nullable', 'numeric', 'min:0'],
+            'sale_price' => ['nullable', 'numeric', 'min:0'],
+            'image' => ['nullable', 'image', 'max:4096'],
+            'brand_id' => ['nullable', 'exists:brands,id'],
+            'unit_id' => ['nullable', 'exists:units,id'],
+            'tax_id' => ['nullable', 'exists:taxes,id'],
+            'status' => ['sometimes', 'in:active,inactive'],
+            'type' => ['sometimes', 'in:simple,variable'],
+            'options' => ['required_if:type,variable', 'array', 'max:3'],
+            'options.*.name' => ['required', 'string', 'max:50', 'distinct'],
+            'options.*.values' => ['required', 'array', 'min:1', 'max:30'],
+            'options.*.values.*' => ['required', 'string', 'max:50', 'distinct'],
+            'variants' => ['nullable', 'array'],
+            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.option_values' => ['nullable', 'array'],
+            'variants.*.is_active' => ['nullable', 'boolean'],
+            'variants.*.sale_price' => ['nullable', 'numeric', 'min:0'],
+            'variants.*.cost_price' => ['nullable', 'numeric', 'min:0'],
+            'variants.*.reorder_level' => ['nullable', 'integer', 'min:0'],
+            'variants.*.sku' => ['nullable', 'string', 'max:255'],
+            'variants.*.barcode' => ['nullable', 'string', 'max:255', 'distinct', function ($attr, $value, $fail) use ($request) {
+                $id = $request->input(preg_replace('/barcode$/', 'id', $attr));
+                if ($value !== null && $value !== '' && ProductVariant::where('barcode', $value)->when($id, fn ($q) => $q->where('id', '!=', $id))->exists()) {
+                    $fail(__('The barcode :value is already used by another variant.', ['value' => $value]));
+                }
+            }],
+            'defaults' => ['nullable', 'array'],
+            'defaults.sale_price' => ['nullable', 'numeric', 'min:0'],
+            'defaults.cost_price' => ['nullable', 'numeric', 'min:0'],
+            'defaults.reorder_level' => ['nullable', 'integer', 'min:0'],
+        ]);
+    }
+
+    /**
+     * Stock reconciliation: correct a variant's stock to match a physical count,
+     * logging the before/after/reason as an audit trail.
+     */
+    public function adjustStock(Request $request, ProductVariant $variant)
+    {
+        $data = $request->validate([
+            'new_stock' => ['required', 'integer', 'min:0'],
+            'reason' => ['required', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($variant, $data, $request) {
+            $previousStock = $variant->stock;
+
+            StockAdjustment::create([
+                'product_variant_id' => $variant->id,
+                'previous_stock' => $previousStock,
+                'new_stock' => $data['new_stock'],
+                'difference' => $data['new_stock'] - $previousStock,
+                'reason' => $data['reason'],
+                'user_id' => $request->user()->id,
+            ]);
+
+            $variant->update(['stock' => $data['new_stock']]);
+        });
+
+        return back()->with('success', 'Stock count updated.');
     }
 }

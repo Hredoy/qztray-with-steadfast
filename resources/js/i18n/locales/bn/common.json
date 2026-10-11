@@ -1,0 +1,43 @@
+{
+    "theme": {
+        "label": "থিম পরিবর্তন",
+        "light": "লাইট",
+        "dark": "ডার্ক",
+        "system": "সিস্টেম"
+    },
+    "language": {
+        "label": "ভাষা"
+    },
+    "actions": {
+        "save": "সংরক্ষণ",
+        "cancel": "বাতিল",
+        "continue": "চালিয়ে যান",
+        "settings": "সেটিংস",
+        "logout": "লগ আউট",
+        "remove": "মুছুন"
+    },
+    "search": {
+        "label": "খুঁজুন",
+        "shortcut": "Ctrl K"
+    },
+    "palette": {
+        "title": "কমান্ড প্যালেট",
+        "description": "পেজ খুঁজুন এবং খুলতে Enter চাপুন।",
+        "placeholder": "পেজে যান...",
+        "empty": "কোনো পেজ পাওয়া যায়নি"
+    },
+    "barcode": {
+        "placeholder": "বারকোড লিখুন বা স্ক্যান করুন",
+        "scan": "বারকোড স্ক্যান",
+        "generate": "বারকোড তৈরি করুন"
+    },
+    "productSelect": {
+        "placeholder": "নাম বা SKU দিয়ে পণ্য খুঁজুন, বা স্ক্যান করুন",
+        "notFound": "পাওয়া যায়নি",
+        "noCode": "{code} কোডের কোনো পণ্য নেই",
+        "outOfStock": "স্টক নেই",
+        "stock": "স্টক: {n}",
+        "sku": "SKU",
+        "manual": "অথবা পণ্যের তালিকা হাতে লিখুন"
+    }
+}

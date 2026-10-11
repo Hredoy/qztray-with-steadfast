@@ -47,7 +47,10 @@ class SyncInvoiceDeliveryStatuses extends Command
             ->where('delivery_type', 2)
             ->where('courier', 'steadfast')
             ->whereNotNull('stead_fast_id')
-            ->whereNotIn('delivery_status', self::TERMINAL_STATUSES)
+            ->where(function ($query) {
+                $query->whereNull('delivery_status')
+                    ->orWhereNotIn('delivery_status', self::TERMINAL_STATUSES);
+            })
             ->get();
 
         $this->info("Checking Steadfast delivery status for {$invoices->count()} invoice(s)...");
@@ -101,7 +104,10 @@ class SyncInvoiceDeliveryStatuses extends Command
         $invoices = Invoice::query()
             ->where('courier', 'pathao')
             ->whereNotNull('pathao_consignment_id')
-            ->whereNotIn('delivery_status', self::TERMINAL_STATUSES)
+            ->where(function ($query) {
+                $query->whereNull('delivery_status')
+                    ->orWhereNotIn('delivery_status', self::TERMINAL_STATUSES);
+            })
             ->get();
 
         $this->info("Checking Pathao delivery status for {$invoices->count()} invoice(s)...");
@@ -152,7 +158,10 @@ class SyncInvoiceDeliveryStatuses extends Command
         $invoices = Invoice::query()
             ->where('courier', 'carrybee')
             ->whereNotNull('carrybee_consignment_id')
-            ->whereNotIn('delivery_status', self::TERMINAL_STATUSES)
+            ->where(function ($query) {
+                $query->whereNull('delivery_status')
+                    ->orWhereNotIn('delivery_status', self::TERMINAL_STATUSES);
+            })
             ->get();
 
         $this->info("Checking Carrybee delivery status for {$invoices->count()} invoice(s)...");

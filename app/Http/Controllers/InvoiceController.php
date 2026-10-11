@@ -4,10 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Jobs\ProcessPrintJob;
 use App\Models\BusinessSetting;
+use App\Models\CashAccount;
+use App\Models\CashLedgerEntry;
 use App\Models\Invoice;
+use App\Models\ProductVariant;
 use App\Models\PrintJob;
+use App\Services\CashLedgerService;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
+use App\Services\Sales\SaleCreator;
 use App\Services\InvoicePrintPdfService;
 use App\Services\ParseInstructionService;
 use App\Services\CarrybeeCourierService;
@@ -24,30 +29,32 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        $q = $request->string('q')->toString();
-
-        $query = Invoice::query()
-            ->when($q, function ($query) use ($q) {
-                $query->where(function ($sub) use ($q) {
-                    $sub->where('invoice_id', 'like', "%{$q}%")
-                        ->orWhere('stead_fast_id', 'like', "%{$q}%")
-                        ->orWhere('name', 'like', "%{$q}%")
-                        ->orWhere('phone', 'like', "%{$q}%");
-                });
-            });
+        $filters = array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to', 'sale_type']), 'filled');
+        $filters['search'] ??= $filters['q'] ?? null;
+        unset($filters['q']);
+        $filters = array_filter($filters, 'filled');
+        $query = Invoice::query()->filter($filters);
 
         $invoices = (clone $query)
             ->latest('id')
             ->paginate(15)
             ->withQueryString();
 
-        $totalInvoiceSum = Invoice::sum('total');
+        $totalInvoiceSum = (clone $query)->sum('total');
 
         return Inertia::render('invoices/Index', [
             'invoices' => $invoices,
-            'filters' => [
-                'q' => $q,
-            ],
+            'filters' => $filters,
+            'preorderEnabled' => \App\Support\Erp\PreorderSettings::enabled(),
+            'fulfillmentOptions' => ['pre_ordered', 'in_procurement', 'partially_arrived', 'ready', 'confirmed', 'fulfilling', 'shipped', 'delivered', 'returned', 'cancelled'],
+            'paymentOptions' => ['unpaid', 'partial', 'paid'],
+            'customers' => \App\Models\Customer::orderBy('name')->limit(500)->get(['id', 'name']),
+            'courierOptions' => ['steadfast', 'pathao', 'carrybee'],
+            'statusOptions' => Invoice::query()
+                ->whereNotNull('delivery_status')
+                ->distinct()
+                ->orderBy('delivery_status')
+                ->pluck('delivery_status'),
             'totalInvoiceSum' => $totalInvoiceSum,
             'recentPrintJobs' => PrintJob::query()
                 ->with('invoice:id,invoice_id,name')
@@ -59,18 +66,50 @@ class InvoiceController extends Controller
 
     public function create()
     {
-        return Inertia::render('invoices/Create');
+        return Inertia::render('invoices/Create', [
+            'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
+            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone', 'loyalty_points']),
+            'sale' => [
+                'tax' => \App\Support\Erp\TaxSettings::default(),
+                'enforce' => \App\Support\Feature::on('inventory_enforce'),
+                'canEditPrice' => (bool) auth()->user()?->can('prices.edit'),
+                'loyalty' => array_intersect_key(\App\Services\Customers\LoyaltyService::settings(), array_flip(['enabled', 'redeem_value', 'min_redeem_points', 'max_redeem_percent'])),
+                'preorder' => ['enabled' => \App\Support\Erp\PreorderSettings::enabled(), 'depositMinPercent' => \App\Support\Erp\PreorderSettings::get()['deposit_min_percent']],
+            ],
+        ]);
     }
 
-    public function store(Request $request, IdGenerateService $idGenerateService)
+    public function store(Request $request, IdGenerateService $idGenerateService, CashLedgerService $ledger, SaleCreator $sales)
     {
-        $data = $this->validated($request);
+        $payload = $request->all();
+        $data = $this->validated($request, $lines = SaleCreator::isLinePayload($payload));
         $data['invoice_id'] = $idGenerateService->generateNextSaleInvoiceNo();
 
-        if ((int) $request->delivery_type === 1) {
-            $request->merge(['cod' => 0]);
+        if ($lines) {
+            $invoice = $sales->create($data, $request->all());
+
+            return redirect()
+                ->route('invoices.show', $invoice->id)
+                ->with('success', 'Invoice created successfully. Choose a courier to book delivery.')
+                ->with('warning', $invoice->events()->where('type', 'credit_limit_warning')->first()?->payload['message'] ?? null);
         }
+
+        $isWalkIn = (int) $request->delivery_type === 1;
+
+        if ($isWalkIn) {
+            $data['cod'] = 0;
+        } elseif (empty($data['payment_method'])) {
+            $data['payment_method'] = 'cod';
+            $data['cash_account_id'] = null;
+        }
+        $data['wgt'] = trim((string) ($data['wgt'] ?? '')) ?: '0.1';
         $invoice = Invoice::create($data);
+
+        // Local/walk-in sales settle immediately in cash, unlike courier COD which
+        // is only collected on delivery — post it to the ledger right away.
+        if ($isWalkIn && $invoice->cash_account_id) {
+            $ledger->post($invoice->cashAccount, CashLedgerEntry::SOURCE_SALE, $invoice->id, (float) $invoice->total);
+        }
 
         return redirect()
             ->route('invoices.show', $invoice->id)
@@ -91,11 +130,31 @@ class InvoiceController extends Controller
         return Inertia::render('invoices/Show', [
             'invoice' => $invoice,
             'walink' => $waLink ?? null,
+            'fulfillment' => app(\App\Services\Sales\InvoiceFulfillment::class)->current($invoice),
+            'preorder' => $this->preorderCancelInfo($invoice),
+            'couriers' => \App\Models\Courier::where('active', true)->orderBy('name')->get(['id', 'code', 'name', 'driver']),
+            'shipments' => $invoice->shipments()->with('courier:id,name,code')->latest('id')->get(),
             'printJobs' => $invoice->printJobs()
                 ->latest()
                 ->limit(10)
                 ->get(),
         ]);
+    }
+
+    /** Data for the pre-order cancel dialog (Day 63); null unless this is an open pre-order. */
+    private function preorderCancelInfo(Invoice $invoice): ?array
+    {
+        if ($invoice->sale_type !== 'preorder' || ! in_array($invoice->fulfillment_status, \App\Services\Sales\InvoiceFulfillment::PREORDER_STATES, true)) {
+            return null;
+        }
+
+        return [
+            'held' => (float) $invoice->paid_amount,
+            'default' => app(\App\Services\Preorder\PreorderCancellation::class)->defaultChoice($invoice),
+            'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name']),
+            'targets' => $invoice->customer_id ? Invoice::where('sale_type', 'preorder')->where('customer_id', $invoice->customer_id)->where('id', '!=', $invoice->id)
+                ->whereIn('fulfillment_status', \App\Services\Sales\InvoiceFulfillment::PREORDER_STATES)->get(['id', 'invoice_id', 'grand_total']) : [],
+        ];
     }
 
     public function edit(Invoice $invoice)
@@ -107,10 +166,12 @@ class InvoiceController extends Controller
 
     public function update(Request $request, Invoice $invoice)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, false);
 
         if ((int) $request->delivery_type === 1) {
-            $request->merge(['cod' => 0]);
+            $data['cod'] = 0;
+        } elseif (empty($data['payment_method'])) {
+            $data['payment_method'] = 'cod';
         }
 
         $invoice->update($data);
@@ -192,6 +253,7 @@ class InvoiceController extends Controller
             'item_weight' => ['required', 'numeric', 'min:0.1'],
             'item_description' => ['nullable', 'string', 'max:500'],
         ]);
+
 
         $storeId = $pathao->storeId();
 
@@ -470,6 +532,8 @@ class InvoiceController extends Controller
             'logo' => 'logo',
             'instruction' => 'receipt',
             'combined' => 'full receipt',
+            'a4' => 'A4 invoice',
+            'thermal' => 'thermal invoice',
             default => 'packaging slip',
         };
     }
@@ -477,7 +541,7 @@ class InvoiceController extends Controller
     private function buildCombinedReceiptPdf(Invoice $invoice)
     {
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
-        $items = app(ParseInstructionService::class)->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         return Pdf::loadView('prints.pdf.combined-receipt', [
             'invoice' => $invoice,
@@ -493,7 +557,7 @@ class InvoiceController extends Controller
     private function buildInstructionPdf(Invoice $invoice)
     {
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
-        $items = app(ParseInstructionService::class)->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         return Pdf::loadView('prints.pdf.instruction-receipt', [
             'invoice' => $invoice,
@@ -525,13 +589,13 @@ class InvoiceController extends Controller
         return $this->buildCombinedReceiptPdf($invoice)->stream("combined-{$invoice->id}.pdf");
     }
 
-    public function instructionPdf(Invoice $invoice, ParseInstructionService $parser)
+    public function instructionPdf(Invoice $invoice)
     {
         // Brand logo (Asset 5 = main brand mark)
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
 
         // Parse instruction text into structured item list via OpenAI
-        $items = $parser->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         // 80mm × 297mm in points (1pt = 1/72 in, 1in = 25.4mm)
         $pdf = Pdf::loadView('prints.pdf.instruction-receipt', [
@@ -565,6 +629,13 @@ class InvoiceController extends Controller
 
         // stream = open in browser (perfect for iframe)
         return $pdf->stream("logos-{$invoice->id}.pdf");
+    }
+
+    public function invoicePdf(Invoice $invoice, string $type, InvoicePrintPdfService $pdfService)
+    {
+        abort_unless(in_array($type, ['a4', 'thermal'], true), 404);
+
+        return $pdfService->build($invoice, $type)->stream("invoice-{$type}-{$invoice->id}.pdf");
     }
 
     public function packagingSlipPdf(Invoice $invoice, InvoicePrintPdfService $pdfService)
@@ -633,29 +704,33 @@ class InvoiceController extends Controller
         return "data:$mime;base64,".base64_encode(file_get_contents($path));
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $lines = false): array
     {
-        return $request->validate([
+        $data = $request->validate([
+            'customer_id' => ['nullable', 'exists:customers,id'],
             'wgt' => ['nullable', 'string', 'max:255'],
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:255'],
             'address' => ['required', 'string', 'max:255'],
             'delivery_type' => ['required', 'in:1,2'],
-            'cod' => [
-                'nullable',
-                'numeric',
-                'min:0',
-                // required only if delivery_type == 2
-                function ($attr, $value, $fail) use ($request) {
-                    if ((int) $request->delivery_type === 2 && ($value === null || $value === '')) {
-                        $fail('COD is required for Delivery.');
-                    }
-                },
-            ],
-            'total' => ['required', 'string', 'max:255'],
+            // required_if is used (rather than 'nullable' + a plain closure) because plain
+            // closures aren't "implicit" rules in Laravel — they're silently skipped when
+            // the field is missing/empty, which would skip a required-only-if-X check too.
+            'cod' => [$lines ? 'nullable' : 'required_if:delivery_type,2', 'nullable', 'numeric', 'min:0'],
+            'total' => [$lines ? 'nullable' : 'required', 'string', 'max:255'],
+            'cash_account_id' => ['nullable', 'exists:cash_accounts,id'],
+            // required only for Pickup/walk-in sales — courier deliveries settle via COD.
+            'payment_method' => [$lines ? 'nullable' : 'required_if:delivery_type,1', 'nullable', 'in:cash,bkash,nagad,bank,cod'],
             'instruction' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'items' => ['nullable', 'array'],
+            'items.*.product_variant_id' => ['required_without:items.*.new_product', 'nullable', 'exists:product_variants,id'],
+            'allow_disabled' => ['nullable', 'boolean'],
+        ] + ($lines ? SaleCreator::rules() : []));
+        ProductVariant::assertSellable($data);
 
-        ]);
+        // legacy path: items are only a sale guard; line path: SaleCreator reads items/payments from the request
+        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled', 'payments', 'order_discount', 'order_discount_type', 'delivery_charge', 'sale_type', 'coupons', 'redeem_points']);
+
     }
 }

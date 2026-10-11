@@ -22,7 +22,10 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'locale',
         'password',
+        'department_id',
+        'designation_id',
     ];
 
     /**
@@ -36,6 +39,29 @@ class User extends Authenticatable
         'two_factor_recovery_codes',
         'remember_token',
     ];
+
+    public function roles(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Role::class);
+    }
+
+    private ?array $permissionNames = null;
+
+    /** One query per request per user; '*' (super_admin) grants everything. */
+    public function hasPermission(string $name): bool
+    {
+        $this->permissionNames ??= \Illuminate\Support\Facades\DB::table('permissions')
+            ->join('permission_role', 'permission_role.permission_id', '=', 'permissions.id')
+            ->join('role_user', 'role_user.role_id', '=', 'permission_role.role_id')
+            ->where('role_user.user_id', $this->id)->pluck('permissions.name')->all();
+
+        return in_array('*', $this->permissionNames, true) || in_array($name, $this->permissionNames, true);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->roles()->where('name', 'super_admin')->exists();
+    }
 
     /**
      * Get the attributes that should be cast.

@@ -52,5 +52,18 @@ jobs:
       - name: Build Assets
         run: npm run build
 
+      - name: Frontend Tests
+        run: npm test
+
       - name: Tests
         run: ./vendor/bin/phpunit
+
+      - name: Inventory invariants (sqlite)
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ github.workspace }}/database/ci.sqlite
+        run: |
+          touch database/ci.sqlite
+          php artisan migrate --force
+          php artisan erp:import-ledger --dry-run
+          php artisan erp:check-invariants

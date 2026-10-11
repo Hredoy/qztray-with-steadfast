@@ -1,440 +1,191 @@
 <script setup lang="ts">
-import { Head, Link, router } from "@inertiajs/vue3";
-import AppLayout from "@/layouts/AppLayout.vue";
-import type { BreadcrumbItem } from "@/types";
-import { onBeforeUnmount, onMounted, ref, watch, computed } from "vue";
-import { dashboard } from '@/routes';
+import { Head, Link, router } from '@inertiajs/vue3';
+import type { ColumnDef } from '@tanstack/vue-table';
+import { computed, h, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import DataTable from '@/components/app/DataTable.vue';
+import FilterBar from '@/components/app/FilterBar.vue';
+import MoneyText from '@/components/app/MoneyText.vue';
+import PageHeader from '@/components/app/PageHeader.vue';
+import StatusBadge from '@/components/app/StatusBadge.vue';
+import { Button } from '@/components/ui/button';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { formatDateTime, formatStatus } from '@/lib/utils';
+
+interface Row {
+    id: number; invoice_id: string; name: string; phone: string; created_at: string;
+    courier: string | null; stead_fast_id: string | null; pathao_consignment_id: string | null; carrybee_consignment_id: string | null;
+    delivery_status: string | null; delivery_status_checked_at: string | null; tracking_logs: { status: string; checked_at: string; source?: string }[] | null;
+    total: string | number; grand_total: string | number; due_amount: string | number;
+    fulfillment_status: string | null; payment_status: string; stock_state: string;
+}
 
 const props = defineProps<{
-    invoices: {
-        data: any[];
-        links: any[];
-        meta?: any;
-        total: number;
-        current_page: number;
-        per_page: number;
-    };
-    filters: { q: string };
+    invoices: { data: Row[]; current_page: number; per_page: number; total: number };
+    filters: Record<string, string | undefined>;
+    fulfillmentOptions: string[];
+    paymentOptions: string[];
+    customers: { id: number; name: string }[];
+    courierOptions: string[];
+    statusOptions: string[];
     totalInvoiceSum: number;
+    preorderEnabled?: boolean;
     recentPrintJobs: any[];
 }>();
+const { t } = useI18n();
 
-const breadcrumbs: BreadcrumbItem[] = [
-    { title: "Dashboard", href: dashboard().url },
-    { title: "Invoices", href: route("invoices.index") },
-];
+const chips = computed(() => [
+    { key: 'fulfillment', label: t('fulfillment.list.fulfillment'), options: props.fulfillmentOptions.map((v) => ({ value: v, label: t(`fulfillment.status.${v}`) })) },
+    { key: 'payment', label: t('fulfillment.list.payment'), options: props.paymentOptions.map((v) => ({ value: v, label: t(`ui.status.${v}`) })) },
+]);
 
-const q = ref(props.filters.q ?? "");
+// Extra filters (courier / courier status / customer) merge into the current query; FilterBar keeps unknown keys.
+function setParam(key: string, value: string) {
+    const q = Object.fromEntries(new URLSearchParams(location.search));
+    delete q.page;
+    if (value) q[key] = value; else delete q[key];
+    router.get(location.pathname, q, { preserveState: true, preserveScroll: true, replace: true });
+}
+const selectClass = 'bg-background h-11 rounded-md border px-2 text-sm sm:h-9';
 
-// ✅ Selected invoice IDs (keep across pagination/search)
 const selected = ref<number[]>([]);
+const toggle = (id: number, on: boolean) => { selected.value = on ? [...new Set([...selected.value, id])] : selected.value.filter((x) => x !== id); };
+const pageIds = computed(() => props.invoices.data.map((r) => r.id));
+const allOnPage = computed(() => pageIds.value.length > 0 && pageIds.value.every((id) => selected.value.includes(id)));
+const toggleAll = (on: boolean) => { selected.value = on ? [...new Set([...selected.value, ...pageIds.value])] : selected.value.filter((id) => !pageIds.value.includes(id)); };
 
-watch(q, (val) => {
-    router.get(route("invoices.index"), { q: val }, { preserveState: true, replace: true });
-});
-
-// ✅ current page invoice ids
-const pageIds = computed<number[]>(() => props.invoices.data.map((r) => Number(r.id)));
-
-// ✅ header checkbox state
-const allOnPageSelected = computed(() => {
-    if (!pageIds.value.length) return false;
-    return pageIds.value.every((id) => selected.value.includes(id));
-});
-
-const someOnPageSelected = computed(() => {
-    return pageIds.value.some((id) => selected.value.includes(id)) && !allOnPageSelected.value;
-});
-
-function toggleAllOnPage() {
-    const ids = pageIds.value;
-    if (!ids.length) return;
-
-    if (allOnPageSelected.value) {
-        // unselect only current page
-        selected.value = selected.value.filter((id) => !ids.includes(id));
-    } else {
-        // add current page ids (no duplicates)
-        const set = new Set(selected.value);
-        ids.forEach((id) => set.add(id));
-        selected.value = Array.from(set);
-    }
+// Bulk actions are print-only: they never change an invoice.
+function needSelection(): boolean {
+    if (!selected.value.length) alert(t('fulfillment.list.noneSelected'));
+    return selected.value.length > 0;
 }
-
-function toggleOne(id: number, checked: boolean) {
-    id = Number(id);
-    if (checked) {
-        if (!selected.value.includes(id)) selected.value.push(id);
-    } else {
-        selected.value = selected.value.filter((x) => x !== id);
-    }
-}
-
-const from = computed(() => {
-    if (!props.invoices.data.length) return 0;
-    return (props.invoices.current_page - 1) * props.invoices.per_page + 1;
-});
-
-const to = computed(() => {
-    return (props.invoices.current_page - 1) * props.invoices.per_page + props.invoices.data.length;
-});
+const printSlips = () => needSelection() && window.open(route('invoices.packaging-slips.bulk', { ids: selected.value }), '_blank');
+const printLogos = () => needSelection() && window.open(route('invoices.logo-labels.bulk', { ids: selected.value }), '_blank');
+const queueSlips = () => needSelection() && router.post(route('invoices.print-jobs.bulk'), { ids: selected.value, type: 'packaging-slip' }, { preserveScroll: true, onSuccess: () => (selected.value = []) });
 
 function destroyInvoice(id: number) {
-    if (!confirm("Delete this invoice?")) return;
-    router.delete(route("invoices.destroy", id));
+    if (confirm(t('fulfillment.list.confirmDelete'))) router.delete(route('invoices.destroy', id));
 }
+const trackingId = (r: Row) => r.stead_fast_id || r.pathao_consignment_id || r.carrybee_consignment_id || '';
+const courierName = (r: Row) => (r.courier ? r.courier.charAt(0).toUpperCase() + r.courier.slice(1) : '—');
 
-function courierLabel(row: any): string {
-    const c = row.courier as string | null;
-    if (c === "steadfast" || row.stead_fast_id) return "Steadfast";
-    if (c === "pathao" || row.pathao_consignment_id) return "Pathao";
-    if (c === "carrybee" || row.carrybee_consignment_id) return "Carrybee";
-    return "-";
-}
+const chipsFor = (r: Row) => [
+    r.fulfillment_status ? h('span', { class: 'rounded-full border px-2.5 py-0.5 text-xs font-medium' }, t(`fulfillment.status.${r.fulfillment_status}`)) : null,
+    h(StatusBadge, { status: r.payment_status }),
+    r.stock_state === 'legacy' ? h('span', { class: 'bg-muted text-muted-foreground rounded-full border px-2 py-0.5 text-xs' }, t('fulfillment.list.legacy')) : null,
+];
 
-function trackingIdFor(row: any): string {
-    return row.stead_fast_id || row.pathao_consignment_id || row.carrybee_consignment_id || "-";
-}
+const columns = computed<ColumnDef<Row, any>[]>(() => [
+    {
+        id: 'select',
+        header: () => h('input', { type: 'checkbox', class: 'size-5', 'aria-label': t('fulfillment.list.selectAll'), checked: allOnPage.value, onChange: (e: Event) => toggleAll((e.target as HTMLInputElement).checked) }),
+        cell: ({ row }) => h('input', { type: 'checkbox', class: 'size-5', 'aria-label': t('fulfillment.list.selectRow', { id: row.original.invoice_id }), checked: selected.value.includes(row.original.id), onChange: (e: Event) => toggle(row.original.id, (e.target as HTMLInputElement).checked) }),
+    },
+    { id: 'invoice', header: () => t('fulfillment.list.invoice'), cell: ({ row }) => h(Link, { href: route('invoices.show', row.original.id), class: 'font-medium underline' }, () => row.original.invoice_id) },
+    { id: 'customer', header: () => t('fulfillment.list.name'), cell: ({ row }) => `${row.original.name} · ${row.original.phone}` },
+    { id: 'status', header: () => t('fulfillment.list.fulfillment'), cell: ({ row }) => h('div', { class: 'flex flex-wrap gap-1' }, chipsFor(row.original)) },
+    { id: 'courier', header: () => t('fulfillment.list.courier'), cell: ({ row }) => [courierName(row.original), trackingId(row.original)].filter((x) => x && x !== '—').join(' · ') || '—' },
+    { id: 'total', header: () => t('fulfillment.list.total'), cell: ({ row }) => h(MoneyText, { amount: Number(row.original.grand_total) || Number(row.original.total) }) },
+    { id: 'due', header: () => t('fulfillment.list.due'), cell: ({ row }) => h(MoneyText, { amount: Number(row.original.due_amount) }) },
+    {
+        id: 'actions', header: () => t('fulfillment.list.actions'),
+        cell: ({ row }) => h('div', { class: 'flex gap-2 text-sm' }, [
+            h(Link, { href: route('invoices.edit', row.original.id), class: 'underline' }, () => t('fulfillment.list.edit')),
+            trackingId(row.original) ? h('button', { type: 'button', class: 'underline', onClick: () => (trackingOpen.value = row.original.id) }, t('fulfillment.list.tracking')) : null,
+            h('button', { type: 'button', class: 'text-destructive underline', onClick: () => destroyInvoice(row.original.id) }, t('fulfillment.list.delete')),
+        ]),
+    },
+]);
 
-// ✅ Tracking modal
-const trackingOpen = ref(false);
-const trackingRowId = ref<number | null>(null);
-const trackingRefreshing = ref(false);
-
-const trackingRow = computed(() => props.invoices.data.find((r) => Number(r.id) === trackingRowId.value) ?? null);
-
-function openTracking(row: any) {
-    trackingRowId.value = Number(row.id);
-    trackingOpen.value = true;
-}
-
-function closeTracking() {
-    trackingOpen.value = false;
-    trackingRowId.value = null;
-}
-
-function refreshTrackingRow() {
-    if (!trackingRow.value) return;
-    trackingRefreshing.value = true;
-    router.post(
-        route("invoices.refresh-tracking", trackingRow.value.id),
-        {},
-        { preserveScroll: true, onFinish: () => (trackingRefreshing.value = false) }
-    );
-}
-
-// ✅ Generate PDF for selected invoices
-function generateLogos() {
-    if (!selected.value.length) {
-        alert("Please select at least one invoice.");
-        return;
-    }
-
-    const url = route("invoices.logo-labels.bulk", { ids: selected.value });
-    window.open(url, "_blank");
-}
-function generateSlips() {
-    if (!selected.value.length) {
-        alert("Please select at least one invoice.");
-        return;
-    }
-
-    // Opens PDF in new tab (recommended for stream)
-    const url = route("invoices.packaging-slips.bulk", { ids: selected.value });
-    window.open(url, "_blank");
-
-    // if you want to clear selection after generate:
-    // selected.value = [];
-}
-
-function queueSelected(type: "packaging-slip" | "logo" | "instruction" | "combined") {
-    if (!selected.value.length) {
-        alert("Please select at least one invoice.");
-        return;
-    }
-
-    router.post(
-        route("invoices.print-jobs.bulk"),
-        { ids: selected.value, type },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                selected.value = [];
-            },
-        }
-    );
-}
-
-let printJobsPoll: number | undefined;
-
-onMounted(() => {
-    printJobsPoll = window.setInterval(() => {
-        router.reload({ only: ["recentPrintJobs"], preserveScroll: true });
-    }, 5000);
-});
-
-onBeforeUnmount(() => {
-    if (printJobsPoll) window.clearInterval(printJobsPoll);
-});
+// Tracking modal
+const trackingOpen = ref<number | null>(null);
+const trackingRow = computed(() => props.invoices.data.find((r) => r.id === trackingOpen.value) ?? null);
 </script>
 
 <template>
-    <Head title="Invoices" />
+    <Head :title="t('fulfillment.list.title')" />
 
-    <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex flex-1 flex-col gap-4 rounded-xl p-4">
-            <div class="flex items-center justify-between gap-3">
-                <input
-                    v-model="q"
-                    placeholder="Search: invoice / stead_fast_id / name / phone"
-                    class="w-full max-w-xl rounded-lg border p-2"
-                />
-
-                <div class="flex items-center gap-2">
-                    <button
-                        class="rounded-lg border px-4 py-2"
-                        :class="{ 'opacity-50 pointer-events-none': selected.length === 0 }"
-                        @click="queueSelected('packaging-slip')"
-                        type="button"
-                    >
-                        Queue Slip ({{ selected.length }})
-                    </button>
-
-                    <button
-                        class="rounded-lg border px-4 py-2"
-                        :class="{ 'opacity-50 pointer-events-none': selected.length === 0 }"
-                        @click="queueSelected('logo')"
-                        type="button"
-                    >
-                        Queue Logo ({{ selected.length }})
-                    </button>
-
-                    <button
-                        class="rounded-lg border px-4 py-2"
-                        :class="{ 'opacity-50 pointer-events-none': selected.length === 0 }"
-                        @click="generateSlips"
-                        type="button"
-                    >
-                        Generate Slip ({{ selected.length }})
-                    </button>
-
-                    <button
-                        class="rounded-lg border px-4 py-2"
-                        :class="{ 'opacity-50 pointer-events-none': selected.length === 0 }"
-                        @click="generateLogos"
-                        type="button"
-                    >
-                        Generate Logo ({{ selected.length }})
-                    </button>
-
-                    <Link
-                        :href="route('invoices.create')"
-                        class="rounded-lg bg-black px-4 py-2 text-white"
-                    >
-                        + New
-                    </Link>
-                </div>
+    <AppLayout>
+        <div class="flex flex-1 flex-col gap-4 p-4">
+            <PageHeader :title="t('fulfillment.list.title')" :description="`${t('fulfillment.list.sum')}: ${Number(totalInvoiceSum).toFixed(2)}`">
+                <template #actions>
+                    <Button as-child><Link :href="route('invoices.create')">{{ t('fulfillment.list.new') }}</Link></Button>
+                </template>
+            </PageHeader>
+            <div v-if="preorderEnabled" class="flex gap-2 text-sm" role="tablist">
+                <button v-for="tab in [['', 'sales.preorder.all'], ['preorder', 'sales.preorder.list']]" :key="tab[0]" type="button" role="tab" :aria-selected="(filters.sale_type ?? '') === tab[0]" class="h-9 rounded-md border px-3" :class="(filters.sale_type ?? '') === tab[0] ? 'bg-primary text-primary-foreground' : ''" @click="setParam('sale_type', tab[0])">{{ t(tab[1]) }}</button>
             </div>
 
-            <div class="overflow-x-auto rounded-xl border">
-                <table class="min-w-full text-sm">
-                    <thead class="border-b">
-                    <tr>
-                        <!-- ✅ Select all on page -->
-                        <th class="p-3 text-left w-10">
-                            <input
-                                type="checkbox"
-                                :checked="allOnPageSelected"
-                                :indeterminate="someOnPageSelected"
-                                @change="toggleAllOnPage"
-                            />
-                        </th>
-
-                        <th class="p-3 text-left">#</th>
-                        <th class="p-3 text-left">Invoice</th>
-                        <th class="p-3 text-left">Courier</th>
-                        <th class="p-3 text-left">Tracking ID</th>
-                        <th class="p-3 text-left">Name</th>
-                        <th class="p-3 text-left">Phone</th>
-                        <th class="p-3 text-left">COD</th>
-                        <th class="p-3 text-left">Invoice Total</th>
-                        <th class="p-3 text-left">Status</th>
-                        <th class="p-3 text-left">Actions</th>
-                    </tr>
-                    </thead>
-
-                    <tbody>
-                    <tr v-for="row in invoices.data" :key="row.id" class="border-b">
-                        <!-- ✅ Row checkbox -->
-                        <td class="p-3">
-                            <input
-                                type="checkbox"
-                                :checked="selected.includes(Number(row.id))"
-                                @change="toggleOne(Number(row.id), ($event.target as HTMLInputElement).checked)"
-                            />
-                        </td>
-
-                        <td class="p-3">{{ row.id }}</td>
-                        <td class="p-3">{{ row.invoice_id }}</td>
-                        <td class="p-3">{{ courierLabel(row) }}</td>
-                        <td class="p-3">{{ trackingIdFor(row) }}</td>
-                        <td class="p-3">{{ row.name }}</td>
-                        <td class="p-3">{{ row.phone }}</td>
-                        <td class="p-3">{{ Number(row.cod).toFixed(2) }}</td>
-                        <td class="p-3">{{ Number(row.total).toFixed(2) }}</td>
-                        <td class="p-3">
-                            <span
-                                v-if="row.delivery_status"
-                                class="rounded px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800"
-                            >
-                                {{ row.delivery_status }}
-                            </span>
-                            <span v-else class="text-xs text-gray-400">Not booked</span>
-                        </td>
-                        <td class="p-3 flex flex-wrap gap-2">
-                            <Link :href="route('invoices.show', row.id)" class="underline">View</Link>
-                            <Link :href="route('invoices.edit', row.id)" class="underline">Edit</Link>
-                            <button
-                                class="underline"
-                                :class="trackingIdFor(row) === '-' ? 'text-gray-400 pointer-events-none' : 'text-blue-600'"
-                                @click="openTracking(row)"
-                                type="button"
-                            >
-                                View Tracking
-                            </button>
-                            <button class="text-red-600 underline" @click="destroyInvoice(row.id)">Delete</button>
-                        </td>
-                    </tr>
-
-                    <tr v-if="!invoices.data.length">
-                        <td colspan="11" class="p-4 text-center text-gray-500">No invoices found.</td>
-                    </tr>
-                    </tbody>
-                </table>
-            </div>
+            <FilterBar :filters="filters" :chips="chips" date-range />
 
             <div class="flex flex-wrap gap-2">
-                <Link
-                    v-for="l in invoices.links"
-                    :key="l.url + l.label"
-                    :href="l.url || ''"
-                    class="rounded border px-3 py-1"
-                    :class="{
-                      'bg-black text-white': l.active,
-                      'opacity-50 pointer-events-none': !l.url
-                    }"
-                    v-html="l.label"
-                />
+                <select :class="selectClass" :value="filters.courier ?? ''" :aria-label="t('fulfillment.list.courier')" @change="setParam('courier', ($event.target as HTMLSelectElement).value)">
+                    <option value="">{{ t('fulfillment.list.allCouriers') }}</option>
+                    <option v-for="c in courierOptions" :key="c" :value="c">{{ c }}</option>
+                    <option value="none">{{ t('fulfillment.list.notBooked') }}</option>
+                </select>
+                <select :class="selectClass" :value="filters.status ?? ''" :aria-label="t('fulfillment.list.deliveryStatus')" @change="setParam('status', ($event.target as HTMLSelectElement).value)">
+                    <option value="">{{ t('fulfillment.list.allStatuses') }}</option>
+                    <option v-for="s in statusOptions" :key="s" :value="s">{{ formatStatus(s) }}</option>
+                    <option value="none">{{ t('fulfillment.list.notSynced') }}</option>
+                </select>
+                <select :class="selectClass" :value="filters.customer_id ?? ''" :aria-label="t('fulfillment.list.customer')" @change="setParam('customer_id', ($event.target as HTMLSelectElement).value)">
+                    <option value="">{{ t('fulfillment.list.allCustomers') }}</option>
+                    <option v-for="c in customers" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
+                </select>
             </div>
 
-            <div class="flex justify-between mb-3">
-                <div class="text-lg font-semibold">
-                    Total Invoice Sum: {{ Number(totalInvoiceSum).toFixed(2) }}
-                </div>
-
-                <div class="text-sm text-gray-500">
-                    Showing {{ from }} - {{ to }} of {{ invoices.total }}
-                </div>
+            <div class="flex flex-wrap items-center gap-2" role="toolbar" :aria-label="t('fulfillment.list.bulkNote')">
+                <span class="text-muted-foreground text-sm">{{ t('fulfillment.list.selected', { n: selected.length }) }}</span>
+                <Button variant="outline" :disabled="!selected.length" @click="printSlips">{{ t('fulfillment.list.printSlips') }}</Button>
+                <Button variant="outline" :disabled="!selected.length" @click="queueSlips">{{ t('fulfillment.list.queueSlips') }}</Button>
+                <Button variant="outline" :disabled="!selected.length" @click="printLogos">{{ t('fulfillment.list.logoLabels') }}</Button>
+                <span class="text-muted-foreground text-xs">{{ t('fulfillment.list.bulkNote') }}</span>
             </div>
 
-            <div class="rounded-xl border p-4 text-sm">
-                <div class="mb-3 font-semibold">Recent Print Jobs</div>
-
-                <div v-if="!recentPrintJobs.length" class="text-gray-500">
-                    No print jobs queued yet.
-                </div>
-
-                <div v-else class="overflow-x-auto">
-                    <table class="min-w-full">
-                        <thead class="border-b">
-                        <tr>
-                            <th class="p-2 text-left">#</th>
-                            <th class="p-2 text-left">Invoice</th>
-                            <th class="p-2 text-left">Type</th>
-                            <th class="p-2 text-left">Status</th>
-                            <th class="p-2 text-left">Printer</th>
-                            <th class="p-2 text-left">Queued</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr v-for="job in recentPrintJobs" :key="job.id" class="border-b">
-                            <td class="p-2">{{ job.id }}</td>
-                            <td class="p-2">{{ job.invoice?.invoice_id ?? job.invoice_id }}</td>
-                            <td class="p-2">{{ job.type }}</td>
-                            <td class="p-2">
-                                <span
-                                    class="rounded px-2 py-1 text-xs font-medium"
-                                    :class="{
-                                        'bg-yellow-100 text-yellow-800': job.status === 'queued',
-                                        'bg-blue-100 text-blue-800': job.status === 'printing',
-                                        'bg-green-100 text-green-800': job.status === 'printed',
-                                        'bg-red-100 text-red-800': job.status === 'failed',
-                                    }"
-                                >
-                                    {{ job.status }}
-                                </span>
-                            </td>
-                            <td class="p-2">{{ job.printer_name ?? "-" }}</td>
-                            <td class="p-2">{{ job.queued_at ?? "-" }}</td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <!-- ✅ Tracking modal -->
-        <div
-            v-if="trackingOpen && trackingRow"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-            @click.self="closeTracking"
-        >
-            <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-lg">
-                <div class="mb-4 flex items-start justify-between">
-                    <div>
-                        <div class="text-lg font-semibold">Tracking — {{ trackingRow.invoice_id }}</div>
-                        <div class="text-sm text-gray-500">{{ courierLabel(trackingRow) }} · {{ trackingIdFor(trackingRow) }}</div>
-                    </div>
-                    <button class="text-gray-500 hover:text-black" @click="closeTracking" type="button">✕</button>
-                </div>
-
-                <div class="mb-4 flex items-center justify-between rounded-lg bg-gray-50 p-3">
-                    <div>
-                        <div class="text-xs text-gray-500">Current status</div>
-                        <div class="font-medium">{{ trackingRow.delivery_status ?? "Not available" }}</div>
-                        <div v-if="trackingRow.delivery_status_checked_at" class="text-xs text-gray-400">
-                            Checked at {{ trackingRow.delivery_status_checked_at }}
+            <DataTable :columns="columns" :rows="invoices.data" :page="invoices.current_page" :per-page="invoices.per_page" :total="invoices.total">
+                <template #mobile-card="{ row }">
+                    <div class="flex items-start gap-3">
+                        <input type="checkbox" class="mt-1 size-5" :aria-label="t('fulfillment.list.selectRow', { id: row.invoice_id })" :checked="selected.includes(row.id)" @change="toggle(row.id, ($event.target as HTMLInputElement).checked)" />
+                        <div class="min-w-0 flex-1">
+                            <div class="flex justify-between gap-2">
+                                <Link :href="route('invoices.show', row.id)" class="font-medium underline">{{ row.invoice_id }}</Link>
+                                <MoneyText :amount="Number(row.grand_total) || Number(row.total)" />
+                            </div>
+                            <div class="text-muted-foreground truncate text-sm">{{ row.name }} · {{ row.phone }}</div>
+                            <div class="mt-2 flex flex-wrap gap-1">
+                                <span v-if="row.fulfillment_status" class="rounded-full border px-2.5 py-0.5 text-xs font-medium">{{ t(`fulfillment.status.${row.fulfillment_status}`) }}</span>
+                                <StatusBadge :status="row.payment_status" />
+                                <span v-if="row.stock_state === 'legacy'" class="bg-muted text-muted-foreground rounded-full border px-2 py-0.5 text-xs">{{ t('fulfillment.list.legacy') }}</span>
+                            </div>
+                            <div class="mt-2 flex gap-4 text-sm">
+                                <Link :href="route('invoices.edit', row.id)" class="py-2 underline">{{ t('fulfillment.list.edit') }}</Link>
+                                <button v-if="trackingId(row)" type="button" class="py-2 underline" @click="trackingOpen = row.id">{{ t('fulfillment.list.tracking') }}</button>
+                            </div>
                         </div>
                     </div>
-                    <button
-                        :disabled="trackingRefreshing"
-                        class="rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
-                        @click="refreshTrackingRow"
-                        type="button"
-                    >
-                        {{ trackingRefreshing ? "Refreshing…" : "Refresh" }}
-                    </button>
-                </div>
+                </template>
+            </DataTable>
+        </div>
 
-                <div>
-                    <div class="mb-2 text-sm font-semibold">History</div>
-                    <div v-if="!trackingRow.tracking_logs?.length" class="text-sm text-gray-500">
-                        No tracking history yet.
+        <div v-if="trackingRow" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" @click.self="trackingOpen = null">
+            <div class="bg-background w-full max-w-md rounded-xl border p-5 shadow-lg">
+                <div class="mb-3 flex items-start justify-between">
+                    <div>
+                        <div class="text-lg font-semibold">{{ t('fulfillment.list.tracking') }} — {{ trackingRow.invoice_id }}</div>
+                        <div class="text-muted-foreground text-sm">{{ courierName(trackingRow) }} · {{ trackingId(trackingRow) }}</div>
                     </div>
-                    <ul v-else class="max-h-64 space-y-2 overflow-y-auto text-sm">
-                        <li
-                            v-for="(log, idx) in [...trackingRow.tracking_logs].reverse()"
-                            :key="idx"
-                            class="rounded-lg border p-2"
-                        >
-                            <div class="font-medium">{{ log.status }}</div>
-                            <div class="text-xs text-gray-500">
-                                {{ log.checked_at }}
-                                <span v-if="log.source"> · {{ log.source }}</span>
-                            </div>
-                        </li>
-                    </ul>
+                    <Button variant="ghost" :aria-label="t('fulfillment.list.close')" @click="trackingOpen = null">✕</Button>
                 </div>
+                <div class="mb-3 text-sm">{{ trackingRow.delivery_status ? formatStatus(trackingRow.delivery_status) : t('fulfillment.list.notSynced') }}</div>
+                <div class="mb-2 text-sm font-semibold">{{ t('fulfillment.list.history') }}</div>
+                <p v-if="!trackingRow.tracking_logs?.length" class="text-muted-foreground text-sm">{{ t('fulfillment.list.noHistory') }}</p>
+                <ul v-else class="max-h-64 space-y-2 overflow-y-auto text-sm">
+                    <li v-for="(log, i) in [...trackingRow.tracking_logs].reverse()" :key="i" class="rounded-lg border p-2">
+                        <div class="font-medium">{{ formatStatus(log.status) }}</div>
+                        <div class="text-muted-foreground text-xs">{{ formatDateTime(log.checked_at) }}</div>
+                    </li>
+                </ul>
             </div>
         </div>
     </AppLayout>

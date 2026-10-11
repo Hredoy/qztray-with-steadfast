@@ -31,6 +31,12 @@ class MobileData
             'id' => $customer->id,
             'name' => $customer->name,
             'phone' => $customer->phone,
+            // v3 additive fields
+            'code' => $customer->code,
+            'type' => $customer->type,
+            'orders_count' => (int) $customer->orders_count,
+            'total_spent' => (float) $customer->total_spent,
+            'last_order_at' => $customer->last_order_at?->toISOString(),
             'addresses' => $customer->relationLoaded('addresses')
                 ? $customer->addresses->map(fn ($address) => [
                     'id' => $address->id,
@@ -90,6 +96,12 @@ class MobileData
             'order_note_id' => $invoice->order_note_id,
             'invoice_id' => $invoice->invoice_id,
             'stead_fast_id' => $invoice->stead_fast_id,
+            'courier' => $invoice->courier,
+            'pathao_consignment_id' => $invoice->pathao_consignment_id,
+            'carrybee_consignment_id' => $invoice->carrybee_consignment_id,
+            'delivery_status' => $invoice->delivery_status,
+            'delivery_status_checked_at' => $invoice->delivery_status_checked_at?->toISOString(),
+            'tracking_logs' => $invoice->tracking_logs ?? [],
             'wgt' => $invoice->wgt,
             'name' => $invoice->name,
             'phone' => $invoice->phone,
@@ -97,6 +109,22 @@ class MobileData
             'cod' => (float) $invoice->cod,
             'delivery_type' => (int) $invoice->delivery_type,
             'total' => (float) $invoice->total,
+            // v3 additive fields; legacy fields above keep their meaning.
+            'grand_total' => (float) $invoice->grand_total,
+            'paid' => (float) $invoice->paid_amount,
+            'due' => (float) $invoice->due_amount,
+            'payment_status' => $invoice->payment_status,
+            'fulfillment_status' => $invoice->fulfillment_status,
+            'stock_state' => $invoice->stock_state,
+            'items' => $invoice->relationLoaded('items') ? $invoice->items->map(fn ($i) => [
+                'id' => $i->id, 'product_variant_id' => $i->product_variant_id, 'name' => $i->name, 'sku' => $i->sku,
+                'qty' => (int) $i->qty, 'unit_price' => (float) $i->unit_price, 'discount' => (float) $i->discount,
+                'tax_amount' => (float) $i->tax_amount, 'line_total' => (float) $i->line_total,
+            ])->values()->all() : [],
+            'shipments' => $invoice->relationLoaded('shipments') ? $invoice->shipments->map(fn ($sh) => [
+                'id' => $sh->id, 'courier' => $sh->courier?->name, 'courier_code' => $sh->courier?->code,
+                'consignment_id' => $sh->consignment_id, 'status' => $sh->status, 'cod_amount' => (float) $sh->cod_amount,
+            ])->values()->all() : [],
             'instruction' => $invoice->instruction,
             'notes' => $invoice->notes,
             'customer' => $invoice->relationLoaded('customer') && $invoice->customer
@@ -141,6 +169,7 @@ class MobileData
             'cost_price' => (float) $variant->cost_price,
             'sale_price' => (float) $variant->sale_price,
             'stock' => (int) $variant->stock,
+            'is_active' => (bool) $variant->is_active,
         ];
     }
 
@@ -153,7 +182,8 @@ class MobileData
             'invoice_number' => $purchaseImport->invoice_number,
             'invoice_date' => $purchaseImport->invoice_date?->format('Y-m-d'),
             'total_amount' => (float) $purchaseImport->total_amount,
-            'status' => $purchaseImport->status,
+            // installed mobile builds still expect the legacy pending/confirmed vocabulary
+            'status' => match ($purchaseImport->status) { 'received' => 'confirmed', 'draft' => 'pending', default => $purchaseImport->status },
             'created_at' => $purchaseImport->created_at?->toISOString(),
         ];
 

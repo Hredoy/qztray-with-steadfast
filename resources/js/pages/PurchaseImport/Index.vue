@@ -2,6 +2,9 @@
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 defineProps<{
     imports: {
@@ -11,7 +14,7 @@ defineProps<{
         invoice_number: string | null;
         invoice_date: string | null;
         total_amount: number;
-        status: 'pending' | 'confirmed';
+        status: 'draft' | 'ordered' | 'partial' | 'received' | 'cancelled';
         items_count: number;
         created_at: string;
     }[];
@@ -19,19 +22,24 @@ defineProps<{
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: route('dashboard') },
-    { title: 'Purchase Imports', href: route('purchase-imports.index') },
+    { title: 'Purchases', href: route('purchase-imports.index') },
 ];
 </script>
 
 <template>
-    <Head title="Purchase Imports" />
+    <Head title="Purchases" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-4 rounded-xl p-4">
             <div class="flex items-center justify-between">
-                <h1 class="text-xl font-semibold">Purchase Imports</h1>
-                <Link :href="route('purchase-imports.create')" class="rounded-lg bg-black px-4 py-2 text-white text-sm">
-                    + Import Invoice PDF
-                </Link>
+                <h1 class="text-xl font-semibold">Purchases</h1>
+                <div class="flex gap-2">
+                    <Link :href="route('purchases.create')" class="rounded-lg bg-black px-4 py-2 text-white text-sm">
+                        {{ t('purchasing.newPurchase') }}
+                    </Link>
+                    <Link :href="route('purchase-imports.create')" class="rounded-lg border px-4 py-2 text-sm">
+                        + Import Invoice PDF
+                    </Link>
+                </div>
             </div>
 
             <div class="overflow-x-auto rounded-xl border">
@@ -62,7 +70,7 @@ const breadcrumbs: BreadcrumbItem[] = [
                             <td class="p-3">
                                 <span
                                     class="rounded-full px-2 py-0.5 text-xs font-medium"
-                                    :class="row.status === 'confirmed'
+                                    :class="row.status === 'received'
                                         ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
                                         : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300'"
                                 >

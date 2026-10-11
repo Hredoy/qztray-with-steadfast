@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\API\Mobile;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\PurchaseController;
+use App\Models\PurchaseReceiptItem;
+use DomainException;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\PurchaseReceivingService;
 use App\Models\PurchaseImport;
 use App\Models\PurchaseImportItem;
 use App\Services\GeminiService;
@@ -16,7 +20,7 @@ class PurchaseImportApiController extends Controller
 {
     public function index()
     {
-        $imports = PurchaseImport::latest()->withCount('items')->get();
+        $imports = PurchaseImport::latest()->latest('id')->withCount('items')->get();
 
         return response()->json([
             'data' => $imports->map(fn (PurchaseImport $purchaseImport) => [
@@ -43,7 +47,7 @@ class PurchaseImportApiController extends Controller
             'invoice_number' => $extracted['invoice_number'] ?? null,
             'total_amount' => $extracted['total_amount'] ?? 0,
             'raw_extracted' => $extracted,
-            'status' => 'pending',
+            'status' => 'draft',
         ]);
 
         foreach ($extracted['items'] ?? [] as $item) {
@@ -65,16 +69,53 @@ class PurchaseImportApiController extends Controller
 
     public function show(PurchaseImport $purchaseImport)
     {
-        $purchaseImport->load('items');
+        return response()->json(['data' => $this->detail($purchaseImport)]);
+    }
 
-        return response()->json([
-            'data' => MobileData::purchaseImport($purchaseImport, true),
+    /** Manual purchase (same validation and save path as the web form). */
+    public function store(Request $request, PurchaseController $web)
+    {
+        $data = $web->validated($request);
+        $po = DB::transaction(fn () => $web->save(new PurchaseImport(['source' => 'manual', 'original_filename' => 'manual']), $data));
+
+        return response()->json(['data' => $this->detail($po)], 201);
+    }
+
+    /** Full or partial receive; scan codes resolve through GET /products/lookup, then the line's item id is sent here. */
+    public function receive(Request $request, PurchaseImport $purchaseImport, PurchaseReceivingService $svc)
+    {
+        $data = $request->validate([
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
+            'allow_over' => ['nullable', 'boolean'],
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.quantity' => ['required', 'integer', 'min:0'],
         ]);
+
+        try {
+            $svc->receiveLines($purchaseImport, $data['lines'], $data['idempotency_key'] ?? null, $request->user(), (bool) ($data['allow_over'] ?? false));
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'Stock received.', 'data' => $this->detail($purchaseImport->fresh())]);
+    }
+
+    private function detail(PurchaseImport $po): array
+    {
+        $po->load('items');
+        $received = PurchaseReceiptItem::whereIn('purchase_import_item_id', $po->items->pluck('id'))
+            ->selectRaw('purchase_import_item_id as id, SUM(quantity) as qty')->groupBy('purchase_import_item_id')->pluck('qty', 'id');
+        $data = MobileData::purchaseImport($po, true);
+        $data['source'] = $po->source;
+        $data['items'] = array_map(fn ($i) => $i + ['received' => (int) ($received[$i['id']] ?? 0)], $data['items']);
+
+        return $data;
     }
 
     public function confirm(Request $request, PurchaseImport $purchaseImport)
     {
-        if ($purchaseImport->status === 'confirmed') {
+        if (app(PurchaseReceivingService::class)->isReceived($purchaseImport)) {
             return response()->json(['message' => 'This import has already been confirmed.'], 422);
         }
 
@@ -89,108 +130,11 @@ class PurchaseImportApiController extends Controller
             'items.*.total_cost' => ['required', 'numeric', 'min:0'],
         ]);
 
-        DB::transaction(function () use ($request, $purchaseImport) {
-            foreach ($request->items as $itemData) {
-                if ($itemData['id'] < 0) {
-                    $importItem = $purchaseImport->items()->create([
-                        'product_name' => $itemData['product_name'],
-                        'variant_name' => $itemData['variant_name'] ?? null,
-                        'sku' => $itemData['sku'] ?? null,
-                        'quantity' => $itemData['quantity'],
-                        'unit_cost' => $itemData['unit_cost'],
-                        'total_cost' => $itemData['total_cost'],
-                    ]);
-                } else {
-                    $importItem = PurchaseImportItem::findOrFail($itemData['id']);
-                }
-
-                $importItem->update([
-                    'product_name' => $itemData['product_name'],
-                    'variant_name' => $itemData['variant_name'] ?? null,
-                    'sku' => $itemData['sku'] ?? null,
-                    'quantity' => $itemData['quantity'],
-                    'unit_cost' => $itemData['unit_cost'],
-                    'total_cost' => $itemData['total_cost'],
-                ]);
-
-                $product = $this->findOrCreateProduct(
-                    $itemData['product_name'],
-                    $itemData['sku'] ?? null,
-                    $itemData['variant_name'] ?? null
-                );
-
-                $variant = $this->findOrCreateVariant(
-                    $product,
-                    $itemData['variant_name'] ?? null,
-                    $itemData['sku'] ?? null,
-                    (float) $itemData['unit_cost']
-                );
-
-                $variant->increment('stock', (int) $itemData['quantity']);
-
-                $importItem->update([
-                    'product_id' => $product->id,
-                    'product_variant_id' => $variant->id,
-                ]);
-            }
-
-            $purchaseImport->update(['status' => 'confirmed']);
-        });
+        app(PurchaseReceivingService::class)->receive($purchaseImport, $request->items, $request->user(), landed: false);
 
         return response()->json([
             'message' => 'Purchase import confirmed. Stock updated.',
             'data' => MobileData::purchaseImport($purchaseImport->fresh()->load('items'), true),
         ]);
-    }
-
-    private function findOrCreateProduct(string $name, ?string $sku, ?string $variantName): Product
-    {
-        if ($sku && ! $variantName) {
-            $product = Product::where('sku', $sku)->first();
-            if ($product) {
-                return $product;
-            }
-        }
-
-        $product = Product::whereRaw('LOWER(name) = ?', [strtolower($name)])->first();
-
-        if (! $product) {
-            $product = Product::create([
-                'name' => $name,
-                'sku' => (! $variantName && $sku) ? $sku : null,
-            ]);
-        }
-
-        return $product;
-    }
-
-    private function findOrCreateVariant(Product $product, ?string $variantName, ?string $sku, float $costPrice): ProductVariant
-    {
-        $query = $product->variants();
-
-        if ($sku) {
-            $existingSku = ProductVariant::where('sku', $sku)->first();
-            if ($existingSku) {
-                return $existingSku;
-            }
-        }
-
-        $variant = $variantName
-            ? $query->whereRaw('LOWER(variant_name) = ?', [strtolower($variantName)])->first()
-            : $query->whereNull('variant_name')->first();
-
-        if (! $variant) {
-            $variant = $product->variants()->create([
-                'variant_name' => $variantName,
-                'sku' => $sku,
-                'cost_price' => $costPrice,
-                'sale_price' => 0,
-                'stock' => 0,
-            ]);
-        } else {
-            $variant->update(['cost_price' => $costPrice]);
-        }
-
-        return $variant;
     }
 }

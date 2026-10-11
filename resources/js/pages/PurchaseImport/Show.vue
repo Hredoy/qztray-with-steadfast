@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import BarcodeScanner from '@/components/BarcodeScanner.vue';
+import BarcodeInput from '@/components/BarcodeInput.vue';
 import type { BreadcrumbItem } from '@/types';
 import { ref, computed } from 'vue';
 
@@ -16,22 +16,51 @@ interface ImportItem {
     _new?: boolean; // locally added rows (not yet persisted)
 }
 
+interface PurchaseCost {
+    id: number;
+    type: string;
+    amount: number;
+    notes: string | null;
+}
+
 const props = defineProps<{
     purchaseImport: {
         id: number;
         original_filename: string;
         supplier: string | null;
+        supplier_id: number | null;
         invoice_number: string | null;
         invoice_date: string | null;
         total_amount: number;
-        status: 'pending' | 'confirmed';
+        amount_paid: number;
+        due: number;
+        status: 'pending' | 'received';
         items: ImportItem[];
+        purchase_costs: PurchaseCost[];
     };
+    costTypes: string[];
 }>();
+
+const newCost = ref({ type: props.costTypes[0], amount: '', notes: '' });
+
+function addCost() {
+    router.post(
+        route('purchase-imports.costs.store', props.purchaseImport.id),
+        { ...newCost.value },
+        { preserveScroll: true, onSuccess: () => (newCost.value = { type: props.costTypes[0], amount: '', notes: '' }) }
+    );
+}
+
+function removeCost(costId: number) {
+    if (!confirm('Remove this landed cost?')) return;
+    router.delete(route('purchase-imports.costs.destroy', [props.purchaseImport.id, costId]), { preserveScroll: true });
+}
+
+const extraCostsTotal = computed(() => props.purchaseImport.purchase_costs.reduce((sum, c) => sum + Number(c.amount), 0));
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: route('dashboard') },
-    { title: 'Purchase Imports', href: route('purchase-imports.index') },
+    { title: 'Purchases', href: route('purchase-imports.index') },
     { title: 'Review Import', href: '#' },
 ];
 
@@ -67,21 +96,6 @@ function recalcTotal(item: ImportItem) {
 const confirming = ref(false);
 const error = ref('');
 
-// Barcode scanner state
-const scannerOpen = ref(false);
-let scanTarget: ImportItem | null = null;
-
-function openScanner(item: ImportItem) {
-    scanTarget = item;
-    scannerOpen.value = true;
-}
-
-function onScanned(value: string) {
-    if (scanTarget) scanTarget.sku = value;
-    scannerOpen.value = false;
-    scanTarget = null;
-}
-
 function confirm() {
     confirming.value = true;
     error.value = '';
@@ -102,7 +116,7 @@ function confirm() {
 </script>
 
 <template>
-    <Head title="Review Purchase Import" />
+    <Head title="Review Purchase" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-4 rounded-xl p-4">
 
@@ -114,7 +128,7 @@ function confirm() {
                 </div>
                 <span
                     class="rounded-full px-3 py-1 text-xs font-medium"
-                    :class="purchaseImport.status === 'confirmed'
+                    :class="purchaseImport.status === 'received'
                         ? 'bg-green-100 text-green-700'
                         : 'bg-yellow-100 text-yellow-700'"
                 >
@@ -140,6 +154,51 @@ function confirm() {
                     <p class="text-gray-500">Total (extracted)</p>
                     <p class="font-medium">৳{{ Number(purchaseImport.total_amount).toLocaleString() }}</p>
                 </div>
+                <div>
+                    <p class="text-gray-500">Paid / Due</p>
+                    <p class="font-medium">
+                        ৳{{ Number(purchaseImport.amount_paid).toLocaleString() }} /
+                        <span :class="Number(purchaseImport.due) > 0 ? 'text-red-600' : 'text-green-600'">
+                            ৳{{ Number(purchaseImport.due).toLocaleString() }}
+                        </span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Landed costs -->
+            <div class="rounded-xl border p-4">
+                <h2 class="mb-2 font-medium">Landed Cost (China local / Freight / BD delivery / Customs)</h2>
+                <p class="mb-3 text-xs text-gray-500">
+                    These extra costs are allocated across items by value share and rolled into each variant's cost
+                    price when the import is confirmed (or immediately if already confirmed).
+                </p>
+
+                <table class="mb-3 min-w-full text-sm">
+                    <tbody>
+                        <tr v-for="cost in purchaseImport.purchase_costs" :key="cost.id" class="border-b">
+                            <td class="py-1.5 capitalize">{{ cost.type.replace(/_/g, ' ') }}</td>
+                            <td class="py-1.5 text-gray-500">{{ cost.notes ?? '—' }}</td>
+                            <td class="py-1.5 text-right font-medium">৳{{ Number(cost.amount).toLocaleString() }}</td>
+                            <td class="py-1.5 text-right">
+                                <button class="text-red-600 underline" @click="removeCost(cost.id)">Remove</button>
+                            </td>
+                        </tr>
+                        <tr v-if="extraCostsTotal > 0" class="border-t font-semibold">
+                            <td colspan="2" class="py-1.5">Total Extra Costs</td>
+                            <td class="py-1.5 text-right">৳{{ extraCostsTotal.toLocaleString() }}</td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="flex flex-wrap items-end gap-2">
+                    <select v-model="newCost.type" class="rounded border bg-background p-1.5 text-sm text-foreground">
+                        <option v-for="t in costTypes" :key="t" :value="t">{{ t.replace(/_/g, ' ') }}</option>
+                    </select>
+                    <input v-model="newCost.amount" type="number" min="0" step="0.01" placeholder="Amount" class="w-32 rounded border p-1.5 text-sm" />
+                    <input v-model="newCost.notes" placeholder="Notes" class="flex-1 rounded border p-1.5 text-sm" />
+                    <button class="rounded bg-black px-3 py-1.5 text-sm text-white" @click="addCost">+ Add Cost</button>
+                </div>
             </div>
 
             <!-- Items table -->
@@ -153,7 +212,7 @@ function confirm() {
                             <th class="p-3 text-right">Qty</th>
                             <th class="p-3 text-right">Unit Cost</th>
                             <th class="p-3 text-right">Total</th>
-                            <th v-if="purchaseImport.status !== 'confirmed'" class="p-3 w-8"></th>
+                            <th v-if="purchaseImport.status !== 'received'" class="p-3 w-8"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -166,7 +225,7 @@ function confirm() {
                             <td class="p-2">
                                 <input
                                     v-model="item.product_name"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     placeholder="Product name"
                                     class="w-full rounded border px-2 py-1 text-sm disabled:bg-transparent disabled:border-transparent"
                                 />
@@ -174,39 +233,25 @@ function confirm() {
                             <td class="p-2">
                                 <input
                                     v-model="item.variant_name"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     placeholder="e.g. Red / XL"
                                     class="w-full rounded border px-2 py-1 text-sm disabled:bg-transparent disabled:border-transparent"
                                 />
                             </td>
                             <td class="p-2">
-                                <div class="flex items-center gap-1">
-                                    <input
-                                        v-model="item.sku"
-                                        :disabled="purchaseImport.status === 'confirmed'"
-                                        placeholder="SKU"
-                                        class="w-24 rounded border px-2 py-1 text-sm disabled:bg-transparent disabled:border-transparent"
-                                    />
-                                    <button
-                                        v-if="purchaseImport.status !== 'confirmed'"
-                                        type="button"
-                                        title="Scan barcode"
-                                        class="flex items-center justify-center rounded border p-1 hover:bg-gray-100 dark:hover:bg-gray-700 active:scale-95"
-                                        @click="openScanner(item)"
-                                    >
-                                        <svg class="h-4 w-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M10 8v8M13 8v5M16 8v8"/>
-                                        </svg>
-                                    </button>
-                                </div>
+                                <BarcodeInput
+                                    v-model="item.sku"
+                                    :disabled="purchaseImport.status === 'received'"
+                                    placeholder="SKU"
+                                    class="w-36"
+                                />
                             </td>
                             <td class="p-2 text-right">
                                 <input
                                     v-model.number="item.quantity"
                                     type="number"
                                     min="1"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     class="w-20 rounded border px-2 py-1 text-sm text-right disabled:bg-transparent disabled:border-transparent"
                                     @input="recalcTotal(item)"
                                 />
@@ -217,7 +262,7 @@ function confirm() {
                                     type="number"
                                     min="0"
                                     step="0.01"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     class="w-28 rounded border px-2 py-1 text-sm text-right disabled:bg-transparent disabled:border-transparent"
                                     @input="recalcTotal(item)"
                                 />
@@ -226,7 +271,7 @@ function confirm() {
                                 ৳{{ (Number(item.unit_cost) * Number(item.quantity)).toLocaleString() }}
                             </td>
                             <!-- Remove button -->
-                            <td v-if="purchaseImport.status !== 'confirmed'" class="p-2 text-center">
+                            <td v-if="purchaseImport.status !== 'received'" class="p-2 text-center">
                                 <button
                                     type="button"
                                     title="Remove row"
@@ -243,7 +288,7 @@ function confirm() {
 
                         <!-- Empty state -->
                         <tr v-if="!items.length">
-                            <td :colspan="purchaseImport.status !== 'confirmed' ? 7 : 6"
+                            <td :colspan="purchaseImport.status !== 'received' ? 7 : 6"
                                 class="p-6 text-center text-gray-400">
                                 No items. Click <strong>+ Add Row</strong> to add manually.
                             </td>
@@ -251,7 +296,7 @@ function confirm() {
                     </tbody>
                     <tfoot class="border-t bg-gray-50 dark:bg-gray-800">
                         <!-- Add row button -->
-                        <tr v-if="purchaseImport.status !== 'confirmed'">
+                        <tr v-if="purchaseImport.status !== 'received'">
                             <td colspan="7" class="p-2">
                                 <button
                                     type="button"
@@ -267,7 +312,7 @@ function confirm() {
                         </tr>
                         <!-- Grand total -->
                         <tr class="border-t">
-                            <td :colspan="purchaseImport.status !== 'confirmed' ? 6 : 5"
+                            <td :colspan="purchaseImport.status !== 'received' ? 6 : 5"
                                 class="p-3 text-right font-semibold">Grand Total</td>
                             <td class="p-3 text-right font-bold">৳{{ grandTotal.toLocaleString() }}</td>
                         </tr>
@@ -283,7 +328,7 @@ function confirm() {
                     Back
                 </Link>
                 <button
-                    v-if="purchaseImport.status === 'pending'"
+                    v-if="purchaseImport.status === 'draft'"
                     class="rounded-lg bg-green-600 px-6 py-2 text-sm text-white font-medium hover:bg-green-700 disabled:opacity-50"
                     :disabled="confirming"
                     @click="confirm"
@@ -300,10 +345,4 @@ function confirm() {
             </div>
         </div>
     </AppLayout>
-
-    <BarcodeScanner
-        :is-open="scannerOpen"
-        @scanned="onScanned"
-        @close="scannerOpen = false"
-    />
 </template>

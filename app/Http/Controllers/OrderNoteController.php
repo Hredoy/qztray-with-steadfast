@@ -132,7 +132,7 @@ class OrderNoteController extends Controller
                 'customer_id' => $orderNote->customer_id,
                 'order_note_id' => $orderNote->id,
                 'invoice_id' => $idGenerateService->generateNextSaleInvoiceNo(),
-                'wgt' => '0.5',
+                'wgt' => '0.1',
                 'name' => $orderNote->name,
                 'phone' => $orderNote->phone,
                 'address' => $orderNote->address,

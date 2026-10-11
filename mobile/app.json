@@ -3,7 +3,7 @@
     "name": "Scoopy Sheet X Happy Pixel",
     "slug": "scoopy-sheet-x-happy-pixel",
     "icon": "./assets/icon.jpg",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [

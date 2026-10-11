@@ -7,6 +7,7 @@ use App\Http\Controllers\API\FraudCheckController;
 use App\Http\Controllers\API\Mobile\InvoiceApiController;
 use App\Http\Controllers\API\Mobile\OrderNoteApiController;
 use App\Http\Controllers\API\Mobile\ProductApiController;
+use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\API\Mobile\PurchaseImportApiController;
 use App\Http\Controllers\API\Mobile\SettingsApiController;
 use App\Http\Controllers\API\CarrybeeWebhookController;
@@ -35,6 +36,10 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::apiResource('order-notes', OrderNoteApiController::class);
         Route::post('/order-notes/{orderNote}/convert', [OrderNoteApiController::class, 'convert']);
 
+        Route::post('/sales/preview', \App\Http\Controllers\SalePreviewController::class);
+        Route::get('/preorders', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'index']);
+        Route::post('/preorders/{invoice}/deposit', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'deposit']);
+
         Route::apiResource('invoices', InvoiceApiController::class);
         Route::post('/invoices/{invoice}/steadfast', [InvoiceApiController::class, 'bookSteadfast']);
         Route::post('/invoices/{invoice}/pathao', [InvoiceApiController::class, 'bookPathao']);
@@ -45,6 +50,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::get('/carrybee/cities', [InvoiceApiController::class, 'carrybeeCities']);
         Route::get('/carrybee/cities/{cityId}/zones', [InvoiceApiController::class, 'carrybeeZones']);
         Route::get('/carrybee/cities/{cityId}/zones/{zoneId}/areas', [InvoiceApiController::class, 'carrybeeAreas']);
+        Route::post('/invoices/{invoice}/refresh-tracking', [InvoiceApiController::class, 'refreshTracking']);
         Route::post('/invoices/{invoice}/direct-print', [InvoiceApiController::class, 'directPrint']);
         Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceApiController::class, 'packagingSlipPdf']);
         Route::get('/invoices/{invoice}/print/instruction-pdf', [InvoiceApiController::class, 'instructionPdf']);
@@ -53,10 +59,13 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
         Route::get('/products', [ProductApiController::class, 'index']);
         Route::get('/products/search', [ProductApiController::class, 'search']);
+        Route::get('/products/lookup', ProductLookupController::class);
 
         Route::get('/purchase-imports', [PurchaseImportApiController::class, 'index']);
         Route::post('/purchase-imports/extract', [PurchaseImportApiController::class, 'extract']);
-        Route::get('/purchase-imports/{purchaseImport}', [PurchaseImportApiController::class, 'show']);
+        Route::post('/purchase-imports/manual', [PurchaseImportApiController::class, 'store']);
+        Route::post('/purchase-imports/{purchaseImport}/receive', [PurchaseImportApiController::class, 'receive']);
+        Route::get('/purchase-imports/{purchaseImport}',[PurchaseImportApiController::class, 'show']);
         Route::post('/purchase-imports/{purchaseImport}/confirm', [PurchaseImportApiController::class, 'confirm']);
 
         Route::get('/settings/profile', [SettingsApiController::class, 'profile']);

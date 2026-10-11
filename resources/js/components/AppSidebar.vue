@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { LayoutGrid, NotebookPen, Package, PackageCheck, PackageSearch, Settings, ShoppingCart, Users } from 'lucide-vue-next';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -17,52 +16,7 @@ import type { NavItem } from '@/types';
 import AppLogo from './AppLogo.vue';
 import { dashboard } from '@/routes';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-    {
-        title: 'Invoice',
-        href: '/invoices',
-        icon: ShoppingCart,
-    },
-    {
-        title: 'Customers',
-        href: '/customers',
-        icon: Users,
-    },
-    {
-        title: 'Order Notes',
-        href: '/order-notes',
-        icon: NotebookPen,
-    },
-    {
-        title: 'Products',
-        href: '/products',
-        icon: Package,
-    },
-    {
-        title: 'Wholesale Products',
-        href: '/wholesale-products',
-        icon: PackageCheck,
-    },
-    {
-        title: 'Purchase Imports',
-        href: '/purchase-imports',
-        icon: PackageSearch,
-    },
-
-    {
-        title: 'Business Settings',
-        href: '/business-settings/whatsapp',
-        icon: Settings,
-    },
-];
-
-const footerNavItems: NavItem[] = [
-];
+const footerNavItems: NavItem[] = [];
 </script>
 
 <template>
@@ -80,10 +34,10 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="mainNavItems" />
+            <NavMain />
         </SidebarContent>
 
-        <SidebarFooter>
+        <SidebarFooter class="pb-[env(safe-area-inset-bottom)]">
             <NavFooter :items="footerNavItems" />
             <NavUser />
         </SidebarFooter>

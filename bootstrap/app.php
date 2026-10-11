@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -24,11 +25,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleAppearance::class,
+            SetLocale::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
     })
     ->withSchedule(function (Schedule $schedule): void {
+        // Day 77: repair/refresh the last two days every night (event hooks keep the current day fresh during it).
+        $schedule->command('erp:build-summaries --days=2')->dailyAt('00:30')->withoutOverlapping();
         $schedule->command('invoices:sync-delivery-status')
             ->daily()
             ->withoutOverlapping();

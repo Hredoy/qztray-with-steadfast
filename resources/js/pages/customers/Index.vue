@@ -3,6 +3,9 @@ import { Head, Link, router } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
 import { ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 
 const props = defineProps<{
     customers: {
@@ -11,6 +14,7 @@ const props = defineProps<{
         total: number;
     };
     filters: { q: string };
+    duplicateGroups?: number;
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -34,6 +38,10 @@ function destroyCustomer(id: number) {
     <Head title="Customers" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-4 rounded-xl p-4">
+            <div class="flex flex-wrap gap-3 text-sm"><Link :href="route('customers.segments')" class="underline">{{ t("customers.segmentsPage.link") }}</Link></div>
+            <Link v-if="duplicateGroups" :href="route('customers.duplicates')" class="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
+                {{ t("customers.duplicates.banner", { n: duplicateGroups }) }}
+            </Link>
             <div class="flex items-center justify-between gap-3">
                 <input v-model="q" placeholder="Search: name / phone" class="w-full max-w-xl rounded-lg border p-2" />
                 <Link :href="route('customers.create')" class="rounded-lg bg-black px-4 py-2 text-white">+ New</Link>
@@ -46,6 +54,7 @@ function destroyCustomer(id: number) {
                             <th class="p-3 text-left">#</th>
                             <th class="p-3 text-left">Name</th>
                             <th class="p-3 text-left">Phone</th>
+                            <th class="p-3 text-left">{{ t("customers.group") }}</th>
                             <th class="p-3 text-left">Addresses</th>
                             <th class="p-3 text-left">Actions</th>
                         </tr>
@@ -55,6 +64,7 @@ function destroyCustomer(id: number) {
                             <td class="p-3">{{ row.id }}</td>
                             <td class="p-3">{{ row.name }}</td>
                             <td class="p-3">{{ row.phone }}</td>
+                            <td class="p-3">{{ row.group?.name ?? "—" }}</td>
                             <td class="p-3">
                                 <div v-for="address in row.addresses" :key="address.id">{{ address.address }}</div>
                             </td>
@@ -65,7 +75,7 @@ function destroyCustomer(id: number) {
                             </td>
                         </tr>
                         <tr v-if="!customers.data.length">
-                            <td colspan="5" class="p-4 text-center text-gray-500">No customers found.</td>
+                            <td colspan="6" class="p-4 text-center text-gray-500">No customers found.</td>
                         </tr>
                     </tbody>
                 </table>

@@ -15,9 +15,36 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: host.docker.internal
       DB_PORT: 3306
-      DB_DATABASE: happy
+      DB_DATABASE: scoopysheet
       DB_USERNAME: root
       DB_PASSWORD: ""
+      # v3 menu / module flags. INVENTORY_ENFORCE (refuse sales above stock) stays off until a physical stock count has been
+      # applied; WHOLESALE_DEPRECATED stays off until the owner retires Wholesale Products. See docs/go-live.md.
+      FEATURE_CATALOG: "true"
+      FEATURE_PURCHASING: "true"
+      FEATURE_INVENTORY: "true"
+      FEATURE_FINANCE: "true"
+      FEATURE_STOCK_OVERVIEW: "true"
+      FEATURE_STOCK_MOVEMENTS: "true"
+      FEATURE_STOCK_COUNT: "true"
+      FEATURE_OPENING_BALANCES: "true"
+      FEATURE_REPORTS: "true"
+      FEATURE_PREORDER_ENABLED: "true"
+      FEATURE_SALES_QUOTATIONS: "true"
+      FEATURE_SALES_POS: "true"
+      FEATURE_SALES_PREORDERS: "true"
+      FEATURE_SALES_FULFILLMENT: "true"
+      FEATURE_SALES_RETURNS: "true"
+      FEATURE_CUSTOMERS_GROUPS: "true"
+      FEATURE_CUSTOMERS_LOYALTY: "true"
+      FEATURE_CUSTOMERS_RECEIVABLES: "true"
+      FEATURE_SETTINGS_TAX: "true"
+      FEATURE_SETTINGS_LOYALTY: "true"
+      FEATURE_SETTINGS_PREORDER: "true"
+      FEATURE_SETTINGS_DISCOUNT_LIMITS: "true"
+      FEATURE_SETTINGS_ROLES: "true"
+      FEATURE_INVENTORY_ENFORCE: "false"
+      FEATURE_SALES_WHOLESALE_DEPRECATED: "false"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
@@ -48,9 +75,36 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: host.docker.internal
       DB_PORT: 3306
-      DB_DATABASE: happy
+      DB_DATABASE: scoopysheet
       DB_USERNAME: root
       DB_PASSWORD: ""
+      # v3 menu / module flags. INVENTORY_ENFORCE (refuse sales above stock) stays off until a physical stock count has been
+      # applied; WHOLESALE_DEPRECATED stays off until the owner retires Wholesale Products. See docs/go-live.md.
+      FEATURE_CATALOG: "true"
+      FEATURE_PURCHASING: "true"
+      FEATURE_INVENTORY: "true"
+      FEATURE_FINANCE: "true"
+      FEATURE_STOCK_OVERVIEW: "true"
+      FEATURE_STOCK_MOVEMENTS: "true"
+      FEATURE_STOCK_COUNT: "true"
+      FEATURE_OPENING_BALANCES: "true"
+      FEATURE_REPORTS: "true"
+      FEATURE_PREORDER_ENABLED: "true"
+      FEATURE_SALES_QUOTATIONS: "true"
+      FEATURE_SALES_POS: "true"
+      FEATURE_SALES_PREORDERS: "true"
+      FEATURE_SALES_FULFILLMENT: "true"
+      FEATURE_SALES_RETURNS: "true"
+      FEATURE_CUSTOMERS_GROUPS: "true"
+      FEATURE_CUSTOMERS_LOYALTY: "true"
+      FEATURE_CUSTOMERS_RECEIVABLES: "true"
+      FEATURE_SETTINGS_TAX: "true"
+      FEATURE_SETTINGS_LOYALTY: "true"
+      FEATURE_SETTINGS_PREORDER: "true"
+      FEATURE_SETTINGS_DISCOUNT_LIMITS: "true"
+      FEATURE_SETTINGS_ROLES: "true"
+      FEATURE_INVENTORY_ENFORCE: "false"
+      FEATURE_SALES_WHOLESALE_DEPRECATED: "false"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database

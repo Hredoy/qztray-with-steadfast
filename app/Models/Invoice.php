@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Invoice extends Model
 {
+    /**
+     * Delivery statuses that mean the courier finished the drop-off (fully or partially).
+     */
+    private const DELIVERED_STATUSES = ['delivered', 'partial_delivered'];
+
     protected $fillable = [
         'customer_id',
         'order_note_id',
@@ -27,6 +32,8 @@ class Invoice extends Model
         'address',
         'cod',
         'delivery_type',
+        'payment_method',
+        'cash_account_id',
         'total',
         'instruction',
         'notes',
@@ -49,8 +56,111 @@ class Invoice extends Model
         return $this->belongsTo(OrderNote::class);
     }
 
+    public function cashAccount(): BelongsTo
+    {
+        return $this->belongsTo(CashAccount::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(InvoiceItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(InvoicePayment::class);
+    }
+
+    public function shipments(): HasMany
+    {
+        return $this->hasMany(Shipment::class);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(InvoiceEvent::class);
+    }
+
     public function printJobs(): HasMany
     {
         return $this->hasMany(PrintJob::class);
+    }
+
+    /** Shared list filters for web + mobile: search/q, status (delivery), fulfillment, payment, courier, customer_id, from, to. */
+    /** Day 69: orders that count towards a customer's history: not cancelled, not returned. */
+    public function scopeCountsAsOrder($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('fulfillment_status')->orWhereNotIn('fulfillment_status', ['cancelled', 'returned']))
+            ->where(fn ($q) => $q->whereNull('delivery_status')->orWhere('delivery_status', '!=', 'cancelled'));
+    }
+
+    /** Day 64: a pre-order is a customer deposit (liability) until delivered; only then does it count as revenue. */
+    public function scopeRevenueRecognised($query)
+    {
+        return $query->where(fn ($q) => $q->where('sale_type', '!=', 'preorder')->orWhere('fulfillment_status', 'delivered'));
+    }
+
+    public function scopeFilter($query, array $f)
+    {
+        $f = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $f);
+        $q = $f['search'] ?? $f['q'] ?? null;
+
+        return $query
+            ->when($q, fn ($qq) => $qq->where(fn ($s) => $s->where('invoice_id', 'like', "%{$q}%")
+                ->orWhere('stead_fast_id', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%")->orWhere('phone', 'like', "%{$q}%")))
+            ->when($f['courier'] ?? null, fn ($qq, $c) => $c === 'none' ? $qq->whereNull('courier') : $qq->where('courier', $c))
+            ->when($f['status'] ?? null, fn ($qq, $s) => $s === 'none' ? $qq->whereNull('delivery_status') : $qq->where('delivery_status', $s))
+            ->when($f['fulfillment'] ?? null, fn ($qq, $s) => $s === 'legacy' ? $qq->whereNull('fulfillment_status') : $qq->where('fulfillment_status', $s))
+            ->when($f['sale_type'] ?? null, fn ($qq, $s) => $qq->where('sale_type', $s))
+            ->when($f['payment'] ?? null, fn ($qq, $s) => $qq->where('payment_status', $s))
+            ->when($f['customer_id'] ?? null, fn ($qq, $c) => $qq->where('customer_id', $c))
+            ->when($f['from'] ?? null, fn ($qq, $d) => $qq->whereDate('created_at', '>=', $d))
+            ->when($f['to'] ?? null, fn ($qq, $d) => $qq->whereDate('created_at', '<=', $d));
+    }
+
+    protected static function booted(): void
+    {
+        // Day 77: keep the day's summary current when an invoice that counts changes (or goes away).
+        static::saved(function (Invoice $invoice) {
+            if ($invoice->wasRecentlyCreated || $invoice->wasChanged(['grand_total', 'discount_total', 'tax_total', 'delivery_charge', 'fulfillment_status', 'delivery_status', 'sale_type', 'created_at'])) {
+                $svc = app(\App\Services\Reports\DailySummaryService::class);
+                $svc->touch($invoice->created_at);
+                $invoice->wasChanged('created_at') && $svc->touch($invoice->getOriginal('created_at'));
+            }
+        });
+        static::deleted(fn (Invoice $invoice) => app(\App\Services\Reports\DailySummaryService::class)->touch($invoice->created_at));
+        // Day 69: keep the customer's cached stats in step with their invoices.
+        static::saved(function (Invoice $invoice) {
+            if ($invoice->customer_id && ($invoice->wasRecentlyCreated || $invoice->wasChanged(['grand_total', 'fulfillment_status', 'delivery_status', 'customer_id']))) {
+                app(\App\Services\Customers\CustomerStats::class)->refresh($invoice->customer_id);
+            }
+            if ($invoice->wasChanged('customer_id') && $invoice->getOriginal('customer_id')) {
+                app(\App\Services\Customers\CustomerStats::class)->refresh((int) $invoice->getOriginal('customer_id'));
+            }
+        });
+        static::deleted(fn (Invoice $invoice) => app(\App\Services\Customers\CustomerStats::class)->refresh($invoice->customer_id));
+        // Day 71: loyalty points follow delivery (earn) and return / cancel (reverse).
+        static::saved(function (Invoice $invoice) {
+            $invoice->wasChanged(['fulfillment_status', 'delivery_status']) && app(\App\Services\Customers\LoyaltyService::class)->sync($invoice);
+        });
+
+        static::updated(function (Invoice $invoice) {
+            if (! $invoice->wasChanged('delivery_status')) {
+                return;
+            }
+
+            if (! in_array($invoice->delivery_status, self::DELIVERED_STATUSES, true)) {
+                return;
+            }
+
+            $orderNote = $invoice->orderNote;
+
+            if ($orderNote && (float) $orderNote->due > 0) {
+                $orderNote->update([
+                    'paid' => $orderNote->total,
+                    'due' => 0,
+                ]);
+            }
+        });
     }
 }

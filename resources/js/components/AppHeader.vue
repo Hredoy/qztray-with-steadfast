@@ -3,6 +3,8 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { BookOpen, Folder, LayoutGrid, Menu, Search } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
+import LanguageSwitch from '@/components/LanguageSwitch.vue';
+import ThemeSwitch from '@/components/ThemeSwitch.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -238,6 +240,9 @@ const rightNavItems: NavItem[] = [
                             </template>
                         </div>
                     </div>
+
+                    <LanguageSwitch />
+                    <ThemeSwitch />
 
                     <DropdownMenu>
                         <DropdownMenuTrigger :as-child="true">

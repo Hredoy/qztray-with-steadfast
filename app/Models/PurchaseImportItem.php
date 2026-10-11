@@ -10,8 +10,10 @@ class PurchaseImportItem extends Model
     protected $fillable = [
         'purchase_import_id', 'product_id', 'product_variant_id',
         'product_name', 'variant_name', 'sku',
-        'quantity', 'unit_cost', 'total_cost',
+        'quantity', 'unit_cost', 'total_cost', 'set_cost', 'demand_id', 'is_free_stock',
     ];
+
+    protected $casts = ['set_cost' => 'boolean', 'is_free_stock' => 'boolean'];
 
     public function product(): BelongsTo
     {
