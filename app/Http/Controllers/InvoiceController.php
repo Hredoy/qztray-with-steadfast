@@ -87,7 +87,8 @@ class InvoiceController extends Controller
 
             return redirect()
                 ->route('invoices.show', $invoice->id)
-                ->with('success', 'Invoice created successfully. Choose a courier to book delivery.');
+                ->with('success', 'Invoice created successfully. Choose a courier to book delivery.')
+                ->with('warning', $invoice->events()->where('type', 'credit_limit_warning')->first()?->payload['message'] ?? null);
         }
 
         $isWalkIn = (int) $request->delivery_type === 1;

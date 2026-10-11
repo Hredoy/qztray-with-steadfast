@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { Head, Link, router } from "@inertiajs/vue3";
+import { Head, Link, router, useForm } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
 
-const props = defineProps<{ customer: any; totals: { spend: number; paid: number; due: number } }>();
+const props = defineProps<{ customer: any; totals: { spend: number; paid: number; due: number }; ledgerBalance: number; cashAccounts: { id: number; name: string }[] }>();
+
+const collect = useForm({ amount: '', cash_account_id: '', method: 'cash', ref: '' });
+function submitCollect() {
+    collect.post(route('receivables.collect', props.customer.id), { preserveScroll: true, onSuccess: () => collect.reset('amount', 'ref') });
+}
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: "Dashboard", href: route("dashboard") },
@@ -59,6 +64,32 @@ function destroyCustomer() {
                     <div class="text-xl font-semibold">{{ Number(totals.due).toFixed(2) }}</div>
                 </div>
             </div>
+
+            <form class="space-y-2 rounded-xl border p-4 text-sm" @submit.prevent="submitCollect">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-semibold">{{ t("receivables.collect.title") }}</h3>
+                    <span>{{ t("receivables.collect.balance") }}: <b>{{ Number(ledgerBalance).toFixed(2) }}</b>
+                        · <Link :href="route('receivables.statement', customer.id)" class="underline">{{ t("receivables.collect.viewStatement") }}</Link></span>
+                </div>
+                <div class="flex flex-wrap items-end gap-2">
+                    <label>{{ t("receivables.collect.amount") }} <input v-model="collect.amount" type="number" step="0.01" min="0.01" required class="block rounded-lg border p-2" /></label>
+                    <label>{{ t("receivables.collect.account") }}
+                        <select v-model="collect.cash_account_id" required class="block rounded-lg border p-2">
+                            <option value="" disabled />
+                            <option v-for="a in cashAccounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+                        </select>
+                    </label>
+                    <label>{{ t("receivables.collect.method") }}
+                        <select v-model="collect.method" class="block rounded-lg border p-2">
+                            <option v-for="m in ['cash', 'bkash', 'nagad', 'bank']" :key="m" :value="m">{{ m }}</option>
+                        </select>
+                    </label>
+                    <label>{{ t("receivables.collect.ref") }} <input v-model="collect.ref" class="block rounded-lg border p-2" /></label>
+                    <button type="submit" :disabled="collect.processing" class="rounded-lg bg-black px-4 py-2 text-white">{{ t("receivables.collect.submit") }}</button>
+                </div>
+                <p class="text-gray-500">{{ t("receivables.collect.hint") }}</p>
+                <p v-for="(e, k) in collect.errors" :key="k" class="text-red-600">{{ e }}</p>
+            </form>
 
             <div class="rounded-xl border p-4">
                 <h3 class="mb-3 font-semibold">Order Notes</h3>

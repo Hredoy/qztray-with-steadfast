@@ -13,6 +13,7 @@ use App\Models\ProductVariant;
 use App\Models\StockLevel;
 use App\Models\Warehouse;
 use App\Services\CashLedgerService;
+use App\Services\CustomerLedgerService;
 use App\Services\InventoryService;
 use App\Services\PriceResolver;
 use App\Support\Feature;
@@ -31,6 +32,7 @@ class SaleCreator
         private InventoryService $inventory,
         private PriceResolver $prices,
         private CashLedgerService $ledger,
+        private CustomerLedgerService $customerLedger,
     ) {}
 
     /** True when the payload uses the line shape (items[].qty) rather than the legacy stock-guard-only items. */
@@ -88,6 +90,11 @@ class SaleCreator
                 throw ValidationException::withMessages(['payments' => 'Payments exceed the invoice total.']);
             }
             $due = round($grand - $paid, 2);
+            $creditWarning = null;
+            $mode = $customer ? CustomerLedgerService::creditLimitMode() : 'off';
+            if ($mode !== 'off' && ($creditWarning = $this->customerLedger->creditLimitBreach($customer, $due)) && $mode === 'block') {
+                throw ValidationException::withMessages(['customer_id' => $creditWarning]);
+            }
             $wh = Warehouse::default();
             $first = $payments[0] ?? null;
 
@@ -142,11 +149,13 @@ class SaleCreator
                 throw ValidationException::withMessages($errors); // rolls back every reservation and the invoice
             }
 
+            $customer && $this->customerLedger->postSale($invoice);
             foreach ($payments as $p) {
-                $invoice->payments()->create([
+                $payment = $invoice->payments()->create([
                     'type' => 'payment', 'amount' => $p['amount'], 'cash_account_id' => $p['cash_account_id'],
                     'method' => $p['method'], 'paid_at' => now(), 'user_id' => auth()->id(),
                 ]);
+                $customer && $this->customerLedger->postPayment($invoice, $payment);
                 if ($p['cash_account_id']) {
                     $this->ledger->post(CashAccount::findOrFail($p['cash_account_id']), CashLedgerEntry::SOURCE_SALE, $invoice->id, $p['amount']);
                 }
@@ -154,6 +163,7 @@ class SaleCreator
 
             $invoice->events()->create(['type' => 'created', 'to_state' => 'confirmed', 'user_id' => auth()->id(),
                 'payload' => ['grand_total' => $totals['grand_total'], 'lines' => count($lines), 'enforce' => $enforce]]);
+            $creditWarning && $invoice->events()->create(['type' => 'credit_limit_warning', 'user_id' => auth()->id(), 'payload' => ['message' => $creditWarning]]);
             foreach (array_filter($events) as $e) {
                 $invoice->events()->create(['type' => 'oversold', 'user_id' => auth()->id(), 'payload' => $e]);
             }

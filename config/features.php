@@ -31,6 +31,7 @@ return [
     'customers' => [
         'groups' => $flag('CUSTOMERS_GROUPS'),
         'loyalty' => $flag('CUSTOMERS_LOYALTY'),
+        'receivables' => $flag('CUSTOMERS_RECEIVABLES'),
     ],
 
     'settings' => [

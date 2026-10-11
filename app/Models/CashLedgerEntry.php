@@ -10,6 +10,8 @@ class CashLedgerEntry extends Model
     public const SOURCE_SALE = 'sale';
 
     public const SOURCE_SALE_RETURN = 'sale_return';
+    /** Day 54: money collected from a customer against due invoices (source_id = customer id). */
+    public const SOURCE_CUSTOMER_PAYMENT = 'customer_payment';
 
     public const SOURCE_PURCHASE_PAYMENT = 'purchase_payment';
 
