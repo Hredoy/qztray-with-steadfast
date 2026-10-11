@@ -20,6 +20,28 @@
         "confirmTitle": "Apply this stock count?",
         "confirmBody": "{counted} item(s) counted; stock will be adjusted for {changed} of them. This cannot be undone."
     },
+    "overview": {
+        "title": "Stock Overview",
+        "description": "On hand, reserved, available and damaged units per variant.",
+        "product": "Product",
+        "on_hand": "On hand",
+        "reserved": "Reserved",
+        "available": "Available",
+        "damaged": "Damaged",
+        "cost_price": "Cost",
+        "lowFilter": "Low stock",
+        "low": "Low stock (available <= {n})"
+    },
+    "movements": {
+        "title": "Stock Movements",
+        "description": "Every stock change, newest first.",
+        "date": "Date",
+        "type": "Type",
+        "qty": "Qty",
+        "after": "On hand after",
+        "ref": "Reference",
+        "user": "User"
+    },
     "unverified": {
         "message": "Stock levels are unverified until a physical stock count is applied.",
         "action": "Go to Stock Count"
