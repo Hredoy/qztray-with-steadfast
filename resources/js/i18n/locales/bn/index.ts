@@ -3,7 +3,6 @@ import nav from './nav.json';
 import auth from './auth.json';
 import ui from './ui.json';
 import finance from './finance.json';
-
 import inventory from './inventory.json';
 import catalog from './catalog.json';
 import products from './products.json';
@@ -14,5 +13,6 @@ import supplierLedger from './supplierLedger.json';
 import lineFix from './lineFix.json';
 import purchaseReturns from './purchaseReturns.json';
 import sales from './sales.json';
+import fulfillment from './fulfillment.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment };

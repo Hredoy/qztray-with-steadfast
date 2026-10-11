@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Services\Sales;
+
+use App\Exceptions\IllegalFulfillmentTransition;
+use App\Models\Invoice;
+use App\Models\InvoiceEvent;
+use App\Models\Warehouse;
+use App\Services\InventoryService;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * confirmed -> fulfilling -> shipped -> delivered | returned ; confirmed|fulfilling -> cancelled.
+ * Rule: repeating a transition is rejected (the invoice is already past it), so it is never applied twice.
+ * stock_state 'legacy' invoices only change status; items-based ones move stock (reserved->deducted at ship,
+ * release on cancel, restock via 'sale_return' on return).
+ */
+class InvoiceFulfillment
+{
+    public const CONFIRMED = 'confirmed';
+    public const FULFILLING = 'fulfilling';
+    public const SHIPPED = 'shipped';
+    public const DELIVERED = 'delivered';
+    public const RETURNED = 'returned';
+    public const CANCELLED = 'cancelled';
+
+    /** transition => [allowed from, to] */
+    private const MAP = [
+        'startFulfilling' => [[self::CONFIRMED], self::FULFILLING],
+        'ship' => [[self::FULFILLING], self::SHIPPED],
+        'deliver' => [[self::SHIPPED], self::DELIVERED],
+        'return' => [[self::SHIPPED, self::DELIVERED], self::RETURNED],
+        'cancel' => [[self::CONFIRMED, self::FULFILLING], self::CANCELLED],
+    ];
+
+    private const LEGACY = [
+        'pending' => self::CONFIRMED, 'processing' => self::FULFILLING, 'in_transit' => self::SHIPPED,
+        'shipped' => self::SHIPPED, 'completed' => self::DELIVERED, 'canceled' => self::CANCELLED,
+    ];
+
+    public function __construct(private InventoryService $inventory) {}
+
+    public function current(Invoice $invoice): string
+    {
+        $s = strtolower((string) $invoice->fulfillment_status);
+        if ($s !== '') {
+            return self::LEGACY[$s] ?? $s;
+        }
+        $d = strtolower((string) $invoice->delivery_status);
+
+        return match (true) {
+            in_array($d, ['delivered', 'partial_delivered'], true) => self::DELIVERED,
+            str_contains($d, 'cancel') => self::CANCELLED,
+            str_contains($d, 'return') => self::RETURNED,
+            (bool) ($invoice->stead_fast_id || $invoice->pathao_consignment_id || $invoice->carrybee_consignment_id) => self::SHIPPED,
+            default => self::CONFIRMED,
+        };
+    }
+
+    public function startFulfilling(Invoice $i): Invoice
+    {
+        return $this->go($i, 'startFulfilling');
+    }
+
+    public function ship(Invoice $i, array $payload = []): Invoice
+    {
+        return $this->go($i, 'ship', $payload);
+    }
+
+    public function deliver(Invoice $i): Invoice
+    {
+        return $this->go($i, 'deliver');
+    }
+
+    public function return(Invoice $i, string $reason = ''): Invoice
+    {
+        return $this->go($i, 'return', ['reason' => $reason]);
+    }
+
+    public function cancel(Invoice $i, string $reason = ''): Invoice
+    {
+        return $this->go($i, 'cancel', ['reason' => $reason]);
+    }
+
+    private function go(Invoice $invoice, string $name, array $payload = []): Invoice
+    {
+        return DB::transaction(function () use ($invoice, $name, $payload) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            [$from, $to] = self::MAP[$name];
+            $cur = $this->current($invoice);
+            if (! in_array($cur, $from, true)) {
+                throw new IllegalFulfillmentTransition("Cannot {$name} invoice #{$invoice->id}: it is ".($cur === $to ? 'already ' : '').$cur.'.');
+            }
+
+            if (in_array($invoice->stock_state, ['reserved', 'deducted'], true)) {
+                $this->moveStock($invoice, $name, $payload['reason'] ?? null);
+                $invoice->stock_state = match ($name) {
+                    'ship' => 'deducted',
+                    'cancel', 'return' => 'none',
+                    default => $invoice->stock_state,
+                };
+            }
+
+            $invoice->fulfillment_status = $to;
+            $invoice->save();
+            InvoiceEvent::create([
+                'invoice_id' => $invoice->id, 'type' => 'fulfillment.'.$name, 'from_state' => $cur, 'to_state' => $to,
+                'payload' => $payload ?: null, 'user_id' => auth()->id(), 'created_at' => now(),
+            ]);
+
+            return $invoice;
+        });
+    }
+
+    private function moveStock(Invoice $invoice, string $name, ?string $reason): void
+    {
+        $ref = ['invoice', $invoice->id];
+        $wh = $invoice->warehouse_id ? Warehouse::find($invoice->warehouse_id) : null;
+        foreach ($invoice->items()->with('variant')->get() as $item) {
+            if (! $item->variant) {
+                continue;
+            }
+            $cost = (float) $item->cost_snapshot ?: null;
+            match ($name) {
+                'ship' => $this->inventory->deduct($item->variant, $item->qty, $ref, $cost, $wh),
+                'cancel' => $this->inventory->release($item->variant, $item->qty, $ref, $wh),
+                'return' => $this->inventory->move($item->variant, 'sale_return', $item->qty, $ref, $cost, $reason, $wh),
+                default => null,
+            };
+        }
+    }
+}

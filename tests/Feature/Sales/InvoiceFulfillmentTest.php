@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature\Sales;
+
+use App\Exceptions\IllegalFulfillmentTransition;
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
+use App\Models\ProductVariant;
+use App\Models\StockLevel;
+use App\Services\InventoryService;
+use App\Services\Sales\InvoiceFulfillment as F;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class InvoiceFulfillmentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const ORDER = ['confirmed', 'fulfilling', 'shipped', 'delivered', 'returned', 'cancelled'];
+
+    /** transition => states it is legal from */
+    private const LEGAL = [
+        'startFulfilling' => ['confirmed'],
+        'ship' => ['fulfilling'],
+        'deliver' => ['shipped'],
+        'return' => ['shipped', 'delivered'],
+        'cancel' => ['confirmed', 'fulfilling'],
+    ];
+
+    private function invoice(string $status, string $stock = 'none', int $qty = 2): array
+    {
+        static $n = 0;
+        $v = ProductVariant::factory()->create();
+        $inv = Invoice::create(['invoice_id' => 'F'.++$n, 'name' => 'A', 'phone' => '017', 'address' => 'D', 'cod' => 1, 'total' => 1]);
+        $inv->forceFill(['fulfillment_status' => $status, 'stock_state' => $stock])->save();
+        InvoiceItem::create(['invoice_id' => $inv->id, 'product_variant_id' => $v->id, 'name' => 'x', 'qty' => $qty]);
+        if ($stock !== 'legacy' && $stock !== 'none') {
+            $svc = app(InventoryService::class);
+            $svc->move($v, 'purchase', 10, ['purchase', 1]);
+            $stock === 'reserved' ? $svc->reserve($v, $qty) : null;
+            if ($stock === 'deducted') {
+                $svc->reserve($v, $qty);
+                $svc->deduct($v, $qty);
+            }
+        }
+
+        return [$inv, $v];
+    }
+
+    private function lvl(ProductVariant $v): array
+    {
+        $l = StockLevel::forVariant($v);
+
+        return [$l->on_hand, $l->reserved];
+    }
+
+    public function test_every_legal_and_illegal_transition(): void
+    {
+        foreach (self::LEGAL as $transition => $froms) {
+            foreach (self::ORDER as $state) {
+                [$inv] = $this->invoice($state, 'legacy');
+                $svc = app(F::class);
+                if (in_array($state, $froms, true)) {
+                    $svc->{$transition}($inv);
+                    $this->assertDatabaseHas('invoice_events', ['invoice_id' => $inv->id, 'type' => 'fulfillment.'.$transition, 'from_state' => $state]);
+                } else {
+                    try {
+                        $svc->{$transition}($inv);
+                        $this->fail("$transition from $state should be illegal");
+                    } catch (IllegalFulfillmentTransition $e) {
+                        $this->assertStringContainsString($state, $e->getMessage());
+                        $this->assertSame(0, $inv->events()->count());
+                        $this->assertSame($state, $inv->fresh()->fulfillment_status);
+                    }
+                }
+            }
+        }
+    }
+
+    public function test_repeating_a_transition_is_rejected_and_does_not_double_move_stock(): void
+    {
+        [$inv, $v] = $this->invoice('fulfilling', 'reserved');
+        app(F::class)->ship($inv);
+        $this->assertSame([8, 0], $this->lvl($v));
+        $this->expectException(IllegalFulfillmentTransition::class);
+        try {
+            app(F::class)->ship($inv);
+        } finally {
+            $this->assertSame([8, 0], $this->lvl($v));
+        }
+    }
+
+    public function test_ship_deducts_reserved_stock(): void
+    {
+        [$inv, $v] = $this->invoice('fulfilling', 'reserved');
+        $this->assertSame([10, 2], $this->lvl($v));
+        $out = app(F::class)->ship($inv, ['courier' => 'x']);
+        $this->assertSame([8, 0], $this->lvl($v));
+        $this->assertSame('deducted', $out->stock_state);
+        $this->assertSame(['courier' => 'x'], $inv->events()->first()->payload);
+    }
+
+    public function test_cancel_releases_reservation(): void
+    {
+        [$inv, $v] = $this->invoice('confirmed', 'reserved');
+        app(F::class)->cancel($inv, 'changed mind');
+        $this->assertSame([10, 0], $this->lvl($v));
+        $this->assertSame('none', $inv->fresh()->stock_state);
+        $this->assertSame('changed mind', $inv->events()->first()->payload['reason']);
+    }
+
+    public function test_return_restocks_with_sale_return_movement(): void
+    {
+        [$inv, $v] = $this->invoice('delivered', 'deducted');
+        $this->assertSame([8, 0], $this->lvl($v));
+        app(F::class)->return($inv, 'damaged box');
+        $this->assertSame([10, 0], $this->lvl($v));
+        $this->assertDatabaseHas('stock_movements', ['product_variant_id' => $v->id, 'type' => 'sale_return', 'qty' => 2]);
+    }
+
+    public function test_legacy_invoice_changes_status_without_inventory_effects(): void
+    {
+        [$inv, $v] = $this->invoice('fulfilling', 'legacy');
+        app(F::class)->ship($inv);
+        app(F::class)->return($inv);
+        $this->assertSame('returned', $inv->fresh()->fulfillment_status);
+        $this->assertSame(0, \DB::table('stock_movements')->where('product_variant_id', $v->id)->count());
+    }
+
+    public function test_legacy_status_values_and_null_are_mapped(): void
+    {
+        $svc = app(F::class);
+        [$a] = $this->invoice('processing', 'legacy');
+        $this->assertSame('fulfilling', $svc->current($a));
+        [$b] = $this->invoice('canceled', 'legacy');
+        $this->assertSame('cancelled', $svc->current($b));
+        [$c] = $this->invoice('confirmed', 'legacy');
+        $c->forceFill(['fulfillment_status' => null, 'delivery_status' => 'delivered'])->save();
+        $this->assertSame('delivered', $svc->current($c));
+        $c->forceFill(['delivery_status' => null, 'stead_fast_id' => '9'])->save();
+        $this->assertSame('shipped', $svc->current($c));
+    }
+
+    public function test_invariants_hold_after_full_flow(): void
+    {
+        [$inv] = $this->invoice('confirmed', 'reserved');
+        $svc = app(F::class);
+        $svc->startFulfilling($inv);
+        $svc->ship($inv);
+        $svc->deliver($inv);
+        $svc->return($inv);
+        $this->artisan('erp:check-invariants')->assertExitCode(0);
+    }
+}
