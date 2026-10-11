@@ -15,6 +15,7 @@ class SalesSchemaTest extends TestCase
     private const PATHS = [
         'database/migrations/2026_10_26_100001_add_sales_fields_to_invoices_table.php',
         'database/migrations/2026_10_26_100002_create_invoice_items_payments_events_tables.php',
+        'database/migrations/2026_10_28_100001_create_preorder_tables.php', // FKs invoices/invoice_items, so it must roll back first
     ];
 
     private function runPaths(string $cmd): void

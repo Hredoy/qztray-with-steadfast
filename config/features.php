@@ -21,6 +21,9 @@ return [
     'opening_balances' => $flag('OPENING_BALANCES'),
     'reports' => $flag('REPORTS'),
 
+    // Day 57: master switch for the pre-order path (sale_type=preorder). Off = pre-orders are refused.
+    'preorder_enabled' => $flag('PREORDER_ENABLED'),
+
     'sales' => [
         'quotations' => $flag('SALES_QUOTATIONS'),
         'preorders' => $flag('SALES_PREORDERS'),

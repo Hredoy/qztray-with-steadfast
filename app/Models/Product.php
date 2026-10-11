@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    public const STATUS_PREORDER_ONLY = 'preorder_only';
+
     protected $fillable = ['name', 'sku', 'description', 'category_id', 'image_path', 'type', 'status', 'brand_id', 'unit_id', 'tax_id'];
 
     public function category(): BelongsTo

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Purchasing;
 
+use App\Models\Invoice;
+use App\Models\PreorderDemand;
 use App\Models\Product;
 use App\Models\PurchaseImport;
 use App\Models\PurchaseQuotation;
@@ -20,15 +22,18 @@ class AcceptQuotationTest extends TestCase
 
     private $variant;
 
+    private int $demandId;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->actingAs(User::factory()->create());
         $supplier = Supplier::create(['name' => 'Acme']);
         $this->variant = Product::create(['name' => 'Tee'])->variants()->create(['sku' => 'T1', 'sale_price' => 100, 'stock' => 0, 'cost_price' => 0]);
+        $this->demandId = PreorderDemand::create(['invoice_id' => Invoice::create(['name' => 'A', 'total' => '100'])->id, 'variant_id' => $this->variant->id, 'qty' => 5])->id;
         $this->q = PurchaseQuotation::create(['number' => 'PQ-1', 'supplier_id' => $supplier->id, 'status' => 'quoted']);
         $this->q->items()->createMany([
-            ['variant_id' => $this->variant->id, 'qty' => 5, 'quoted_price' => 12.5, 'demand_id' => 77],
+            ['variant_id' => $this->variant->id, 'qty' => 5, 'quoted_price' => 12.5, 'demand_id' => $this->demandId],
             ['draft_product_name' => 'New Cap', 'draft_options' => ['Color' => 'Red'], 'qty' => 3, 'quoted_price' => 4, 'is_free_stock' => true],
         ]);
     }
@@ -41,7 +46,7 @@ class AcceptQuotationTest extends TestCase
         $this->assertSame(['quotation', 'ordered', $this->q->id, Warehouse::default()->id], [$po->source, $po->status, $po->quotation_id, $po->warehouse_id]);
         $this->assertEquals(74.5, $po->total_amount);
         [$a, $b] = $po->items->all();
-        $this->assertEquals([12.5, 5, true, 77, false], [$a->unit_cost, $a->quantity, $a->set_cost, $a->demand_id, $a->is_free_stock]);
+        $this->assertEquals([12.5, 5, true, $this->demandId, false], [$a->unit_cost, $a->quantity, $a->set_cost, $a->demand_id, $a->is_free_stock]);
         $this->assertNull($b->product_variant_id);
         $this->assertEquals(['New Cap', 'Red', true], [$b->product_name, $b->variant_name, $b->is_free_stock]);
         $this->assertSame('accepted', $this->q->fresh()->status);
