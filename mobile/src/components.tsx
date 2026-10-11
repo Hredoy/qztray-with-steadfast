@@ -12,6 +12,7 @@ import {
   ViewStyle,
 } from 'react-native'
 
+import { BarcodeScanner } from './BarcodeScanner'
 import { ThemeColors, useTheme } from './theme'
 import type { SelectOption } from './types'
 
@@ -199,6 +200,7 @@ export function Input({
   keyboardType,
   secureTextEntry,
   placeholder,
+  scannable,
 }: {
   label: string
   value: string
@@ -207,13 +209,17 @@ export function Input({
   keyboardType?: 'default' | 'numeric' | 'email-address' | 'phone-pad'
   secureTextEntry?: boolean
   placeholder?: string
+  /** Shows a Scan button that fills the field from the camera. */
+  scannable?: boolean
 }) {
   const { colors } = useTheme()
   const styles = createStyles(colors)
+  const [scanning, setScanning] = useState(false)
 
   return (
     <View style={styles.inputWrap}>
       <Text style={styles.inputLabel}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -222,8 +228,17 @@ export function Input({
         multiline={multiline}
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
-        style={[styles.input, multiline && styles.inputMultiline]}
+        style={[styles.input, multiline && styles.inputMultiline, scannable && { flex: 1 }]}
       />
+      {scannable ? (
+        <Pressable onPress={() => setScanning(true)} style={{ paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.brand }}>
+          <Text style={{ color: colors.onBrand, fontWeight: '700' }}>Scan</Text>
+        </Pressable>
+      ) : null}
+      </View>
+      {scannable ? (
+        <BarcodeScanner visible={scanning} onClose={() => setScanning(false)} onScanned={(code) => { setScanning(false); onChangeText(code) }} />
+      ) : null}
     </View>
   )
 }

@@ -32,7 +32,27 @@ class ProductApiController extends Controller
             'barcode' => ['nullable', 'string', 'max:255', 'unique:product_variants,barcode'],
             'sale_price' => ['nullable', 'numeric', 'min:0'],
             'opening_stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'option_name' => ['nullable', 'string', 'max:50', 'required_with:variants'],
+            'variants' => ['nullable', 'array', 'max:30'],
+            'variants.*.value' => ['required', 'string', 'max:50', 'distinct'],
+            'variants.*.opening_stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ]);
+        if (! empty($d['variants'])) {
+            $product = \Illuminate\Support\Facades\DB::transaction(function () use ($d) {
+                $product = Product::create(['name' => $d['name'], 'sku' => $d['sku'] ?? null, 'type' => 'variable', 'status' => 'active']);
+                $name = $d['option_name'];
+                app(\App\Services\ProductVariantSync::class)->sync(
+                    $product,
+                    [['name' => $name, 'values' => array_column($d['variants'], 'value')]],
+                    array_map(fn ($v) => ['option_values' => [$name => $v['value']], 'opening_stock' => $v['opening_stock'] ?? 0], $d['variants']),
+                    ['sale_price' => $d['sale_price'] ?? 0],
+                );
+
+                return $product;
+            });
+
+            return response()->json(['message' => 'Product created.', 'data' => MobileData::product($product->load('variants'))], 201);
+        }
         $product = \Illuminate\Support\Facades\DB::transaction(function () use ($d) {
             $product = Product::create(['name' => $d['name'], 'sku' => $d['sku'] ?? null, 'type' => 'simple', 'status' => 'active']);
             $variant = $product->variants()->create([

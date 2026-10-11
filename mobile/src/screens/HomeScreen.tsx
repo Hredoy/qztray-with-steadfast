@@ -1218,13 +1218,19 @@ function ProductsModule({ token }: { token: string }) {
   const toast = useToast()
   const [addVisible, setAddVisible] = useState(false)
   const [np, setNp] = useState({ name: '', sku: '', barcode: '', sale_price: '', opening_stock: '' })
+  const [optName, setOptName] = useState('')
+  const [vrows, setVrows] = useState<{ value: string; stock: string }[]>([])
 
   const addProduct = async () => {
     try {
-      await apiRequest('/products', { token, method: 'POST', body: { name: np.name, sku: np.sku || null, barcode: np.barcode || null, sale_price: np.sale_price || null, opening_stock: np.opening_stock || null } })
+      await apiRequest('/products', { token, method: 'POST', body: vrows.length
+          ? { name: np.name, sku: np.sku || null, sale_price: np.sale_price || null, option_name: optName || 'Variant', variants: vrows.filter((r) => r.value.trim()).map((r) => ({ value: r.value.trim(), opening_stock: r.stock || null })) }
+          : { name: np.name, sku: np.sku || null, barcode: np.barcode || null, sale_price: np.sale_price || null, opening_stock: np.opening_stock || null } })
       toast.success('Product added', np.opening_stock ? `Opening stock ${np.opening_stock} recorded as an adjustment.` : np.name)
       setAddVisible(false)
       setNp({ name: '', sku: '', barcode: '', sale_price: '', opening_stock: '' })
+      setOptName('')
+      setVrows([])
       load()
     } catch (error) {
       toast.error('Could not add product', error instanceof Error ? error.message : 'Try again.')
@@ -1254,16 +1260,37 @@ function ProductsModule({ token }: { token: string }) {
     <Screen title="Products" subtitle="Search by SKU, inspect variants, and track stock." right={<Button label="Add" onPress={() => setAddVisible(true)} />}>
       <AppModal visible={addVisible} title="Add Product" onClose={() => setAddVisible(false)}>
         <Input label="Name" value={np.name} onChangeText={(v) => setNp((o) => ({ ...o, name: v }))} />
-        <Input label="SKU (optional)" value={np.sku} onChangeText={(v) => setNp((o) => ({ ...o, sku: v }))} />
-        <Input label="Barcode (optional)" value={np.barcode} onChangeText={(v) => setNp((o) => ({ ...o, barcode: v }))} />
+        <Input scannable label="SKU (optional)" value={np.sku} onChangeText={(v) => setNp((o) => ({ ...o, sku: v }))} />
+        <Input scannable label="Barcode (optional)" value={np.barcode} onChangeText={(v) => setNp((o) => ({ ...o, barcode: v }))} />
         <Input label="Sale price" value={np.sale_price} onChangeText={(v) => setNp((o) => ({ ...o, sale_price: v }))} keyboardType="numeric" />
-        <Input label="Opening stock (optional)" value={np.opening_stock} onChangeText={(v) => setNp((o) => ({ ...o, opening_stock: v }))} keyboardType="numeric" />
+        {vrows.length ? (
+          <>
+            <Input label="Option name (e.g. Size, Color)" value={optName} onChangeText={setOptName} />
+            {vrows.map((r, i) => (
+              <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 2 }}>
+                  <Input label="Variant" value={r.value} onChangeText={(v) => setVrows((o) => o.map((x, j) => (j === i ? { ...x, value: v } : x)))} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Input label="Opening stock" value={r.stock} onChangeText={(v) => setVrows((o) => o.map((x, j) => (j === i ? { ...x, stock: v } : x)))} keyboardType="numeric" />
+                </View>
+              </View>
+            ))}
+            <Button label="Add variant" variant="secondary" onPress={() => setVrows((o) => [...o, { value: '', stock: '' }])} />
+            <Button label="No variants (simple product)" variant="secondary" onPress={() => setVrows([])} />
+          </>
+        ) : (
+          <>
+            <Input label="Opening stock (optional)" value={np.opening_stock} onChangeText={(v) => setNp((o) => ({ ...o, opening_stock: v }))} keyboardType="numeric" />
+            <Button label="Has variants (size, color…)" variant="secondary" onPress={() => setVrows([{ value: '', stock: '' }])} />
+          </>
+        )}
         <Text style={{ fontSize: 12, opacity: 0.7 }}>Stock is saved as a manual adjustment. Enter the cost later when you create a purchase.</Text>
         <Button label="Save product" onPress={addProduct} />
       </AppModal>
 
       <Card>
-        <Input label="Search SKU or product" value={query} onChangeText={setQuery} />
+        <Input scannable label="Search SKU or product" value={query} onChangeText={setQuery} />
         <Button label="Find variant" variant="secondary" onPress={search} />
         {matches.length ? (
           matches.map((item) => <KeyValue key={item.id} label={item.label ?? item.sku ?? 'Variant'} value={`Stock ${item.stock} • Sale ${money(item.sale_price)}`} />)

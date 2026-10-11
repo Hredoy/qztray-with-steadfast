@@ -69,6 +69,14 @@ function applyBulk() {
     }
 }
 
+// New variable product: one opening-stock box per generated combination (option-wise).
+const parsedOptions = computed(() =>
+    options.value.filter((o) => o.name.trim()).map((o) => ({ name: o.name.trim(), values: [...new Set(o.values.split(',').map((v) => v.trim()).filter(Boolean))] })).filter((o) => o.values.length),
+);
+const combos = computed<Record<string, string>[]>(() => parsedOptions.value.reduce((acc: Record<string, string>[], o) => acc.flatMap((a) => o.values.map((v) => ({ ...a, [o.name]: v }))), [{}]));
+const comboStock = reactive<Record<string, string>>({});
+const comboKey = (c: Record<string, string>) => JSON.stringify(c);
+
 const upload = reactive({ files: [] as File[], product_variant_id: '' });
 function sendImages() {
     router.post(route('products.images.store', p.id), { images: upload.files, product_variant_id: upload.product_variant_id || null } as never, {
@@ -89,7 +97,9 @@ function submit(force = false) {
         payload.options = options.value
             .filter((o) => o.name.trim())
             .map((o) => ({ name: o.name.trim(), values: [...new Set(o.values.split(',').map((v) => v.trim()).filter(Boolean))] }));
-        payload.variants = variantRows.value.map(({ label, last_cost, new_cost, ...r }) => (new_cost !== null && new_cost !== '' ? { ...r, cost_price: new_cost } : r));
+        payload.variants = !p
+            ? parsedOptions.value.length ? combos.value.map((c) => ({ option_values: c, opening_stock: comboStock[comboKey(c)] || undefined })) : []
+            : variantRows.value.map(({ label, last_cost, new_cost, ...r }) => (new_cost !== null && new_cost !== '' ? { ...r, cost_price: new_cost } : r));
         payload.defaults = { sale_price: bulk.sale_price || form.sale_price, cost_price: bulk.cost_price || undefined, reorder_level: bulk.reorder_level };
     }
     const opts = {
@@ -212,6 +222,15 @@ const err = (k: string) => errors.value[k];
                     <input v-model="bulk.reorder_level" type="number" min="0" :placeholder="t('products.reorderLevel')" class="w-28 rounded border bg-background p-1.5 text-sm" />
                     <button v-if="p" type="button" class="rounded bg-black px-3 py-1.5 text-sm text-white" @click="applyBulk">{{ t('products.applyAll') }}</button>
                     <span v-else class="text-xs text-muted-foreground">{{ t('products.bulkNew') }}</span>
+                </div>
+
+                <div v-if="!p && parsedOptions.length" class="space-y-2 rounded-lg border p-3">
+                    <span class="text-sm font-medium">{{ t('products.openingStock') }}</span>
+                    <div v-for="c in combos" :key="comboKey(c)" class="flex items-center gap-2">
+                        <span class="min-w-40 text-sm">{{ Object.values(c).join(' / ') }}</span>
+                        <input v-model="comboStock[comboKey(c)]" type="number" min="0" step="1" :aria-label="t('products.openingStock')" class="w-28 rounded border bg-background p-1.5 text-sm" />
+                    </div>
+                    <p class="text-xs text-muted-foreground">{{ t('products.openingStockHint') }}</p>
                 </div>
 
                 <div v-for="r in variantRows" :key="r.id" class="flex flex-wrap items-center gap-2 rounded-lg border p-2">

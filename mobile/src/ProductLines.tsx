@@ -48,7 +48,7 @@ export function ProductLines({ token, lines, onChange }: { token: string; lines:
 
   return (
     <View>
-      <Input label="Search a product" value={search} onChangeText={find} placeholder="Name, SKU or barcode" />
+      <Input label="Search a product" value={search} onChangeText={find} placeholder="Name, SKU or barcode" scannable />
       {results.map((v) => (
         <Pressable key={v.variant_id} style={styles.result} onPress={() => add(v)} accessibilityRole="button">
           <Text style={styles.title}>{[v.name, v.variant_name].filter(Boolean).join(' ')}</Text>

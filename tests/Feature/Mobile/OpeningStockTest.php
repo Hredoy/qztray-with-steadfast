@@ -40,4 +40,22 @@ class OpeningStockTest extends TestCase
         $this->assertSame('adjust', DB::table('stock_movements')->where('product_variant_id', $v->id)->value('type'));
         $this->assertSame(7, (int) DB::table('stock_levels')->where('product_variant_id', $v->id)->sum('on_hand'));
     }
+
+    public function test_variable_product_opening_stock_is_per_variant_on_web_and_app(): void
+    {
+        $this->actingAs($this->superAdmin())->post('/products', [
+            'name' => 'Shirt', 'type' => 'variable', 'sale_price' => 500,
+            'options' => [['name' => 'Size', 'values' => ['S', 'M']]],
+            'variants' => [['option_values' => ['Size' => 'S'], 'opening_stock' => 3], ['option_values' => ['Size' => 'M']]],
+        ])->assertRedirect();
+        $stock = fn ($name, $size) => (int) DB::table('stock_levels')->whereIn('product_variant_id', ProductVariant::whereHas('product', fn ($q) => $q->where('name', $name))->where('variant_name', $size)->pluck('id'))->sum('on_hand');
+        $this->assertSame(3, $stock('Shirt', 'S'));
+        $this->assertSame(0, $stock('Shirt', 'M'));
+
+        $u = User::factory()->create();
+        ApiToken::create(['user_id' => $u->id, 'name' => 't', 'token_hash' => hash('sha256', 'tok2')]);
+        $this->withToken('tok2')->postJson('/api/mobile/products', ['name' => 'Mug', 'sale_price' => 90, 'option_name' => 'Color', 'variants' => [['value' => 'Red', 'opening_stock' => 5], ['value' => 'Blue', 'opening_stock' => 2]]])->assertCreated();
+        $this->assertSame(5, $stock('Mug', 'Red'));
+        $this->assertSame(2, $stock('Mug', 'Blue'));
+    }
 }
