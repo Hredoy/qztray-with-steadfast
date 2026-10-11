@@ -28,6 +28,11 @@ class PurchaseImport extends Model
         return $this->hasMany(PurchaseImportItem::class);
     }
 
+    public function receipts(): HasMany
+    {
+        return $this->hasMany(PurchaseReceipt::class);
+    }
+
     public function supplierRecord(): BelongsTo
     {
         return $this->belongsTo(Supplier::class, 'supplier_id');

@@ -15,6 +15,8 @@ class PurchaseSchemaV2Test extends TestCase
 
     // Roll back just these two migrations; a fixed --step breaks whenever a later migration lands.
     private const PATHS = [
+        'database/migrations/2026_10_24_100002_add_idempotency_key_to_purchase_receipts.php',
+        'database/migrations/2026_10_24_100001_add_set_cost_to_purchase_import_items.php',
         'database/migrations/2026_10_23_100002_purchase_schema_v2.php',
         'database/migrations/2026_10_23_100001_add_received_at_to_purchase_imports.php',
     ];

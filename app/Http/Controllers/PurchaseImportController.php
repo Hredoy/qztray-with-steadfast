@@ -93,8 +93,11 @@ class PurchaseImportController extends Controller
         return redirect()->route('purchase-imports.show', $import);
     }
 
-    public function show(PurchaseImport $purchaseImport): Response
+    public function show(PurchaseImport $purchaseImport): Response|\Illuminate\Http\RedirectResponse
     {
+        if ($purchaseImport->source === 'manual') {
+            return redirect()->route('purchases.show', $purchaseImport);
+        }
         $purchaseImport->load('items', 'purchaseCosts');
 
         return Inertia::render('PurchaseImport/Show', [

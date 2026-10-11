@@ -83,6 +83,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/tax', [TaxSettingsController::class, 'edit'])->name('settings.tax');
     Route::put('settings/tax', [TaxSettingsController::class, 'update'])->name('settings.tax.update');
 
+    Route::redirect('purchases', '/purchase-imports'); // list lives at purchase-imports (imports + manual)
+    Route::resource('purchases', \App\Http\Controllers\PurchaseController::class)->only(['create', 'store', 'show', 'edit', 'update'])->parameters(['purchases' => 'purchase']);
+
     Route::get('purchase-imports', [PurchaseImportController::class, 'index'])->name('purchase-imports.index');
     Route::get('purchase-imports/create', [PurchaseImportController::class, 'create'])->name('purchase-imports.create');
     Route::post('purchase-imports/extract', [PurchaseImportController::class, 'extract'])->name('purchase-imports.extract');

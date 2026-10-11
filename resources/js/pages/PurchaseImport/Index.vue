@@ -2,6 +2,9 @@
 import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
+import { useI18n } from 'vue-i18n';
+
+const { t } = useI18n();
 
 defineProps<{
     imports: {
@@ -29,9 +32,14 @@ const breadcrumbs: BreadcrumbItem[] = [
         <div class="flex flex-1 flex-col gap-4 rounded-xl p-4">
             <div class="flex items-center justify-between">
                 <h1 class="text-xl font-semibold">Purchases</h1>
-                <Link :href="route('purchase-imports.create')" class="rounded-lg bg-black px-4 py-2 text-white text-sm">
-                    + Import Invoice PDF
-                </Link>
+                <div class="flex gap-2">
+                    <Link :href="route('purchases.create')" class="rounded-lg bg-black px-4 py-2 text-white text-sm">
+                        {{ t('purchasing.newPurchase') }}
+                    </Link>
+                    <Link :href="route('purchase-imports.create')" class="rounded-lg border px-4 py-2 text-sm">
+                        + Import Invoice PDF
+                    </Link>
+                </div>
             </div>
 
             <div class="overflow-x-auto rounded-xl border">
