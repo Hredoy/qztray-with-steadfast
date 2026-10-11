@@ -19,5 +19,6 @@ import saleReturns from './saleReturns.json';
 import receivables from './receivables.json';
 import preorder from './preorder.json';
 import demandPool from './demandPool.json';
+import promotions from './promotions.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns, receivables, preorder, demandPool };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns, receivables, preorder, demandPool, promotions };
