@@ -7,6 +7,7 @@ use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\LookupController;
 use App\Http\Controllers\Settings\DiscountLimitsController;
+use App\Http\Controllers\Settings\LoyaltySettingsController;
 use App\Http\Controllers\Settings\PreorderSettingsController;
 use App\Http\Controllers\Settings\TaxSettingsController;
 use App\Http\Controllers\CustomerController;
@@ -102,6 +103,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/discount-limits', [DiscountLimitsController::class, 'edit'])->name('settings.discount-limits');
     Route::put('settings/discount-limits', [DiscountLimitsController::class, 'update'])->name('settings.discount-limits.update');
     Route::post('sales/preview', \App\Http\Controllers\SalePreviewController::class)->name('sales.preview');
+    Route::get('settings/loyalty', [LoyaltySettingsController::class, 'edit'])->name('settings.loyalty');
+    Route::put('settings/loyalty', [LoyaltySettingsController::class, 'update'])->name('settings.loyalty.update');
+    Route::post('settings/loyalty/backfill', [LoyaltySettingsController::class, 'backfill'])->name('settings.loyalty.backfill');
+    Route::get('loyalty', [\App\Http\Controllers\LoyaltyController::class, 'index'])->name('loyalty.index');
+    Route::post('customers/{customer}/loyalty', [\App\Http\Controllers\LoyaltyController::class, 'adjust'])->name('loyalty.adjust');
     Route::get('settings/preorder', [PreorderSettingsController::class, 'edit'])->name('settings.preorder');
     Route::put('settings/preorder', [PreorderSettingsController::class, 'update'])->name('settings.preorder.update');
 

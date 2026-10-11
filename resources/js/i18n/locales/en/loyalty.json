@@ -1,0 +1,57 @@
+{
+    "settings": {
+        "title": "Loyalty Management",
+        "description": "Points customers earn on delivered orders and spend on new ones.",
+        "program": "Program",
+        "on": "Loyalty is on",
+        "off": "Loyalty is off",
+        "earn": "Points earned per ৳100",
+        "redeemValue": "Value of 1 point (৳)",
+        "minRedeem": "Minimum points to redeem",
+        "maxPercent": "Max share of an order payable with points (%)",
+        "hint": "Points are earned when an order is delivered, on what the customer paid in money (not on points they used). A return or cancel takes them back.",
+        "history": "Credit points for past delivered orders when switching loyalty on",
+        "runHistory": "Credit past orders now",
+        "tiers": "Tiers",
+        "tiersHint": "A customer reaches a tier once their total spend passes the amount; the multiplier scales points earned from then on.",
+        "tierName": "Name",
+        "tierSpent": "From total spend (৳)",
+        "addTier": "Add tier",
+        "removeTier": "Remove tier"
+    },
+    "members": {
+        "title": "Loyalty members",
+        "rate": "Earn {earn} point per ৳100 · 1 point = ৳{value}",
+        "disabled": "Loyalty is switched off. Existing balances are kept.",
+        "settings": "Settings",
+        "search": "Search name, phone or code",
+        "empty": "No loyalty members yet.",
+        "customer": "Customer",
+        "tier": "Tier",
+        "spent": "Total spend",
+        "points": "Points"
+    },
+    "customer": {
+        "title": "Loyalty",
+        "points": "Points",
+        "worth": "Worth {n}",
+        "tier": "Tier",
+        "adjust": "Adjust points",
+        "adjustHint": "Positive adds, negative removes. A note is required.",
+        "delta": "Points",
+        "note": "Note",
+        "apply": "Apply",
+        "history": "History",
+        "none": "No point activity yet.",
+        "earn": "Earned",
+        "redeem": "Redeemed",
+        "reverse": "Reversed",
+        "adjustType": "Adjusted"
+    },
+    "sale": {
+        "redeem": "Redeem points",
+        "available": "{n} points available (worth {value})",
+        "max": "Max {n}",
+        "value": "= {value}"
+    }
+}

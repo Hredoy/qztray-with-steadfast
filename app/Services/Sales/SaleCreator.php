@@ -16,6 +16,7 @@ use App\Models\ProductVariant;
 use App\Models\StockLevel;
 use App\Models\Warehouse;
 use App\Services\CashLedgerService;
+use App\Services\Customers\LoyaltyService;
 use App\Services\CustomerLedgerService;
 use App\Services\InventoryService;
 use App\Services\PriceResolver;
@@ -38,6 +39,7 @@ class SaleCreator
         private PriceResolver $prices,
         private CashLedgerService $ledger,
         private CustomerLedgerService $customerLedger,
+        private LoyaltyService $loyalty,
     ) {}
 
     /** True when the payload uses the line shape (items[].qty) rather than the legacy stock-guard-only items. */
@@ -58,6 +60,7 @@ class SaleCreator
             'order_discount' => ['nullable', 'numeric', 'min:0'],
             'order_discount_type' => ['nullable', 'in:fixed,percent'],
             'delivery_charge' => ['nullable', 'numeric', 'min:0'],
+            'redeem_points' => ['nullable', 'integer', 'min:1'],
             'coupons' => ['nullable', 'array', 'max:5'],
             'coupons.*' => ['string', 'max:40'],
             'sale_type' => ['nullable', 'in:normal,preorder'],
@@ -97,6 +100,11 @@ class SaleCreator
             $grand = (float) $totals['grand_total'];
 
             $payments = $this->payments($in['payments'] ?? [], $invoiceData, $isWalkIn && ! $preorder, $grand);
+            // Day 71: loyalty points pay part of the order like a payment that needs no cash account.
+            $redeemPts = (int) ($in['redeem_points'] ?? 0);
+            if ($redeemPts > 0) {
+                $payments[] = ['amount' => $this->loyalty->quote($customer, $redeemPts, $grand), 'method' => 'loyalty', 'cash_account_id' => null];
+            }
             $paid = round(array_sum(array_column($payments, 'amount')), 2);
             $preorder && $this->assertMinimumDeposit($paid, $grand);
             if ($paid > $grand + 0.001) {
@@ -183,6 +191,7 @@ class SaleCreator
                 }
             }
 
+            $redeemPts > 0 && $this->loyalty->redeem($customer, $redeemPts, $invoice);
             foreach ($priced['promotions']['applied'] as $a) {
                 PromotionRedemption::create(['promotion_id' => $a['promotion_id'], 'invoice_id' => $invoice->id, 'customer_id' => $customer?->id, 'amount' => $a['amount']]);
             }

@@ -130,6 +130,10 @@ class Invoice extends Model
             }
         });
         static::deleted(fn (Invoice $invoice) => app(\App\Services\Customers\CustomerStats::class)->refresh($invoice->customer_id));
+        // Day 71: loyalty points follow delivery (earn) and return / cancel (reverse).
+        static::saved(function (Invoice $invoice) {
+            $invoice->wasChanged(['fulfillment_status', 'delivery_status']) && app(\App\Services\Customers\LoyaltyService::class)->sync($invoice);
+        });
 
         static::updated(function (Invoice $invoice) {
             if (! $invoice->wasChanged('delivery_status')) {

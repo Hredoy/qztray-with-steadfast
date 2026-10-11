@@ -12,8 +12,8 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 defineProps<{
     cashAccounts?: { id: number; name: string; type: string }[];
-    customers?: { id: number; name: string; phone: string; address?: string | null }[];
-    sale: { tax: { rate: number; inclusive: boolean }; enforce: boolean; canEditPrice: boolean; preorder?: { enabled: boolean; depositMinPercent: number } };
+    customers?: { id: number; name: string; phone: string; address?: string | null; loyalty_points?: number }[];
+    sale: { tax: { rate: number; inclusive: boolean }; enforce: boolean; canEditPrice: boolean; preorder?: { enabled: boolean; depositMinPercent: number }; loyalty?: { enabled: boolean; redeem_value: number; min_redeem_points: number; max_redeem_percent: number } };
 }>();
 
 const form = useForm({
@@ -25,6 +25,7 @@ const form = useForm({
     customer_id: null as number | null,
     sale_type: "normal",
     coupons: [] as string[],
+    redeem_points: "" as number | string,
     items: [] as any[],
     payments: [] as any[],
     order_discount: "",

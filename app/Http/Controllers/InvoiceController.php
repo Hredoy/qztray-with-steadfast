@@ -68,11 +68,12 @@ class InvoiceController extends Controller
     {
         return Inertia::render('invoices/Create', [
             'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
-            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone']),
+            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone', 'loyalty_points']),
             'sale' => [
                 'tax' => \App\Support\Erp\TaxSettings::default(),
                 'enforce' => \App\Support\Feature::on('inventory_enforce'),
                 'canEditPrice' => (bool) auth()->user()?->can('prices.edit'),
+                'loyalty' => array_intersect_key(\App\Services\Customers\LoyaltyService::settings(), array_flip(['enabled', 'redeem_value', 'min_redeem_points', 'max_redeem_percent'])),
                 'preorder' => ['enabled' => \App\Support\Erp\PreorderSettings::enabled(), 'depositMinPercent' => \App\Support\Erp\PreorderSettings::get()['deposit_min_percent']],
             ],
         ]);
@@ -729,7 +730,7 @@ class InvoiceController extends Controller
         ProductVariant::assertSellable($data);
 
         // legacy path: items are only a sale guard; line path: SaleCreator reads items/payments from the request
-        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled', 'payments', 'order_discount', 'order_discount_type', 'delivery_charge', 'sale_type', 'coupons']);
+        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled', 'payments', 'order_discount', 'order_discount_type', 'delivery_charge', 'sale_type', 'coupons', 'redeem_points']);
 
     }
 }

@@ -63,6 +63,11 @@ class Customer extends Model
         return $this->hasMany(CustomerLedgerEntry::class);
     }
 
+    public function loyaltyEntries(): HasMany
+    {
+        return $this->hasMany(LoyaltyEntry::class);
+    }
+
     public function orderNotes(): HasMany
     {
         return $this->hasMany(OrderNote::class);

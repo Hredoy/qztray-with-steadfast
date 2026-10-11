@@ -13,6 +13,8 @@ const props = defineProps<{
     enforce: boolean;
     canEditPrice: boolean;
     preorder?: { enabled: boolean; depositMinPercent: number };
+    loyalty?: { enabled: boolean; redeem_value: number; min_redeem_points: number; max_redeem_percent: number };
+    customers?: { id: number; loyalty_points?: number }[];
     cashAccounts?: { id: number; name: string; type: string }[];
 }>();
 
@@ -147,7 +149,18 @@ function addCoupon() {
 }
 const linePromo = (i: number) => server.value?.lines[i];
 
-const paid = computed(() => props.form.payments.reduce((a: number, p: any) => a + (Number(p.amount) || 0), 0));
+// Day 71: loyalty points the chosen customer can spend on this order, and what they are worth.
+const points = computed(() => props.customers?.find((c) => c.id === props.form.customer_id)?.loyalty_points ?? 0);
+const maxPoints = computed(() => {
+    if (!props.loyalty?.enabled || !totals.value || !props.loyalty.redeem_value) return 0;
+    const byCap = Math.floor((Number(totals.value.grand_total) * props.loyalty.max_redeem_percent) / 100 / props.loyalty.redeem_value + 1e-9);
+    return Math.max(0, Math.min(points.value, byCap));
+});
+const redeemValue = computed(() => (Number(props.form.redeem_points) || 0) * (props.loyalty?.redeem_value ?? 0));
+const showRedeem = computed(() => !!props.loyalty?.enabled && !!props.form.customer_id && points.value > 0);
+watch(() => props.form.customer_id, () => (props.form.redeem_points = ''));
+
+const paid = computed(() => props.form.payments.reduce((a: number, p: any) => a + (Number(p.amount) || 0), 0) + redeemValue.value);
 const due = computed(() => (totals.value ? Number(totals.value.grand_total) - paid.value : 0));
 
 function addPayment(amount: number | string = '') {
@@ -257,6 +270,16 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
                     <select v-model="form.order_discount_type" class="rounded-lg border bg-background p-1 text-sm"><option value="fixed">৳</option><option value="percent">%</option></select>
                 </span>
             </label>
+            <div v-if="showRedeem" class="mb-3 text-xs">
+                <label class="block">{{ t('loyalty.sale.redeem') }}
+                    <span class="mt-1 flex items-center gap-2">
+                        <input v-model="form.redeem_points" type="number" min="1" :max="maxPoints" step="1" class="w-full rounded-lg border p-1.5 text-sm" />
+                        <button type="button" class="rounded-lg border px-2 py-1 text-sm whitespace-nowrap" @click="form.redeem_points = maxPoints || ''">{{ t('loyalty.sale.max', { n: maxPoints }) }}</button>
+                    </span>
+                </label>
+                <p class="text-muted-foreground mt-1">{{ t('loyalty.sale.available', { n: points, value: money(points * (loyalty?.redeem_value ?? 0)) }) }}<span v-if="redeemValue > 0"> {{ t('loyalty.sale.value', { value: money(redeemValue) }) }}</span></p>
+                <p v-if="form.errors.redeem_points" class="mt-1 text-red-600">{{ form.errors.redeem_points }}</p>
+            </div>
             <div v-if="form.coupons" class="mb-3 text-xs">
                 <label class="block">{{ t('promotions.sale.coupon') }}
                     <span class="mt-1 flex gap-1">

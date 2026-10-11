@@ -23,6 +23,7 @@ const { money, number } = useLocale();
 const props = defineProps<{
     customer: any;
     segment: string;
+    loyalty: { enabled: boolean; points: number; tier: string | null; value: number; history: { id: number; type: string; points: number; balance_after: number; note: string | null; created_at: string }[] } | null;
     orders: any[];
     ledger: any[];
     returns: any[];
@@ -43,6 +44,9 @@ const submitCollect = () => collect.post(route('receivables.collect', props.cust
 function destroyCustomer() {
     if (confirm(t('customers.profile.confirmDelete'))) router.delete(route('customers.destroy', props.customer.id));
 }
+
+const adjust = useForm({ points: '' as number | string, note: '' });
+const submitAdjust = () => adjust.post(route('loyalty.adjust', props.customer.id), { preserveScroll: true, onSuccess: () => adjust.reset() });
 
 // The delivery-history lookup calls an outside service, so it runs on demand rather than on every page view.
 const fraud = ref<any>(null);
@@ -108,6 +112,32 @@ const when = (d: string | null) => (d ? formatDateTime(d) : t('customers.profile
                     </Card>
 
                     <div class="flex flex-col gap-4">
+                        <Card v-if="loyalty">
+                            <CardHeader><CardTitle class="flex items-center justify-between text-base">{{ t('loyalty.customer.title') }}<span v-if="loyalty.tier" class="bg-muted rounded-full border px-2 py-0.5 text-xs font-medium">{{ loyalty.tier }}</span></CardTitle></CardHeader>
+                            <CardContent class="grid gap-3 text-sm">
+                                <p><span class="text-2xl font-semibold tabular-nums">{{ number(loyalty.points) }}</span> <span class="text-muted-foreground">{{ t('loyalty.customer.points') }} · {{ t('loyalty.customer.worth', { n: money(loyalty.value) }) }}</span></p>
+                                <form class="grid gap-2" @submit.prevent="submitAdjust">
+                                    <p class="text-muted-foreground text-xs">{{ t('loyalty.customer.adjustHint') }}</p>
+                                    <div class="grid grid-cols-[6rem_1fr_auto] gap-2">
+                                        <input v-model="adjust.points" type="number" step="1" required :placeholder="t('loyalty.customer.delta')" class="bg-background h-11 rounded-md border px-2 sm:h-9" />
+                                        <input v-model="adjust.note" required :placeholder="t('loyalty.customer.note')" class="bg-background h-11 rounded-md border px-2 sm:h-9" />
+                                        <Button type="submit" size="sm" :disabled="adjust.processing" class="h-11 sm:h-9">{{ t('loyalty.customer.apply') }}</Button>
+                                    </div>
+                                    <p v-for="(e, k) in adjust.errors" :key="k" class="text-destructive">{{ e }}</p>
+                                </form>
+                                <div>
+                                    <p class="text-muted-foreground mb-1 text-xs">{{ t('loyalty.customer.history') }}</p>
+                                    <p v-if="!loyalty.history.length" class="text-muted-foreground">{{ t('loyalty.customer.none') }}</p>
+                                    <ul class="grid gap-1">
+                                        <li v-for="h in loyalty.history" :key="h.id" class="flex justify-between gap-2">
+                                            <span>{{ t(`loyalty.customer.${h.type === 'adjust' ? 'adjustType' : h.type}`) }} <span class="text-muted-foreground text-xs">{{ h.note }}</span></span>
+                                            <span class="tabular-nums" :class="h.points < 0 ? 'text-destructive' : 'text-success'">{{ h.points > 0 ? '+' : '' }}{{ h.points }}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </CardContent>
+                        </Card>
+
                         <Card>
                             <CardHeader><CardTitle class="text-base">{{ t('customers.profile.fraud') }}</CardTitle></CardHeader>
                             <CardContent class="grid gap-2 text-sm">

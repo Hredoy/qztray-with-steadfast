@@ -99,6 +99,13 @@ class CustomerController extends Controller
         return Inertia::render('customers/Show', [
             'customer' => $customer,
             'segment' => app(\App\Services\Customers\CustomerSegments::class)->for($customer),
+            'loyalty' => \App\Services\Customers\LoyaltyService::enabled() || $customer->loyalty_points != 0 ? [
+                'enabled' => \App\Services\Customers\LoyaltyService::enabled(),
+                'points' => (int) $customer->loyalty_points,
+                'tier' => app(\App\Services\Customers\LoyaltyService::class)->tierFor((float) $customer->total_spent)['name'] ?? null,
+                'value' => round($customer->loyalty_points * \App\Services\Customers\LoyaltyService::settings()['redeem_value'], 2),
+                'history' => $customer->loyaltyEntries()->latest('id')->limit(30)->get(['id', 'type', 'points', 'balance_after', 'note', 'created_at']),
+            ] : null,
             'orders' => $customer->invoices()->latest('id')->limit(50)->get(['id', 'invoice_id', 'sale_type', 'fulfillment_status', 'payment_status', 'grand_total', 'paid_amount', 'due_amount', 'created_at']),
             'ledger' => $customer->ledger()->latest('id')->limit(50)->get(['id', 'type', 'debit', 'credit', 'balance_after', 'note', 'created_at']),
             'returns' => \App\Models\SaleReturn::where('customer_id', $customer->id)->with('invoice:id,invoice_id')->latest('id')->limit(50)->get()
