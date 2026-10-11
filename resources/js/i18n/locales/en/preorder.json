@@ -30,5 +30,12 @@
         "readyToShip": "Ready to ship",
         "oldest": "Oldest open",
         "days": "{n} days"
+    },
+    "deposit": {
+        "add": "Add deposit",
+        "balance": "Balance due: ৳{n}",
+        "amount": "Amount",
+        "method": "Paid by",
+        "account": "Deposit into account"
     }
 }

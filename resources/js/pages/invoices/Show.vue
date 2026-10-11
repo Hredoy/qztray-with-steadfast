@@ -36,6 +36,17 @@ const shipOpen = ref(false);
 const reasonAction = ref<"return" | "cancel" | null>(null);
 const reason = ref("");
 // Pre-order cancel (Day 63): staff choose what happens to the deposit; anything but the policy default needs a reason.
+const depositOpen = ref(false);
+const depositForm = ref({ amount: "" as number | string, method: "cash", cash_account_id: null as number | null });
+const canDeposit = computed(() => !!props.preorder && Number(depositForm.value.amount) > 0 && Number(depositForm.value.amount) <= Number(props.invoice.due_amount) + 0.001 && !busy.value);
+function openDeposit() {
+    depositForm.value = { amount: props.invoice.due_amount > 0 ? Number(props.invoice.due_amount) : "", method: "cash", cash_account_id: props.preorder?.cashAccounts[0]?.id ?? null };
+    depositOpen.value = true;
+}
+function submitDeposit() {
+    if (!canDeposit.value) return;
+    post(route("invoices.preorder-deposit", props.invoice.id), depositForm.value, () => (depositOpen.value = false));
+}
 const preCancelOpen = ref(false);
 const preChoice = ref<"refund" | "credit" | "transfer">("refund");
 const preReason = ref("");
@@ -248,6 +259,7 @@ function doPrint() {
                             <DropdownMenuItem v-if="fulfillment === 'shipped'" @select="transition('deliver')">{{ t('fulfillment.markDelivered') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="['shipped', 'delivered'].includes(fulfillment)" @select="reasonAction = 'return'">{{ t('fulfillment.return') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="['confirmed', 'fulfilling'].includes(fulfillment)" @select="reasonAction = 'cancel'">{{ t('fulfillment.cancel') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="preorder && Number(invoice.due_amount) > 0" @select="openDeposit">{{ t('preorder.deposit.add') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="preorder" @select="openPreCancel">{{ t('fulfillment.cancel') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="['returned', 'cancelled'].includes(fulfillment)" disabled>{{ t('fulfillment.noActions') }}</DropdownMenuItem>
                         </DropdownMenuContent>
@@ -374,6 +386,24 @@ function doPrint() {
                     <DialogFooter>
                         <button class="rounded-lg border px-4 py-2" @click="shipOpen = false">{{ t('fulfillment.close') }}</button>
                         <button :disabled="busy || !shipForm.courier_id" class="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50" @click="submitShip">{{ t('fulfillment.bookAndShip') }}</button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog v-if="preorder" :open="depositOpen" @update:open="(o: boolean) => (depositOpen = o)">
+                <DialogContent>
+                    <DialogHeader><DialogTitle>{{ t('preorder.deposit.add') }}</DialogTitle></DialogHeader>
+                    <p class="text-sm">{{ t('preorder.deposit.balance', { n: Number(invoice.due_amount).toFixed(2) }) }}</p>
+                    <label class="grid gap-1 text-sm">{{ t('preorder.deposit.amount') }}<input v-model="depositForm.amount" type="number" min="0.01" step="0.01" class="bg-background rounded border p-2" /></label>
+                    <label class="grid gap-1 text-sm">{{ t('preorder.deposit.method') }}
+                        <select v-model="depositForm.method" class="bg-background rounded border p-2"><option v-for="m in ['cash', 'bkash', 'nagad', 'bank']" :key="m" :value="m">{{ t(`sales.${m}`) }}</option></select>
+                    </label>
+                    <label class="grid gap-1 text-sm">{{ t('preorder.deposit.account') }}
+                        <select v-model="depositForm.cash_account_id" class="bg-background rounded border p-2"><option :value="null">{{ t('sales.noAccount') }}</option><option v-for="a in preorder.cashAccounts" :key="a.id" :value="a.id">{{ a.name }}</option></select>
+                    </label>
+                    <DialogFooter>
+                        <button class="rounded-lg border px-4 py-2" @click="depositOpen = false">{{ t('fulfillment.close') }}</button>
+                        <button :disabled="!canDeposit" class="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50" @click="submitDeposit">{{ t('fulfillment.confirm') }}</button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

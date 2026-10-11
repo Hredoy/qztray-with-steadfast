@@ -165,6 +165,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('demand-pool', [\App\Http\Controllers\DemandPoolController::class, 'index'])->name('demand-pool.index');
     Route::post('demand-pool/supplier-failed', [\App\Http\Controllers\PreorderCancelController::class, 'supplierFailed'])->name('demand-pool.supplier-failed');
+    Route::post('invoices/{invoice}/preorder-deposit', [\App\Http\Controllers\PreorderCancelController::class, 'deposit'])->name('invoices.preorder-deposit');
     Route::post('invoices/{invoice}/preorder-cancel', [\App\Http\Controllers\PreorderCancelController::class, 'cancel'])->name('invoices.preorder-cancel');
     Route::post('demand-pool/request-quotation', [\App\Http\Controllers\DemandPoolController::class, 'requestQuotation'])->name('demand-pool.request-quotation');
     Route::resource('purchase-quotations', \App\Http\Controllers\PurchaseQuotationController::class)->except(['destroy']);

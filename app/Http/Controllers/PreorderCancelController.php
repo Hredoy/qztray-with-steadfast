@@ -28,6 +28,24 @@ class PreorderCancelController extends Controller
         return back()->with('success', 'Pre-order cancelled.');
     }
 
+    /** Web "Add deposit" on an open pre-order. */
+    public function deposit(Request $request, Invoice $invoice, \App\Services\Preorder\PreorderDeposits $deposits)
+    {
+        $d = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'method' => ['required', 'in:cash,bkash,nagad,bank'],
+            'cash_account_id' => ['nullable', 'exists:cash_accounts,id'],
+        ]);
+
+        try {
+            $deposits->add($invoice, (float) $d['amount'], $d['method'], $d['cash_account_id'] ?? null);
+        } catch (IllegalFulfillmentTransition $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Deposit recorded.');
+    }
+
     public function supplierFailed(Request $request, PreorderCancellation $cancellation)
     {
         $d = $request->validate(['demand_ids' => ['required', 'array', 'min:1'], 'demand_ids.*' => ['integer', 'exists:preorder_demands,id']]);
