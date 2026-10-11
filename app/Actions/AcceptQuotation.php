@@ -46,10 +46,13 @@ class AcceptQuotation
             ]);
             $poItems = $po->items()->createMany($lines->all());
             // Day 60: demand behind a quotation line is now ordered; link it to the purchase line (the allocator reads this on receipt).
+            $touched = [];
             foreach ($q->items as $i => $qi) {
                 $qi->demand_id && PreorderDemand::whereKey($qi->demand_id)->where('status', '!=', PreorderDemand::CANCELLED)
                     ->update(['status' => PreorderDemand::ORDERED, 'purchase_item_id' => $poItems[$i]->id]);
+                $qi->demand_id && $touched[] = PreorderDemand::whereKey($qi->demand_id)->value('invoice_id');
             }
+            app(\App\Services\Preorder\PreorderReceipts::class)->refreshInvoices(array_filter($touched));
             $this->service->transition($q, 'accepted');
 
             return $po;

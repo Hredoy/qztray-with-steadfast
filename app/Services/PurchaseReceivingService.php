@@ -60,6 +60,7 @@ class PurchaseReceivingService
                 $cost = $unit[$item->id] ?? (float) $item->unit_cost;
                 $this->costs->setLastCost($variant, $cost, 'purchase', $import, $user, (int) $item->quantity);
                 $this->inventory->move($variant, 'purchase', (int) $item->quantity, ['purchase', $import->id], $cost);
+                app(\App\Services\Preorder\PreorderReceipts::class)->received($variant, (int) $item->quantity);
             }
 
             $import->update(['status' => 'received', 'received_at' => now()]);
@@ -122,7 +123,8 @@ class PurchaseReceivingService
                     $this->costs->setLastCost($variant, $cost, 'purchase', $locked, $user, $qty);
                 }
                 $this->inventory->move($variant, 'purchase', $qty, ['purchase', $locked->id], $applies ? $cost : (float) $variant->fresh()->last_cost, "receipt #{$receipt->id}", $wh);
-                $receipt->items()->create(['purchase_import_item_id' => $item->id, 'product_variant_id' => $variant->id, 'quantity' => $qty, 'unit_cost' => $applies ? $cost : $variant->last_cost ?? $cost]);
+                $receiptItem = $receipt->items()->create(['purchase_import_item_id' => $item->id, 'product_variant_id' => $variant->id, 'quantity' => $qty, 'unit_cost' => $applies ? $cost : $variant->last_cost ?? $cost]);
+                app(\App\Services\Preorder\PreorderReceipts::class)->received($variant, $qty, $receiptItem->id, $wh);
                 $received[$item->id] = (int) ($received[$item->id] ?? 0) + $qty;
             }
 

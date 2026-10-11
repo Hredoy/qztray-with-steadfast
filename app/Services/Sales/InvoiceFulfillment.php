@@ -24,10 +24,16 @@ class InvoiceFulfillment
     public const DELIVERED = 'delivered';
     public const RETURNED = 'returned';
     public const CANCELLED = 'cancelled';
+    // Pre-order family (Day 62). 'ready' = every line allocated and reserved; only READY can start fulfilling.
+    public const PRE_ORDERED = 'pre_ordered';
+    public const IN_PROCUREMENT = 'in_procurement';
+    public const PARTIALLY_ARRIVED = 'partially_arrived';
+    public const READY = 'ready';
+    public const PREORDER_STATES = [self::PRE_ORDERED, self::IN_PROCUREMENT, self::PARTIALLY_ARRIVED, self::READY];
 
     /** transition => [allowed from, to] */
     private const MAP = [
-        'startFulfilling' => [[self::CONFIRMED], self::FULFILLING],
+        'startFulfilling' => [[self::CONFIRMED, self::READY], self::FULFILLING],
         'ship' => [[self::FULFILLING], self::SHIPPED],
         'deliver' => [[self::SHIPPED], self::DELIVERED],
         'return' => [[self::SHIPPED, self::DELIVERED], self::RETURNED],
@@ -92,6 +98,9 @@ class InvoiceFulfillment
             if (! in_array($cur, $from, true)) {
                 throw new IllegalFulfillmentTransition("Cannot {$name} invoice #{$invoice->id}: it is ".($cur === $to ? 'already ' : '').$cur.'.');
             }
+            if ($name === 'startFulfilling' && $cur === self::READY && ! $this->settledOrCod($invoice)) {
+                throw new IllegalFulfillmentTransition("Cannot start fulfilling pre-order #{$invoice->id}: the balance is unpaid and it is not cash on delivery.");
+            }
 
             if (in_array($invoice->stock_state, ['reserved', 'deducted'], true)) {
                 $this->moveStock($invoice, $name, $payload['reason'] ?? null);
@@ -113,6 +122,13 @@ class InvoiceFulfillment
 
             return $invoice;
         });
+    }
+
+    /** A ready pre-order may ship once paid in full, or when the unpaid balance is collected by the courier (COD). */
+    private function settledOrCod(Invoice $invoice): bool
+    {
+        return $invoice->payment_status === 'paid'
+            || ((int) $invoice->delivery_type === 2 && (float) $invoice->cod + 0.001 >= (float) $invoice->due_amount);
     }
 
     private function moveStock(Invoice $invoice, string $name, ?string $reason): void
