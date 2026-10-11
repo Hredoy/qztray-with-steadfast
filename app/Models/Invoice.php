@@ -87,6 +87,13 @@ class Invoice extends Model
     }
 
     /** Shared list filters for web + mobile: search/q, status (delivery), fulfillment, payment, courier, customer_id, from, to. */
+    /** Day 69: orders that count towards a customer's history: not cancelled, not returned. */
+    public function scopeCountsAsOrder($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('fulfillment_status')->orWhereNotIn('fulfillment_status', ['cancelled', 'returned']))
+            ->where(fn ($q) => $q->whereNull('delivery_status')->orWhere('delivery_status', '!=', 'cancelled'));
+    }
+
     /** Day 64: a pre-order is a customer deposit (liability) until delivered; only then does it count as revenue. */
     public function scopeRevenueRecognised($query)
     {
@@ -113,6 +120,17 @@ class Invoice extends Model
 
     protected static function booted(): void
     {
+        // Day 69: keep the customer's cached stats in step with their invoices.
+        static::saved(function (Invoice $invoice) {
+            if ($invoice->customer_id && ($invoice->wasRecentlyCreated || $invoice->wasChanged(['grand_total', 'fulfillment_status', 'delivery_status', 'customer_id']))) {
+                app(\App\Services\Customers\CustomerStats::class)->refresh($invoice->customer_id);
+            }
+            if ($invoice->wasChanged('customer_id') && $invoice->getOriginal('customer_id')) {
+                app(\App\Services\Customers\CustomerStats::class)->refresh((int) $invoice->getOriginal('customer_id'));
+            }
+        });
+        static::deleted(fn (Invoice $invoice) => app(\App\Services\Customers\CustomerStats::class)->refresh($invoice->customer_id));
+
         static::updated(function (Invoice $invoice) {
             if (! $invoice->wasChanged('delivery_status')) {
                 return;

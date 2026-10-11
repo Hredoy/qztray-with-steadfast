@@ -40,6 +40,26 @@ function removeAddress(index: number) {
             <div v-if="form.errors.customer_group_id" class="mt-1 text-sm text-red-600">{{ form.errors.customer_group_id }}</div>
         </div>
 
+        <div>
+            <label class="mb-1 block text-sm font-medium">{{ t("customers.type") }}</label>
+            <select v-model="form.type" class="w-full rounded-lg border bg-background p-2">
+                <option v-for="k in ['retail', 'wholesale', 'business']" :key="k" :value="k">{{ t(`customers.types.${k}`) }}</option>
+            </select>
+            <div v-if="form.errors.type" class="mt-1 text-sm text-red-600">{{ form.errors.type }}</div>
+        </div>
+
+        <div>
+            <label class="mb-1 block text-sm font-medium">{{ t("customers.email") }}</label>
+            <input v-model="form.email" type="email" class="w-full rounded-lg border p-2" />
+            <div v-if="form.errors.email" class="mt-1 text-sm text-red-600">{{ form.errors.email }}</div>
+        </div>
+
+        <div class="md:col-span-2">
+            <label class="mb-1 block text-sm font-medium">{{ t("customers.notes") }}</label>
+            <textarea v-model="form.notes" rows="2" class="w-full rounded-lg border p-2"></textarea>
+            <div v-if="form.errors.notes" class="mt-1 text-sm text-red-600">{{ form.errors.notes }}</div>
+        </div>
+
         <div class="md:col-span-2">
             <div class="mb-2 flex items-center justify-between">
                 <label class="block text-sm font-medium">Addresses</label>

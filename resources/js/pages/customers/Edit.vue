@@ -16,6 +16,9 @@ const form = useForm({
     name: props.customer.name ?? "",
     phone: props.customer.phone ?? "",
     customer_group_id: props.customer.customer_group_id ?? null,
+    type: props.customer.type ?? "retail",
+    email: props.customer.email ?? "",
+    notes: props.customer.notes ?? "",
     addresses: props.customer.addresses?.length
         ? props.customer.addresses.map((row: any) => ({ address: row.address }))
         : [{ address: "" }],

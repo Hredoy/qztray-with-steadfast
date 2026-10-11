@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class CustomerController extends Controller
@@ -28,7 +29,24 @@ class CustomerController extends Controller
         return Inertia::render('customers/Index', [
             'customers' => $customers,
             'filters' => ['q' => $q],
+            'duplicateGroups' => app(\App\Services\Customers\CustomerMerge::class)->duplicates()->count(),
         ]);
+    }
+
+    /** Day 69: customers sharing a phone number. */
+    public function duplicates(\App\Services\Customers\CustomerMerge $merge)
+    {
+        return Inertia::render('customers/Duplicates', [
+            'groups' => $merge->duplicates()->map(fn ($g) => $g->map(fn ($c) => $c->only(['id', 'code', 'name', 'phone', 'orders_count', 'total_spent', 'last_order_at']))->values())->values(),
+        ]);
+    }
+
+    public function merge(Request $request, \App\Services\Customers\CustomerMerge $merge)
+    {
+        $d = $request->validate(['keep_id' => ['required', 'integer', 'exists:customers,id'], 'drop_id' => ['required', 'integer', 'exists:customers,id', 'different:keep_id']]);
+        $kept = $merge->merge(Customer::findOrFail($d['keep_id']), Customer::findOrFail($d['drop_id']));
+
+        return redirect()->route('customers.duplicates')->with('success', "Merged into {$kept->name} ({$kept->code}).");
     }
 
     public function create()
@@ -42,6 +60,9 @@ class CustomerController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:255'],
             'customer_group_id' => ['nullable', 'integer', 'exists:customer_groups,id'],
+            'type' => ['nullable', Rule::in(Customer::TYPES)],
+            'email' => ['nullable', 'email', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'addresses' => ['required', 'array', 'min:1'],
             'addresses.*.address' => ['required', 'string', 'max:255'],
         ]);
@@ -51,6 +72,9 @@ class CustomerController extends Controller
                 'name' => $data['name'],
                 'phone' => $data['phone'],
                 'customer_group_id' => $data['customer_group_id'] ?? null,
+                'type' => $data['type'] ?? 'retail',
+                'email' => $data['email'] ?? null,
+                'notes' => $data['notes'] ?? null,
             ]);
 
             foreach ($data['addresses'] as $address) {
@@ -105,6 +129,9 @@ class CustomerController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:255'],
             'customer_group_id' => ['nullable', 'integer', 'exists:customer_groups,id'],
+            'type' => ['nullable', Rule::in(Customer::TYPES)],
+            'email' => ['nullable', 'email', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:2000'],
             'addresses' => ['required', 'array', 'min:1'],
             'addresses.*.address' => ['required', 'string', 'max:255'],
         ]);
@@ -114,6 +141,9 @@ class CustomerController extends Controller
                 'name' => $data['name'],
                 'phone' => $data['phone'],
                 'customer_group_id' => $data['customer_group_id'] ?? null,
+                'type' => $data['type'] ?? $customer->type,
+                'email' => $data['email'] ?? null,
+                'notes' => $data['notes'] ?? null,
             ]);
 
             $customer->addresses()->delete();

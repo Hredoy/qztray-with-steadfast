@@ -31,6 +31,12 @@ class MobileData
             'id' => $customer->id,
             'name' => $customer->name,
             'phone' => $customer->phone,
+            // v3 additive fields
+            'code' => $customer->code,
+            'type' => $customer->type,
+            'orders_count' => (int) $customer->orders_count,
+            'total_spent' => (float) $customer->total_spent,
+            'last_order_at' => $customer->last_order_at?->toISOString(),
             'addresses' => $customer->relationLoaded('addresses')
                 ? $customer->addresses->map(fn ($address) => [
                     'id' => $address->id,

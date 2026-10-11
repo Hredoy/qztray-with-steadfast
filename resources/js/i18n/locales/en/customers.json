@@ -16,5 +16,24 @@
         "deleteTitle": "Delete this group?",
         "edit": "Edit",
         "delete": "Delete"
+    },
+    "type": "Type",
+    "types": {
+        "retail": "Retail",
+        "wholesale": "Wholesale",
+        "business": "Business"
+    },
+    "email": "Email",
+    "notes": "Notes",
+    "code": "Code",
+    "duplicates": {
+        "banner": "{n} phone number(s) are shared by more than one customer. Review and merge.",
+        "title": "Duplicate customers",
+        "description": "Customers with the same phone number. Merging moves orders, ledger, quotations and addresses onto the one you keep.",
+        "merge": "Merge {name} into this one",
+        "confirm": "Merge {drop} into {keep}? This cannot be undone.",
+        "none": "No duplicate phone numbers.",
+        "orders": "{n} orders",
+        "back": "Back to customers"
     }
 }

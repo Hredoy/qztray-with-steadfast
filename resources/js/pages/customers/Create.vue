@@ -16,6 +16,9 @@ const form = useForm({
     name: "",
     phone: "",
     customer_group_id: null as number | null,
+    type: "retail",
+    email: "",
+    notes: "",
     addresses: [{ address: "" }],
 });
 
