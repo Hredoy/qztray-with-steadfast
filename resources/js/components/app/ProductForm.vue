@@ -1,0 +1,245 @@
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
+import { computed, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import BarcodeInput from '@/components/BarcodeInput.vue';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+type Named = { id: number; name: string };
+const props = defineProps<{
+    product?: any;
+    categories: Named[];
+    brands: Named[];
+    units: Named[];
+    taxes: (Named & { rate: string })[];
+    levels?: any[];
+    movements?: any[];
+}>();
+
+const { t } = useI18n();
+const p = props.product;
+const form = reactive({
+    name: p?.name ?? '',
+    sku: p?.sku ?? '',
+    description: p?.description ?? '',
+    category_id: p?.category_id ?? null,
+    brand_id: p?.brand_id ?? null,
+    unit_id: p?.unit_id ?? null,
+    tax_id: p?.tax_id ?? null,
+    status: p?.status ?? 'active',
+    type: p?.type ?? 'simple',
+    cost_price: '',
+    sale_price: '',
+    image: null as File | null,
+});
+const options = ref<{ name: string; values: string }[]>(
+    (p?.options ?? []).map((o: any) => ({ name: o.name, values: o.values.map((v: any) => v.value).join(', ') })),
+);
+const rows = ref<any[]>(
+    (p?.variants ?? []).map((v: any) => ({
+        id: v.id,
+        option_values: v.option_values,
+        label: v.variant_name ?? t('products.defaultVariant'),
+        is_active: v.is_active,
+        sale_price: v.sale_price,
+        cost_price: v.cost_price,
+        reorder_level: v.reorder_level,
+        sku: v.sku ?? '',
+        barcode: v.barcode ?? '',
+    })),
+);
+const bulk = reactive({ sale_price: '', cost_price: '', reorder_level: '' });
+const errors = ref<Record<string, string>>({});
+const processing = ref(false);
+const isVariable = computed(() => form.type === 'variable');
+const variantRows = computed(() => rows.value.filter((r) => r.option_values));
+
+function applyBulk() {
+    for (const r of variantRows.value) {
+        for (const k of ['sale_price', 'cost_price', 'reorder_level'] as const) {
+            if (bulk[k] !== '') r[k] = bulk[k];
+        }
+    }
+}
+
+function onImage(e: Event) {
+    form.image = (e.target as HTMLInputElement).files?.[0] ?? null;
+}
+
+function submit(force = false) {
+    const payload: Record<string, any> = { ...form, force_create: force };
+    if (isVariable.value) {
+        payload.options = options.value
+            .filter((o) => o.name.trim())
+            .map((o) => ({ name: o.name.trim(), values: [...new Set(o.values.split(',').map((v) => v.trim()).filter(Boolean))] }));
+        payload.variants = variantRows.value.map(({ label, ...r }) => r);
+        payload.defaults = { sale_price: bulk.sale_price || form.sale_price, cost_price: bulk.cost_price || form.cost_price, reorder_level: bulk.reorder_level };
+    }
+    const opts = {
+        forceFormData: true,
+        onStart: () => (processing.value = true),
+        onFinish: () => (processing.value = false),
+        onError: (e: Record<string, string>) => (errors.value = e),
+    };
+    if (p) router.post(route('products.update', p.id), { ...payload, _method: 'put' }, opts);
+    else router.post(route('products.store'), payload, opts);
+}
+
+const field = 'w-full rounded-lg border bg-background p-2 text-foreground';
+const err = (k: string) => errors.value[k];
+</script>
+
+<template>
+    <Tabs default-value="basics">
+        <TabsList>
+            <TabsTrigger value="basics">{{ t('products.tabs.basics') }}</TabsTrigger>
+            <TabsTrigger value="variants">{{ t('products.tabs.variants') }}</TabsTrigger>
+            <TabsTrigger value="pricing">{{ t('products.tabs.pricing') }}</TabsTrigger>
+            <TabsTrigger v-if="p" value="inventory">{{ t('products.tabs.inventory') }}</TabsTrigger>
+            <TabsTrigger value="images">{{ t('products.tabs.images') }}</TabsTrigger>
+        </TabsList>
+
+        <div v-if="err('duplicate')" class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+            <p>{{ err('duplicate') }}</p>
+            <button class="mt-2 rounded bg-amber-600 px-3 py-1 text-white" @click="submit(true)">{{ t('products.createAnyway') }}</button>
+        </div>
+
+        <TabsContent value="basics" class="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+                <label class="mb-1 block text-sm font-medium">{{ t('products.name') }}</label>
+                <input v-model="form.name" :class="field" />
+                <div v-if="err('name')" class="mt-1 text-sm text-red-600">{{ err('name') }}</div>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium">{{ t('products.sku') }}</label>
+                <BarcodeInput v-model="form.sku" />
+                <div v-if="err('sku')" class="mt-1 text-sm text-red-600">{{ err('sku') }}</div>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium">{{ t('products.category') }}</label>
+                <select v-model="form.category_id" :class="field">
+                    <option :value="null">{{ t('products.none') }}</option>
+                    <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium">{{ t('products.brand') }}</label>
+                <select v-model="form.brand_id" :class="field">
+                    <option :value="null">{{ t('products.none') }}</option>
+                    <option v-for="c in brands" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium">{{ t('products.unit') }}</label>
+                <select v-model="form.unit_id" :class="field">
+                    <option :value="null">{{ t('products.none') }}</option>
+                    <option v-for="c in units" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium">{{ t('products.tax') }}</label>
+                <select v-model="form.tax_id" :class="field">
+                    <option :value="null">{{ t('products.none') }}</option>
+                    <option v-for="c in taxes" :key="c.id" :value="c.id">{{ c.name }} ({{ c.rate }}%)</option>
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium">{{ t('products.status') }}</label>
+                <select v-model="form.status" :class="field">
+                    <option value="active">{{ t('products.active') }}</option>
+                    <option value="inactive">{{ t('products.inactive') }}</option>
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium">{{ t('products.type') }}</label>
+                <select v-model="form.type" :class="field">
+                    <option value="simple">{{ t('products.simple') }}</option>
+                    <option value="variable">{{ t('products.variable') }}</option>
+                </select>
+            </div>
+            <template v-if="!p && !isVariable">
+                <div>
+                    <label class="mb-1 block text-sm font-medium">{{ t('products.costPrice') }}</label>
+                    <input v-model="form.cost_price" type="number" min="0" step="0.01" :class="field" />
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium">{{ t('products.salePrice') }}</label>
+                    <input v-model="form.sale_price" type="number" min="0" step="0.01" :class="field" />
+                </div>
+            </template>
+            <div class="md:col-span-2">
+                <label class="mb-1 block text-sm font-medium">{{ t('products.description') }}</label>
+                <textarea v-model="form.description" rows="3" :class="field"></textarea>
+            </div>
+        </TabsContent>
+
+        <TabsContent value="variants" class="mt-4 space-y-4">
+            <p v-if="!isVariable" class="text-sm text-muted-foreground">{{ t('products.simpleHint') }}</p>
+            <template v-else>
+                <div v-for="(o, i) in options" :key="i" class="flex flex-wrap gap-2">
+                    <input v-model="o.name" :placeholder="t('products.optionName')" class="w-40 rounded-lg border bg-background p-2" />
+                    <input v-model="o.values" :placeholder="t('products.optionValues')" class="min-w-60 flex-1 rounded-lg border bg-background p-2" />
+                    <button type="button" class="rounded-lg border px-3" @click="options.splice(i, 1)">{{ t('products.remove') }}</button>
+                </div>
+                <button v-if="options.length < 3" type="button" class="rounded-lg border px-3 py-1.5 text-sm" @click="options.push({ name: '', values: '' })">
+                    {{ t('products.addOption') }}
+                </button>
+                <p class="text-xs text-muted-foreground">{{ t('products.generateHint') }}</p>
+                <div v-if="err('options')" class="text-sm text-red-600">{{ err('options') }}</div>
+
+                <div class="flex flex-wrap items-end gap-2 rounded-lg border p-3">
+                    <span class="text-sm font-medium">{{ t('products.bulk') }}</span>
+                    <input v-model="bulk.sale_price" type="number" min="0" step="0.01" :placeholder="t('products.salePrice')" class="w-28 rounded border bg-background p-1.5 text-sm" />
+                    <input v-model="bulk.cost_price" type="number" min="0" step="0.01" :placeholder="t('products.costPrice')" class="w-28 rounded border bg-background p-1.5 text-sm" />
+                    <input v-model="bulk.reorder_level" type="number" min="0" :placeholder="t('products.reorderLevel')" class="w-28 rounded border bg-background p-1.5 text-sm" />
+                    <button v-if="p" type="button" class="rounded bg-black px-3 py-1.5 text-sm text-white" @click="applyBulk">{{ t('products.applyAll') }}</button>
+                    <span v-else class="text-xs text-muted-foreground">{{ t('products.bulkNew') }}</span>
+                </div>
+
+                <div v-for="r in variantRows" :key="r.id" class="flex flex-wrap items-center gap-2 rounded-lg border p-2">
+                    <label class="flex min-w-36 items-center gap-2 font-medium">
+                        <input v-model="r.is_active" type="checkbox" :aria-label="t('products.enabled')" /> {{ r.label }}
+                    </label>
+                    <input v-model="r.sale_price" type="number" min="0" step="0.01" :aria-label="t('products.salePrice')" class="w-24 rounded border bg-background p-1.5 text-sm" />
+                    <input v-model="r.cost_price" type="number" min="0" step="0.01" :aria-label="t('products.costPrice')" class="w-24 rounded border bg-background p-1.5 text-sm" />
+                    <input v-model="r.reorder_level" type="number" min="0" :aria-label="t('products.reorderLevel')" class="w-20 rounded border bg-background p-1.5 text-sm" />
+                    <div class="w-40"><BarcodeInput v-model="r.sku" :placeholder="t('products.sku')" /></div>
+                    <div class="w-40"><BarcodeInput v-model="r.barcode" :placeholder="t('products.barcode')" /></div>
+                </div>
+            </template>
+        </TabsContent>
+
+        <TabsContent value="pricing" class="mt-4 text-sm text-muted-foreground">{{ t('products.pricingSoon') }}</TabsContent>
+
+        <TabsContent v-if="p" value="inventory" class="mt-4 space-y-4">
+            <table class="w-full text-sm">
+                <thead><tr class="text-left"><th>{{ t('products.variant') }}</th><th>{{ t('products.warehouse') }}</th><th>{{ t('products.onHand') }}</th><th>{{ t('products.reserved') }}</th></tr></thead>
+                <tbody>
+                    <tr v-for="l in levels" :key="`${l.product_variant_id}-${l.warehouse}`">
+                        <td>{{ p.variants.find((v: any) => v.id === l.product_variant_id)?.variant_name ?? t('products.defaultVariant') }}</td>
+                        <td>{{ l.warehouse }}</td><td>{{ l.on_hand }}</td><td>{{ l.reserved }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <h4 class="font-medium">{{ t('products.recentMovements') }}</h4>
+            <table class="w-full text-sm">
+                <thead><tr class="text-left"><th>{{ t('products.date') }}</th><th>{{ t('products.movementType') }}</th><th>{{ t('products.qty') }}</th><th>{{ t('products.onHandAfter') }}</th></tr></thead>
+                <tbody>
+                    <tr v-for="m in movements" :key="m.id"><td>{{ m.created_at }}</td><td>{{ m.type }}</td><td>{{ m.qty }}</td><td>{{ m.on_hand_after }}</td></tr>
+                </tbody>
+            </table>
+        </TabsContent>
+
+        <TabsContent value="images" class="mt-4">
+            <img v-if="p?.image_path" :src="`/storage/${p.image_path}`" alt="" class="mb-3 h-32 rounded-lg border object-cover" />
+            <input type="file" accept="image/*" :class="field" @change="onImage" />
+            <div v-if="err('image')" class="mt-1 text-sm text-red-600">{{ err('image') }}</div>
+        </TabsContent>
+    </Tabs>
+
+    <div class="mt-4 flex justify-end">
+        <button class="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-50" :disabled="processing" @click="submit(false)">
+            {{ p ? t('products.update') : t('products.create') }}
+        </button>
+    </div>
+</template>

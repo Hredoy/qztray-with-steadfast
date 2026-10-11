@@ -12,9 +12,9 @@ class ProductVariant extends Model
     use HasFactory;
 
     protected $fillable = ['product_id', 'variant_name', 'sku', 'cost_price', 'sale_price', 'stock',
-        'barcode', 'option_values', 'legacy_variant_name', 'reorder_level', 'last_cost', 'avg_cost', 'is_default'];
+        'barcode', 'option_values', 'legacy_variant_name', 'reorder_level', 'last_cost', 'avg_cost', 'is_default', 'is_active'];
 
-    protected $casts = ['option_values' => 'array', 'is_default' => 'boolean'];
+    protected $casts = ['option_values' => 'array', 'is_default' => 'boolean', 'is_active' => 'boolean'];
 
     public function product(): BelongsTo
     {
