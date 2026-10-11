@@ -44,7 +44,7 @@ class OptionsSchemaTest extends TestCase
 
     public function test_rollback_removes_day18_schema(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 4]);
+        Artisan::call('migrate:rollback', ['--step' => 5]);
         $this->assertFalse(Schema::hasTable('product_options'));
         $this->assertFalse(Schema::hasTable('variant_cost_history'));
         $this->assertFalse(Schema::hasColumn('product_variants', 'barcode'));

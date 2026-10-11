@@ -75,6 +75,7 @@ export const navGroups: NavGroupDef[] = [
         collapsible: true,
         items: [
             { labelKey: 'nav.items.categories', href: '/categories', flag: 'catalog' },
+            { labelKey: 'nav.items.collections', href: '/collections', flag: 'catalog' },
             { labelKey: 'nav.items.brands', href: '/brands', flag: 'catalog' },
             { labelKey: 'nav.items.units', href: '/units', flag: 'catalog' },
             { labelKey: 'nav.items.priceLists', href: '/price-lists', flag: 'catalog' },

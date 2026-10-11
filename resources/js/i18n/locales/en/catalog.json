@@ -15,5 +15,7 @@
         "defaultRate": "Default tax rate (%)",
         "inclusive": "Prices include tax",
         "exclusive": "Prices exclude tax (added on top)"
-    }
+    },
+    "categories": {"title":"Categories","description":"Organise products in a category tree.","parent":"Parent category","none":"None (top level)","products":"Products","children":"Sub-categories","inUse":"Category has products or sub-categories."},
+    "collections": {"title":"Collections","description":"Smart collections built from rules.","brand":"Brand","category":"Category","status":"Status","any":"Any","inStock":"In stock only","priceMin":"Min price","priceMax":"Max price","preview":"Preview count","matches":"{n} matching products","count":"Products"}
 }
