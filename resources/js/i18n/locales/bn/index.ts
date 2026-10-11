@@ -22,5 +22,6 @@ import demandPool from './demandPool.json';
 import promotions from './promotions.json';
 import loyalty from './loyalty.json';
 import reports from './reports.json';
+import dashboard from './dashboard.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns, receivables, preorder, demandPool, promotions, loyalty, reports };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns, receivables, preorder, demandPool, promotions, loyalty, reports, dashboard };
