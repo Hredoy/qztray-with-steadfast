@@ -20,6 +20,13 @@ class IdGenerateService
         return 'PR-'.date('ymd').sprintf('%04d', $count + 1);
     }
 
+    public function generateNextSaleReturnNo(): string
+    {
+        $count = \App\Models\SaleReturn::where('created_at', 'like', date('Y-m-d').'%')->count();
+
+        return 'SR-'.date('ymd').sprintf('%04d', $count + 1);
+    }
+
     public function generateNextPurchaseQuotationNo(): string
     {
         $count = \App\Models\PurchaseQuotation::where('created_at', 'like', date('Y-m-d').'%')->count();

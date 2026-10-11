@@ -35,6 +35,23 @@ final class InventoryService
         return $this->apply($v, 'sale', -$qty, -$qty, $ref, $unitCost, null, $wh);
     }
 
+    /** Damaged returns: only stock_levels.damaged grows; on_hand/reserved untouched (movement qty 0 keeps the on_hand ledger invariant). */
+    public function addDamaged(ProductVariant $v, int $qty, array $ref = [], ?string $reason = null, ?Warehouse $wh = null): StockMovement
+    {
+        return DB::transaction(function () use ($v, $qty, $ref, $reason, $wh) {
+            $wh ??= Warehouse::default();
+            $lvl = StockLevel::lockFor($v->id, $wh->id);
+            $lvl->damaged += $qty;
+            $lvl->save();
+
+            return StockMovement::create([
+                'product_variant_id' => $v->id, 'warehouse_id' => $wh->id, 'type' => 'damage', 'qty' => 0, 'reserved_delta' => 0,
+                'on_hand_after' => $lvl->on_hand, 'reserved_after' => $lvl->reserved, 'ref_type' => $ref[0] ?? null, 'ref_id' => $ref[1] ?? null,
+                'reason' => trim("damaged +{$qty} ".$reason), 'user_id' => auth()->id(),
+            ]);
+        });
+    }
+
     private function apply(ProductVariant $v, string $type, int $qty, int $reservedDelta, array $ref, ?float $unitCost, ?string $reason, ?Warehouse $wh, bool $clampRelease = false): StockMovement
     {
         return DB::transaction(function () use ($v, $type, $qty, $reservedDelta, $ref, $unitCost, $reason, $wh, $clampRelease) {

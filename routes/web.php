@@ -101,6 +101,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('purchase-quotations/{purchase_quotation}/accept', [\App\Http\Controllers\PurchaseQuotationController::class, 'accept'])->name('purchase-quotations.accept');
     Route::get('purchase-quotations/{purchase_quotation}/pdf', [\App\Http\Controllers\PurchaseQuotationController::class, 'pdf'])->name('purchase-quotations.pdf');
 
+    Route::resource('sale-returns', \App\Http\Controllers\SaleReturnController::class)->only(['index', 'create', 'store', 'show'])->parameters(['sale-returns' => 'saleReturn']);
+    Route::get('sale-returns/{saleReturn}/pdf', [\App\Http\Controllers\SaleReturnController::class, 'pdf'])->name('sale-returns.pdf');
     Route::resource('purchase-returns', \App\Http\Controllers\PurchaseReturnController::class)->only(['index', 'create', 'store', 'show']);
 
     Route::resource('suppliers', SupplierController::class)->except(['destroy']);

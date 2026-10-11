@@ -56,6 +56,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.items.saleQuotations', href: '/sale-quotations', flag: 'sales.quotations' },
             { labelKey: 'nav.items.preorders', href: '/preorders', flag: 'sales.preorders' },
             { labelKey: 'nav.items.fulfillment', href: '/fulfillment', flag: 'sales.fulfillment' },
+            { labelKey: 'nav.items.saleReturns', href: '/sale-returns', flag: 'sales.returns' },
         ],
     },
     {
