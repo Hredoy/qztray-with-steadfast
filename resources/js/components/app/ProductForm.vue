@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import CostHistory from '@/components/app/CostHistory.vue';
 import BarcodeInput from '@/components/BarcodeInput.vue';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -14,6 +15,7 @@ const props = defineProps<{
     taxes: (Named & { rate: string })[];
     levels?: any[];
     movements?: any[];
+    costHistory?: any[];
 }>();
 
 const { t } = useI18n();
@@ -228,6 +230,7 @@ const err = (k: string) => errors.value[k];
                     <tr v-for="m in movements" :key="m.id"><td>{{ m.created_at }}</td><td>{{ m.type }}</td><td>{{ m.qty }}</td><td>{{ m.on_hand_after }}</td></tr>
                 </tbody>
             </table>
+            <CostHistory :rows="costHistory ?? []" />
         </TabsContent>
 
         <TabsContent value="images" class="mt-4">

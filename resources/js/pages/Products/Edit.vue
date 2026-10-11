@@ -14,6 +14,7 @@ const props = defineProps<{
     taxes: any[];
     levels: any[];
     movements: any[];
+    costHistory: any[];
 }>();
 const { t } = useI18n();
 
@@ -59,6 +60,7 @@ function submitAdjustment(variantId: number) {
                     :taxes="taxes"
                     :levels="levels"
                     :movements="movements"
+                    :cost-history="costHistory"
                 />
             </div>
 

@@ -70,5 +70,15 @@
         "variants": "{count} variants",
         "confirmTitle": "Apply to selected products?",
         "confirmBody": "Set {what} on {count} selected products."
-    }
+    },
+    "costLast": "Last cost",
+    "costUseExisting": "Use existing cost",
+    "costSetNew": "Set new cost",
+    "costNew": "New cost",
+    "costHistory": "Cost history",
+    "costOld": "Old",
+    "costNewCol": "New",
+    "costSource": "Source",
+    "costBy": "By",
+    "costNone": "No cost changes yet"
 }

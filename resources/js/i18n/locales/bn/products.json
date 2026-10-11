@@ -70,5 +70,15 @@
         "variants": "{count}টি ভ্যারিয়েন্ট",
         "confirmTitle": "নির্বাচিত পণ্যে প্রয়োগ করবেন?",
         "confirmBody": "{count}টি নির্বাচিত পণ্যে {what} সেট করা হবে।"
-    }
+    },
+    "costLast": "সর্বশেষ ক্রয়মূল্য",
+    "costUseExisting": "বিদ্যমান মূল্য ব্যবহার",
+    "costSetNew": "নতুন মূল্য নির্ধারণ",
+    "costNew": "নতুন মূল্য",
+    "costHistory": "ক্রয়মূল্যের ইতিহাস",
+    "costOld": "পুরনো",
+    "costNewCol": "নতুন",
+    "costSource": "উৎস",
+    "costBy": "ব্যবহারকারী",
+    "costNone": "এখনো কোনো পরিবর্তন নেই"
 }

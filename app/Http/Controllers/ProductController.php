@@ -190,6 +190,12 @@ class ProductController extends Controller
                 ->get(['product_variant_id', 'warehouses.name as warehouse', 'on_hand', 'reserved', 'damaged']),
             'movements' => DB::table('stock_movements')->whereIn('product_variant_id', $product->variants->pluck('id'))
                 ->latest('id')->limit(20)->get(['id', 'product_variant_id', 'type', 'qty', 'on_hand_after', 'reason', 'created_at']),
+            'costHistory' => DB::table('variant_cost_history as h')
+                ->join('product_variants as v', 'v.id', '=', 'h.product_variant_id')
+                ->leftJoin('users as u', 'u.id', '=', 'h.user_id')
+                ->whereIn('h.product_variant_id', $product->variants->pluck('id'))
+                ->latest('h.id')->limit(50)
+                ->get(['h.id', 'v.variant_name', 'h.old_cost', 'h.new_cost', 'h.source', 'u.name as user', 'h.created_at']),
         ] + $this->lookups());
     }
 
