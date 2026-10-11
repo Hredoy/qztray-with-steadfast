@@ -50,6 +50,9 @@
     "saveDraft": "খসড়া হিসেবে সংরক্ষণ",
     "saveOrdered": "অর্ডার হিসেবে সংরক্ষণ",
     "received": "গৃহীত",
+    "receiveQty": "গ্রহণের পরিমাণ",
+    "receive": "স্টক গ্রহণ করুন",
+    "allowOver": "অর্ডারের বেশি গ্রহণের অনুমতি",
     "costType": {
         "china_local": "চীন স্থানীয়",
         "china_to_bd_freight": "চীন থেকে বাংলাদেশ ভাড়া",

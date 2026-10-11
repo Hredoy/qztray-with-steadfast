@@ -50,6 +50,9 @@
     "saveDraft": "Save as draft",
     "saveOrdered": "Save as ordered",
     "received": "Received",
+    "receiveQty": "Receive qty",
+    "receive": "Receive stock",
+    "allowOver": "Allow receiving more than ordered",
     "costType": {
         "china_local": "China local",
         "china_to_bd_freight": "China to BD freight",

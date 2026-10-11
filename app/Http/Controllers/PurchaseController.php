@@ -7,6 +7,8 @@ use App\Models\PurchaseCost;
 use App\Models\PurchaseImport;
 use App\Models\Supplier;
 use App\Models\Warehouse;
+use App\Services\PurchaseReceivingService;
+use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -73,6 +75,25 @@ class PurchaseController extends Controller
                 'costs' => $purchase->purchaseCosts->map->only('type', 'amount')->values(),
             ],
         ]);
+    }
+
+    public function receive(Request $request, PurchaseImport $purchase, PurchaseReceivingService $svc)
+    {
+        $data = $request->validate([
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
+            'allow_over' => ['nullable', 'boolean'],
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.item_id' => ['required', 'integer'],
+            'lines.*.quantity' => ['required', 'integer', 'min:0'],
+        ]);
+
+        try {
+            $svc->receiveLines($purchase, $data['lines'], $data['idempotency_key'] ?? null, $request->user(), (bool) ($data['allow_over'] ?? false));
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return redirect()->route('purchases.show', $purchase)->with('success', 'Stock received.');
     }
 
     private function editable(PurchaseImport $p): bool

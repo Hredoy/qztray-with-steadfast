@@ -86,6 +86,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::redirect('purchases', '/purchase-imports'); // list lives at purchase-imports (imports + manual)
     Route::resource('purchases', \App\Http\Controllers\PurchaseController::class)->only(['create', 'store', 'show', 'edit', 'update'])->parameters(['purchases' => 'purchase']);
 
+    Route::post('purchases/{purchase}/receive', [\App\Http\Controllers\PurchaseController::class, 'receive'])->name('purchases.receive');
+
     Route::get('purchase-imports', [PurchaseImportController::class, 'index'])->name('purchase-imports.index');
     Route::get('purchase-imports/create', [PurchaseImportController::class, 'create'])->name('purchase-imports.create');
     Route::post('purchase-imports/extract', [PurchaseImportController::class, 'extract'])->name('purchase-imports.extract');

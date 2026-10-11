@@ -6,7 +6,10 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\PurchaseImport;
 use App\Models\PurchaseImportItem;
+use App\Models\PurchaseReceipt;
+use App\Models\PurchaseReceiptItem;
 use App\Models\User;
+use App\Models\Warehouse;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
@@ -60,6 +63,73 @@ class PurchaseReceivingService
             }
 
             $import->update(['status' => 'received', 'received_at' => now()]);
+        });
+    }
+
+    /**
+     * Full or partial receipt for a manual purchase. $lines = [['item_id' => int, 'quantity' => int>0]].
+     * Same $key twice returns the first receipt untouched (double submit). Cost changes only for
+     * lines flagged set_cost (or a variant with no cost yet) and only when the landed cost differs.
+     *
+     * @throws DomainException cancelled/received purchase, foreign item, over-receive without $allowOver
+     */
+    public function receiveLines(PurchaseImport $po, array $lines, ?string $key = null, ?User $user = null, bool $allowOver = false): PurchaseReceipt
+    {
+        return DB::transaction(function () use ($po, $lines, $key, $user, $allowOver) {
+            $locked = PurchaseImport::whereKey($po->id)->lockForUpdate()->firstOrFail();
+            if ($key && ($dupe = PurchaseReceipt::where('idempotency_key', $key)->where('purchase_import_id', $po->id)->first())) {
+                return $dupe;
+            }
+            if ($locked->status === 'cancelled' || $this->isReceived($locked)) {
+                throw new DomainException("This purchase is {$locked->status} and cannot be received.");
+            }
+
+            $items = $locked->items()->get()->keyBy('id');
+            $received = PurchaseReceiptItem::whereIn('purchase_import_item_id', $items->keys())
+                ->selectRaw('purchase_import_item_id as id, SUM(quantity) as qty')->groupBy('purchase_import_item_id')->pluck('qty', 'id');
+            $wanted = collect($lines)->filter(fn ($l) => (int) $l['quantity'] > 0);
+            if ($wanted->isEmpty()) {
+                throw new DomainException('Nothing to receive.');
+            }
+
+            foreach ($wanted as $l) {
+                $item = $items[$l['item_id']] ?? throw new DomainException('Line does not belong to this purchase.');
+                if (! $allowOver && (int) ($received[$item->id] ?? 0) + (int) $l['quantity'] > $item->quantity) {
+                    throw new DomainException("Cannot receive more than ordered for {$item->product_name}.");
+                }
+            }
+
+            $wh = $locked->warehouse_id ? Warehouse::find($locked->warehouse_id) : null;
+            $receipt = PurchaseReceipt::create([
+                'purchase_import_id' => $locked->id, 'warehouse_id' => $wh?->id, 'received_at' => now(),
+                'user_id' => $user?->id, 'idempotency_key' => $key,
+            ]);
+            $landed = $locked->landedUnitCosts();
+
+            foreach ($wanted as $l) {
+                $item = $items[$l['item_id']];
+                $qty = (int) $l['quantity'];
+                $variant = $item->product_variant_id
+                    ? ProductVariant::findOrFail($item->product_variant_id)
+                    : $this->findOrCreateVariant($this->findOrCreateProduct($item->product_name, $item->sku, $item->variant_name), $item->variant_name, $item->sku, (float) $item->unit_cost);
+                $item->update(['product_variant_id' => $variant->id, 'product_id' => $variant->product_id]);
+
+                $cost = round($landed[$item->id] ?? (float) $item->unit_cost, 2);
+                $noCost = $variant->last_cost === null || (float) $variant->last_cost == 0.0;
+                $applies = ($item->set_cost || $noCost) && round((float) $variant->last_cost, 2) !== $cost;
+                // History is weighted against stock BEFORE this receipt, so it is written first.
+                if ($applies) {
+                    $this->costs->setLastCost($variant, $cost, 'purchase', $locked, $user, $qty);
+                }
+                $this->inventory->move($variant, 'purchase', $qty, ['purchase', $locked->id], $applies ? $cost : (float) $variant->fresh()->last_cost, "receipt #{$receipt->id}", $wh);
+                $receipt->items()->create(['purchase_import_item_id' => $item->id, 'product_variant_id' => $variant->id, 'quantity' => $qty, 'unit_cost' => $applies ? $cost : $variant->last_cost ?? $cost]);
+                $received[$item->id] = (int) ($received[$item->id] ?? 0) + $qty;
+            }
+
+            $done = $items->every(fn ($i) => (int) ($received[$i->id] ?? 0) >= $i->quantity);
+            $locked->update($done ? ['status' => 'received', 'received_at' => now()] : ['status' => 'partial']);
+
+            return $receipt;
         });
     }
 
