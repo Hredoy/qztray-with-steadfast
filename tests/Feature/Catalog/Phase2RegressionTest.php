@@ -56,12 +56,14 @@ class Phase2RegressionTest extends TestCase
     {
         $row = ['sku' => 'S1', 'name' => 'Cap', 'sale_price' => 100.0, 'cost_price' => 40.0, 'reorder_level' => 2];
         $x = new ProductExcel;
-        $x->apply([$row]);
-        $x->apply([$row]);
+        $u = User::factory()->create();
+        $x->apply([$row], $u);
+        $x->apply([$row], $u);
 
         $v = ProductVariant::where('sku', 'S1')->firstOrFail();
         $this->assertEquals(40, (float) $v->last_cost);
         $this->assertSame(['import'], $v->costHistory()->pluck('source')->all());
+        $this->assertSame($u->id, $v->costHistory()->first()->user_id);
     }
 }
 
