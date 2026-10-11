@@ -78,6 +78,7 @@ class ProductApiController extends Controller
         $variants = ProductVariant::with('product')->sellable()
             ->where(function ($query) use ($q) {
                 $query->where('sku', $q)
+                    ->orWhere('barcode', $q)
                     ->orWhere('sku', 'like', "%{$q}%")
                     ->orWhereHas('product', fn ($product) => $product->where('name', 'like', "%{$q}%"))
                     ->orWhere('variant_name', 'like', "%{$q}%");

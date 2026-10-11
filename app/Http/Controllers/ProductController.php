@@ -69,7 +69,7 @@ class ProductController extends Controller
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('sku', 'like', "%{$search}%")
-                ->orWhereHas('variants', fn ($v) => $v->where('sku', 'like', "%{$search}%"))))
+                ->orWhereHas('variants', fn ($v) => $v->where('sku', 'like', "%{$search}%")->orWhere('barcode', $search))))
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
             ->when($request->filled('brand_id'), fn ($q) => $q->where('brand_id', $request->integer('brand_id')))
             // Default view = the live catalogue (everything not archived). status=inactive shows the archive, status=all shows both.

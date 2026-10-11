@@ -110,4 +110,13 @@ class ProductListTest extends TestCase
         $this->assertSame(['C', 'A', 'B'], $order('newest'));
         $this->actingAs($u)->get('/products?sort=password;drop')->assertSessionHasErrors('sort');
     }
+
+    public function test_search_finds_a_product_by_scanned_barcode(): void
+    {
+        $this->product('Tee', 5)->variants()->first()->update(['barcode' => '8901234567890']);
+        $this->product('Hat', 5);
+        $u = User::factory()->create();
+
+        $this->assertSame(['Tee'], $this->names($this->actingAs($u)->get('/products?search=8901234567890')));
+    }
 }

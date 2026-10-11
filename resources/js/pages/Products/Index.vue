@@ -118,7 +118,7 @@ const confirmText = computed(() => {
                 </template>
             </PageHeader>
 
-            <FilterBar :filters="filters" :chips="chips" />
+            <FilterBar :filters="filters" :chips="chips" scan />
 
             <div v-if="selected.length" class="bg-muted flex flex-wrap items-center gap-2 rounded-lg border p-2" role="region" :aria-label="t('products.list.bulk')">
                 <span class="text-sm font-medium">{{ t('products.list.selected', { count: selected.length }) }}</span>

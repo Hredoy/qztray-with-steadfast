@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { Search, X } from 'lucide-vue-next';
+import { ScanBarcode, Search, X } from 'lucide-vue-next';
 import { onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import BarcodeScanner from '@/components/BarcodeScanner.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export type FilterValues = Record<string, string | undefined>;
 export interface FilterChip { key: string; label: string; options: { value: string; label: string }[] }
 
-const props = defineProps<{ filters?: FilterValues; chips?: FilterChip[]; dateRange?: boolean }>();
+const props = defineProps<{ filters?: FilterValues; chips?: FilterChip[]; dateRange?: boolean; scan?: boolean }>();
 const emit = defineEmits<{ 'update:filters': [FilterValues] }>();
 const { t } = useI18n();
 const state = reactive<FilterValues>({ ...props.filters });
+const scanning = ref(false);
+function onScan(code: string) {
+    state.search = code;
+    scanning.value = false;
+    apply();
+}
 const composing = ref(false); // don't fire mid-IME (Bangla) composition
 
 function apply() {
@@ -44,6 +51,8 @@ const ring = 'focus-visible:ring-primary/70';
                 <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden="true" />
                 <Input v-model="state.search" type="search" :placeholder="t('ui.filter.search')" :aria-label="t('ui.filter.search')" :class="['h-11 pl-9 sm:h-9', ring]"
                     @compositionstart="composing = true" @compositionend="composing = false; applySoon()" @input="applySoon" />
+                <button v-if="scan" type="button" class="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 flex w-10 items-center justify-center" :aria-label="t('common.barcode.scan')" @click="scanning = true"><ScanBarcode class="size-5" /></button>
+                <BarcodeScanner v-if="scan" :is-open="scanning" @scanned="onScan" @close="scanning = false" />
             </div>
             <template v-if="dateRange">
                 <Input v-model="state.from" type="date" :aria-label="t('ui.filter.from')" :class="['h-11 w-40 sm:h-9', ring]" @change="apply" />
