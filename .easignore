@@ -1,0 +1,12 @@
+# EAS Build archives the git root. The Android app lives in mobile/, so upload only that (and drop its build outputs).
+/*
+!/mobile
+/mobile/node_modules
+/mobile/*.png
+/mobile/*.apk
+/mobile/*.aab
+/mobile/*.log
+/mobile/ui*.xml
+/mobile/android/build
+/mobile/android/app/build
+/mobile/android/.gradle

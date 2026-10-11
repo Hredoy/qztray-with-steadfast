@@ -9,7 +9,7 @@ This is the release note and runbook for the v3 cut-over (all of Phases 0-9). Th
 - **Purchasing v2**: manual purchases, partial receipts, payments, returns, supplier quotations.
 - **Sales v2**: line-based invoices, totals, fulfillment state machine, couriers and shipments, returns / exchanges, prints, receivables.
 - **Pre-orders**, **Promotions and coupons**, **Customers v2 and Loyalty**, **Reports** (29, CSV / PDF), **Dashboard** with period comparison, **POS** with registers, **Team & Access** (roles / permissions).
-- Mobile app 1.1.0: pre-orders (list, deposits, new pre-order), dashboard tiles.
+- Mobile app 1.1.0: pre-orders (list, deposits, new pre-order), dashboard tiles. Release APK: `mobile/scoopysheet-1.1.0-release.apk` (EAS build `491642c5`; it reports versionName 1.0.0 build 3 because that build was cut before the gradle bump).
 
 ## Database
 
@@ -18,7 +18,7 @@ This is the release note and runbook for the v3 cut-over (all of Phases 0-9). Th
 | `scoopysheet` | The live database (the migrated copy of the former `happy`). |
 | `scoopysheet_legacy_backup` | The unrelated database that was called `scoopysheet` before (a different POS product). It was copied here before being replaced. Drop it when you are sure you do not need it. |
 
-Backups taken before the cut-over are in `E:\happy-backups\<timestamp>\` (full dumps of `happy` and the old `scoopysheet`, row counts, checksums).
+Backups taken before the cut-over are in `E:\happy-backups\` (`final-20261011-171922\` is the last one: full dumps of `happy` and of the old `scoopysheet`, plus row counts). `happy_v3` is an empty development schema left over from building v3; it can be dropped. The former `happy` database and the temporary rehearsal copy have been dropped.
 
 ## Order of play (what was done)
 
@@ -39,7 +39,7 @@ Backups taken before the cut-over are in `E:\happy-backups\<timestamp>\` (full d
 
 - **Flags** are instant: set the `FEATURE_*` back to `"false"` in `docker-compose.yml` and recreate the containers.
 - **Data**: restore the dump in `E:\happy-backups\...\happy.sql` (it recreates the `happy` database). Anything sold after the cut-over would be lost on restore, so prefer fixing forward.
-- **Code**: the previous release is the `main` commit before the v3 merge (`e3d752b`).
+- **Code**: the previous release is the `main` commit before the v3 merge (`e3d752b`). The stopped-and-replaced old containers are gone; to go back, check out `e3d752b`, set `DB_DATABASE` to a restored `happy` and `docker compose up -d --build`.
 
 ## Known gaps
 
