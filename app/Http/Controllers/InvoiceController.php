@@ -29,29 +29,11 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        $q = $request->string('q')->toString();
-        $courier = $request->string('courier')->toString();
-        $status = $request->string('status')->toString();
-
-        $query = Invoice::query()
-            ->when($q, function ($query) use ($q) {
-                $query->where(function ($sub) use ($q) {
-                    $sub->where('invoice_id', 'like', "%{$q}%")
-                        ->orWhere('stead_fast_id', 'like', "%{$q}%")
-                        ->orWhere('name', 'like', "%{$q}%")
-                        ->orWhere('phone', 'like', "%{$q}%");
-                });
-            })
-            ->when($courier, function ($query) use ($courier) {
-                $courier === 'none'
-                    ? $query->whereNull('courier')
-                    : $query->where('courier', $courier);
-            })
-            ->when($status, function ($query) use ($status) {
-                $status === 'none'
-                    ? $query->whereNull('delivery_status')
-                    : $query->where('delivery_status', $status);
-            });
+        $filters = array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to']), 'filled');
+        $filters['search'] ??= $filters['q'] ?? null;
+        unset($filters['q']);
+        $filters = array_filter($filters, 'filled');
+        $query = Invoice::query()->filter($filters);
 
         $invoices = (clone $query)
             ->latest('id')
@@ -62,11 +44,10 @@ class InvoiceController extends Controller
 
         return Inertia::render('invoices/Index', [
             'invoices' => $invoices,
-            'filters' => [
-                'q' => $q,
-                'courier' => $courier,
-                'status' => $status,
-            ],
+            'filters' => $filters,
+            'fulfillmentOptions' => ['confirmed', 'fulfilling', 'shipped', 'delivered', 'returned', 'cancelled'],
+            'paymentOptions' => ['unpaid', 'partial', 'paid'],
+            'customers' => \App\Models\Customer::orderBy('name')->limit(500)->get(['id', 'name']),
             'courierOptions' => ['steadfast', 'pathao', 'carrybee'],
             'statusOptions' => Invoice::query()
                 ->whereNotNull('delivery_status')

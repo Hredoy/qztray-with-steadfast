@@ -24,17 +24,9 @@ class InvoiceApiController extends Controller
 {
     public function index(Request $request)
     {
-        $q = $request->string('q')->toString();
-
         $invoices = Invoice::query()
-            ->when($q, function ($query) use ($q) {
-                $query->where(function ($sub) use ($q) {
-                    $sub->where('invoice_id', 'like', "%{$q}%")
-                        ->orWhere('stead_fast_id', 'like', "%{$q}%")
-                        ->orWhere('name', 'like', "%{$q}%")
-                        ->orWhere('phone', 'like', "%{$q}%");
-                });
-            })
+            ->with(['items', 'shipments.courier:id,name,code'])
+            ->filter(array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to']), 'filled'))
             ->latest('id')
             ->paginate((int) $request->integer('per_page', 15))
             ->withQueryString();
@@ -73,7 +65,7 @@ class InvoiceApiController extends Controller
 
     public function show(Request $request, Invoice $invoice, WhatsAppFreeService $whatsAppFreeService)
     {
-        $invoice->load(['customer', 'orderNote']);
+        $invoice->load(['customer', 'orderNote', 'items', 'shipments.courier:id,name,code']);
 
         $whatsappSettings = BusinessSetting::where('key', 'whatsapp')->first();
         $waLink = null;

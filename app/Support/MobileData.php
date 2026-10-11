@@ -103,6 +103,22 @@ class MobileData
             'cod' => (float) $invoice->cod,
             'delivery_type' => (int) $invoice->delivery_type,
             'total' => (float) $invoice->total,
+            // v3 additive fields; legacy fields above keep their meaning.
+            'grand_total' => (float) $invoice->grand_total,
+            'paid' => (float) $invoice->paid_amount,
+            'due' => (float) $invoice->due_amount,
+            'payment_status' => $invoice->payment_status,
+            'fulfillment_status' => $invoice->fulfillment_status,
+            'stock_state' => $invoice->stock_state,
+            'items' => $invoice->relationLoaded('items') ? $invoice->items->map(fn ($i) => [
+                'id' => $i->id, 'product_variant_id' => $i->product_variant_id, 'name' => $i->name, 'sku' => $i->sku,
+                'qty' => (int) $i->qty, 'unit_price' => (float) $i->unit_price, 'discount' => (float) $i->discount,
+                'tax_amount' => (float) $i->tax_amount, 'line_total' => (float) $i->line_total,
+            ])->values()->all() : [],
+            'shipments' => $invoice->relationLoaded('shipments') ? $invoice->shipments->map(fn ($sh) => [
+                'id' => $sh->id, 'courier' => $sh->courier?->name, 'courier_code' => $sh->courier?->code,
+                'consignment_id' => $sh->consignment_id, 'status' => $sh->status, 'cod_amount' => (float) $sh->cod_amount,
+            ])->values()->all() : [],
             'instruction' => $invoice->instruction,
             'notes' => $invoice->notes,
             'customer' => $invoice->relationLoaded('customer') && $invoice->customer
