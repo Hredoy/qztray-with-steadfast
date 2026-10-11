@@ -19,7 +19,7 @@ services:
       DB_USERNAME: root
       DB_PASSWORD: ""
       # v3 menu / module flags. INVENTORY_ENFORCE (refuse sales above stock) stays off until a physical stock count has been
-      # applied; WHOLESALE_DEPRECATED stays off until the owner retires Wholesale Products. See docs/go-live.md.
+      # applied; WHOLESALE_DEPRECATED is on: Wholesale Products is retired (it never had an order) and its pages are read-only. See docs/go-live.md.
       FEATURE_CATALOG: "true"
       FEATURE_PURCHASING: "true"
       FEATURE_INVENTORY: "true"
@@ -44,7 +44,7 @@ services:
       FEATURE_SETTINGS_DISCOUNT_LIMITS: "true"
       FEATURE_SETTINGS_ROLES: "true"
       FEATURE_INVENTORY_ENFORCE: "false"
-      FEATURE_SALES_WHOLESALE_DEPRECATED: "false"
+      FEATURE_SALES_WHOLESALE_DEPRECATED: "true"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database
@@ -79,7 +79,7 @@ services:
       DB_USERNAME: root
       DB_PASSWORD: ""
       # v3 menu / module flags. INVENTORY_ENFORCE (refuse sales above stock) stays off until a physical stock count has been
-      # applied; WHOLESALE_DEPRECATED stays off until the owner retires Wholesale Products. See docs/go-live.md.
+      # applied; WHOLESALE_DEPRECATED is on: Wholesale Products is retired (it never had an order) and its pages are read-only. See docs/go-live.md.
       FEATURE_CATALOG: "true"
       FEATURE_PURCHASING: "true"
       FEATURE_INVENTORY: "true"
@@ -104,7 +104,7 @@ services:
       FEATURE_SETTINGS_DISCOUNT_LIMITS: "true"
       FEATURE_SETTINGS_ROLES: "true"
       FEATURE_INVENTORY_ENFORCE: "false"
-      FEATURE_SALES_WHOLESALE_DEPRECATED: "false"
+      FEATURE_SALES_WHOLESALE_DEPRECATED: "true"
       SESSION_DRIVER: database
       CACHE_STORE: database
       QUEUE_CONNECTION: database

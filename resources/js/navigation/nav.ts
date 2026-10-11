@@ -1,20 +1,13 @@
 import {
-    Archive,
     BarChart3,
     Boxes,
     Landmark,
     LayoutGrid,
-    NotebookPen,
-    Package,
-    PackageCheck,
     PackageSearch,
-    Receipt,
     Settings,
     ShoppingBag,
     ShoppingCart,
-    Truck,
     Users,
-    Wallet,
 } from 'lucide-vue-next';
 import { dashboard } from '@/routes';
 import type { NavGroupDef } from '@/types';
@@ -22,9 +15,8 @@ import type { NavGroupDef } from '@/types';
 /**
  * Sidebar navigation as data (spec section 10).
  *
- * The "platform" group holds the pre-existing items; they are always visible.
- * Every other group only contains items gated by a feature flag
- * (config/features.php); a group with no visible items is not rendered.
+ * One grouped menu. Items without a flag are the long-standing pages and are always visible; flagged items
+ * (config/features.php) appear when their module is switched on. A group with no visible items is not rendered.
  * Flagged hrefs are the planned routes: do not enable a flag before its route
  * ships.
  */
@@ -32,20 +24,7 @@ export const navGroups: NavGroupDef[] = [
     {
         id: 'platform',
         labelKey: 'nav.platform',
-        items: [
-            { labelKey: 'nav.dashboard', href: dashboard().url, icon: LayoutGrid },
-            { labelKey: 'nav.invoice', href: '/invoices', icon: ShoppingCart },
-            { labelKey: 'nav.customers', href: '/customers', icon: Users },
-            { labelKey: 'nav.orderNotes', href: '/order-notes', icon: NotebookPen, hideWhenFlag: 'sales.quotations' },
-            { labelKey: 'nav.products', href: '/products', icon: Package },
-            { labelKey: 'nav.wholesaleProducts', href: '/wholesale-products', icon: PackageCheck, hideWhenFlag: 'sales.wholesale_deprecated' },
-            { labelKey: 'nav.purchaseImports', href: '/purchase-imports', icon: PackageSearch },
-            { labelKey: 'nav.suppliers', href: '/suppliers', icon: Truck },
-            { labelKey: 'nav.expenses', href: '/expenses', icon: Receipt },
-            { labelKey: 'nav.assets', href: '/assets', icon: Archive },
-            { labelKey: 'nav.cashAccounts', href: '/cash-accounts', icon: Wallet },
-            { labelKey: 'nav.businessSettings', href: '/business-settings/whatsapp', icon: Settings },
-        ],
+        items: [{ labelKey: 'nav.dashboard', href: dashboard().url, icon: LayoutGrid }],
     },
     {
         id: 'sales',
@@ -53,10 +32,12 @@ export const navGroups: NavGroupDef[] = [
         icon: ShoppingCart,
         collapsible: true,
         items: [
+            { labelKey: 'nav.invoice', href: '/invoices' },
             { labelKey: 'nav.items.pos', href: '/pos', flag: 'sales.pos' },
             { labelKey: 'nav.items.saleQuotations', href: '/sale-quotations', flag: 'sales.quotations' },
+            // Order Notes is the old name for quotations: it disappears once Sale Quotations is on.
+            { labelKey: 'nav.orderNotes', href: '/order-notes', hideWhenFlag: 'sales.quotations' },
             { labelKey: 'nav.items.preorders', href: '/preorders', flag: 'sales.preorders' },
-            { labelKey: 'nav.items.fulfillment', href: '/fulfillment', flag: 'sales.fulfillment' },
             { labelKey: 'nav.items.saleReturns', href: '/sale-returns', flag: 'sales.returns' },
         ],
     },
@@ -66,6 +47,8 @@ export const navGroups: NavGroupDef[] = [
         icon: Users,
         collapsible: true,
         items: [
+            { labelKey: 'nav.customers', href: '/customers' },
+            { labelKey: 'nav.items.segments', href: '/customers/segments' },
             { labelKey: 'nav.items.customerGroups', href: '/customer-groups', flag: 'customers.groups' },
             { labelKey: 'nav.items.receivables', href: '/receivables', flag: 'customers.receivables' },
             { labelKey: 'nav.items.loyalty', href: '/loyalty', flag: 'customers.loyalty' },
@@ -77,6 +60,9 @@ export const navGroups: NavGroupDef[] = [
         icon: ShoppingBag,
         collapsible: true,
         items: [
+            { labelKey: 'nav.products', href: '/products' },
+            // Wholesale Products is retired (it never had a row); it hides once the owner flips sales.wholesale_deprecated.
+            { labelKey: 'nav.wholesaleProducts', href: '/wholesale-products', hideWhenFlag: 'sales.wholesale_deprecated' },
             { labelKey: 'nav.items.categories', href: '/categories', flag: 'catalog' },
             { labelKey: 'nav.items.collections', href: '/collections', flag: 'catalog' },
             { labelKey: 'nav.items.brands', href: '/brands', flag: 'catalog' },
@@ -92,10 +78,11 @@ export const navGroups: NavGroupDef[] = [
         icon: PackageSearch,
         collapsible: true,
         items: [
-            { labelKey: 'nav.items.purchases', href: '/purchases', flag: 'purchasing' },
+            { labelKey: 'nav.purchaseImports', href: '/purchase-imports' },
             { labelKey: 'nav.items.purchaseReturns', href: '/purchase-returns', flag: 'purchasing' },
             { labelKey: 'nav.items.purchaseQuotations', href: '/purchase-quotations', flag: 'purchasing' },
             { labelKey: 'nav.items.demandPool', href: '/demand-pool', flag: 'purchasing' },
+            { labelKey: 'nav.suppliers', href: '/suppliers' },
         ],
     },
     {
@@ -116,6 +103,9 @@ export const navGroups: NavGroupDef[] = [
         icon: Landmark,
         collapsible: true,
         items: [
+            { labelKey: 'nav.cashAccounts', href: '/cash-accounts' },
+            { labelKey: 'nav.expenses', href: '/expenses' },
+            { labelKey: 'nav.assets', href: '/assets' },
             { labelKey: 'nav.items.openingBalances', href: '/finance/opening-balances', flag: 'opening_balances' },
         ],
     },
@@ -132,6 +122,7 @@ export const navGroups: NavGroupDef[] = [
         icon: Settings,
         collapsible: true,
         items: [
+            { labelKey: 'nav.businessSettings', href: '/business-settings/whatsapp' },
             { labelKey: 'nav.items.tax', href: '/settings/tax', flag: 'settings.tax' },
             { labelKey: 'nav.items.loyaltyManagement', href: '/settings/loyalty', flag: 'settings.loyalty' },
             { labelKey: 'nav.items.preorderPolicy', href: '/settings/preorder', flag: 'settings.preorder' },

@@ -56,6 +56,7 @@
         "warehouses": "Warehouses / Stores",
         "roles": "Users & Roles",
         "discountLimits": "Discount Limits",
-        "pos": "Point of Sale"
+        "pos": "Point of Sale",
+        "segments": "Customer segments"
     }
 }
