@@ -100,9 +100,9 @@ class ProductExcel
     }
 
     /** One transaction: create or update by SKU. A changed cost goes through CostService (history, source 'import'). */
-    public function apply(array $rows): void
+    public function apply(array $rows, ?\App\Models\User $user = null): void
     {
-        DB::transaction(function () use ($rows) {
+        DB::transaction(function () use ($rows, $user) {
             foreach ($rows as $r) {
                 $fields = ['sale_price' => $r['sale_price'], 'reorder_level' => $r['reorder_level']];
                 $v = ProductVariant::firstWhere('sku', $r['sku']);
@@ -114,7 +114,7 @@ class ProductExcel
                         ->variants()->create(['sku' => $r['sku'], 'stock' => 0, 'cost_price' => 0] + $fields);
                 }
                 if (round((float) $v->cost_price, 2) !== round($r['cost_price'], 2)) {
-                    app(CostService::class)->setLastCost($v, $r['cost_price'], 'import');
+                    app(CostService::class)->setLastCost($v, $r['cost_price'], 'import', null, $user);
                 }
             }
         });

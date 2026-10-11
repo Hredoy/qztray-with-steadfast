@@ -57,7 +57,7 @@ class ProductImportController extends Controller
         if ($res['errors']) {
             return back()->withErrors(['token' => implode('; ', array_slice($res['errors'], 0, 5))]);
         }
-        $excel->apply($res['rows']);
+        $excel->apply($res['rows'], $request->user());
         Storage::disk('local')->delete($file);
 
         return redirect()->route('products.import')->with('success', 'Import applied.');

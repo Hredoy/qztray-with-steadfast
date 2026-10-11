@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import CostField from '@/components/app/CostField.vue';
 import CostHistory from '@/components/app/CostHistory.vue';
 import BarcodeInput from '@/components/BarcodeInput.vue';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -45,7 +46,8 @@ const rows = ref<any[]>(
         label: v.variant_name ?? t('products.defaultVariant'),
         is_active: v.is_active,
         sale_price: v.sale_price,
-        cost_price: v.cost_price,
+        last_cost: v.last_cost ?? v.cost_price,
+        new_cost: null as number | string | null, // null = keep existing cost (CostField)
         reorder_level: v.reorder_level,
         sku: v.sku ?? '',
         barcode: v.barcode ?? '',
@@ -60,7 +62,7 @@ const variantRows = computed(() => rows.value.filter((r) => r.option_values));
 function applyBulk() {
     for (const r of variantRows.value) {
         for (const k of ['sale_price', 'cost_price', 'reorder_level'] as const) {
-            if (bulk[k] !== '') r[k] = bulk[k];
+            if (bulk[k] !== '') r[k === 'cost_price' ? 'new_cost' : k] = bulk[k];
         }
     }
 }
@@ -85,7 +87,7 @@ function submit(force = false) {
         payload.options = options.value
             .filter((o) => o.name.trim())
             .map((o) => ({ name: o.name.trim(), values: [...new Set(o.values.split(',').map((v) => v.trim()).filter(Boolean))] }));
-        payload.variants = variantRows.value.map(({ label, ...r }) => r);
+        payload.variants = variantRows.value.map(({ label, last_cost, new_cost, ...r }) => (new_cost !== null && new_cost !== '' ? { ...r, cost_price: new_cost } : r));
         payload.defaults = { sale_price: bulk.sale_price || form.sale_price, cost_price: bulk.cost_price || form.cost_price, reorder_level: bulk.reorder_level };
     }
     const opts = {
@@ -214,7 +216,7 @@ const err = (k: string) => errors.value[k];
                         <input v-model="r.is_active" type="checkbox" :aria-label="t('products.enabled')" /> {{ r.label }}
                     </label>
                     <input v-model="r.sale_price" type="number" min="0" step="0.01" :aria-label="t('products.salePrice')" class="w-24 rounded border bg-background p-1.5 text-sm" />
-                    <input v-model="r.cost_price" type="number" min="0" step="0.01" :aria-label="t('products.costPrice')" class="w-24 rounded border bg-background p-1.5 text-sm" />
+                    <CostField v-model="r.new_cost" :last-cost="r.last_cost" />
                     <input v-model="r.reorder_level" type="number" min="0" :aria-label="t('products.reorderLevel')" class="w-20 rounded border bg-background p-1.5 text-sm" />
                     <div class="w-40"><BarcodeInput v-model="r.sku" :placeholder="t('products.sku')" /></div>
                     <div class="w-40"><BarcodeInput v-model="r.barcode" generate="ean13" :placeholder="t('products.barcode')" /></div>

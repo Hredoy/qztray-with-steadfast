@@ -38,6 +38,7 @@ const chips = computed<FilterChip[]>(() => [
     { key: 'brand_id', label: t('products.brand'), options: props.brands.map((b) => ({ value: String(b.id), label: b.name })) },
     { key: 'status', label: t('products.status'), options: ['active', 'inactive'].map((s) => ({ value: s, label: t(`products.${s}`) })) },
     { key: 'stock', label: t('products.stock'), options: ['in', 'low', 'out'].map((s) => ({ value: s, label: t(`products.list.stock_${s}`) })) },
+    { key: 'sort', label: t('products.list.sort'), options: ['name', 'stock', 'price', 'newest'].map((s) => ({ value: s, label: t(`products.list.sort_${s}`) })) },
 ]);
 
 const expanded = ref<number[]>([]);

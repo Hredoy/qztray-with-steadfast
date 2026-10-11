@@ -132,4 +132,32 @@ class StockTakeTest extends TestCase
         $this->post(route('inventory.stock-count.apply'), ['counts' => [$a->id => -1]])->assertSessionHasErrors('counts.'.$a->id);
         $this->post(route('inventory.stock-count.apply'), ['counts' => [9999 => 1]])->assertStatus(422);
     }
+
+    public function test_count_lists_disabled_variants_only_when_stocked(): void
+    {
+        $stocked = $this->variant(4);
+        $stocked->update(['is_active' => false]);
+        $empty = ProductVariant::factory()->create(['is_active' => false]);
+        $active = ProductVariant::factory()->create();
+
+        $page = $this->actingAs(User::factory()->create())->get(route('inventory.stock-count.show'));
+        $ids = collect($page->viewData('page')['props']['variants'])->pluck('id')->all();
+        $this->assertContains($stocked->id, $ids);
+        $this->assertContains($active->id, $ids);
+        $this->assertNotContains($empty->id, $ids);
+
+        $path = tempnam(sys_get_temp_dir(), 'sc').'.xlsx';
+        app(StockCountExcel::class)->template($path, false);
+        $r = new \OpenSpout\Reader\XLSX\Reader;
+        $r->open($path);
+        $cells = [];
+        foreach ($r->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $cells[] = $row->toArray()[0] ?? null;
+            }
+        }
+        $r->close();
+        $this->assertContains($stocked->id, array_map('intval', $cells));
+        $this->assertNotContains($empty->id, array_map('intval', $cells));
+    }
 }

@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ProductVariantSync
 {
-    // shortcut: invoices keep no variant reference (no line table; product text lives in instruction/notes), so a variant sold in the past is not detected here; add the invoice line table when it exists.
-    private const REFERENCING_TABLES = ['purchase_import_items', 'stock_adjustments', 'stock_movements', 'stock_take_items'];
+    // Invoices keep no variant ids (free text only), so sales are covered by the text guard in isReferenced().
+    private const REFERENCING_TABLES = ['purchase_import_items', 'stock_adjustments', 'stock_movements', 'stock_take_items', 'variant_cost_history'];
 
     public function sync(Product $product, array $options, array $overrides = [], array $defaults = []): void
     {
@@ -46,7 +46,17 @@ class ProductVariantSync
                     $fields['is_active'] = (bool) $over['is_active'];
                 }
 
-                $variant = $variant ? tap($variant)->update($fields) : $product->variants()->create($fields + ['stock' => 0]);
+                if ($variant) {
+                    // Existing variant: cost changes go through CostService (history source 'manual', last_cost/avg_cost).
+                    $newCost = $fields['cost_price'] ?? null;
+                    unset($fields['cost_price']);
+                    $variant->update($fields);
+                    if ($newCost !== null && round((float) $newCost, 2) !== round((float) $variant->cost_price, 2)) {
+                        app(CostService::class)->setLastCost($variant, (float) $newCost, 'manual', null, auth()->user());
+                    }
+                } else {
+                    $variant = $product->variants()->create($fields + ['stock' => 0]);
+                }
                 $kept[] = $variant->id;
             }
 
@@ -80,6 +90,24 @@ class ProductVariantSync
         }
         foreach (self::REFERENCING_TABLES as $t) {
             if (DB::table($t)->where('product_variant_id', $v->id)->exists()) {
+                return true;
+            }
+        }
+
+        return $this->soldInText($v);
+    }
+
+    /**
+     * Soft guard: sku / variant name appearing in invoice instruction+notes or order-note product lists.
+     * Cost: unindexed LIKE scans of invoices+order_notes per removed variant; fine at shop scale, only runs
+     * for variants being dropped. Over-matches (generic names) on purpose: false positive = disabled, not deleted.
+     */
+    private function soldInText(ProductVariant $v): bool
+    {
+        foreach (array_filter([$v->sku, $v->variant_name]) as $needle) {
+            $like = '%'.addcslashes($needle, '%_\\').'%';
+            if (DB::table('invoices')->where(fn ($q) => $q->where('instruction', 'like', $like)->orWhere('notes', 'like', $like))->exists()
+                || DB::table('order_notes')->where('product_list', 'like', $like)->exists()) {
                 return true;
             }
         }

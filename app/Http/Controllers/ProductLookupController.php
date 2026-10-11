@@ -42,6 +42,7 @@ class ProductLookupController extends Controller
             'last_cost' => (float) $v->cost_price,
             'available' => (int) $v->stock,
             'in_stock' => $v->stock > 0,
+            'is_active' => (bool) $v->is_active,
             'image' => null, // no product images yet
         ])->values());
     }
