@@ -56,7 +56,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('products/barcodes/generate', [BarcodeController::class, 'generate'])->name('products.barcodes.generate');
     Route::post('products/barcodes/generate-all', [BarcodeController::class, 'generateAll'])->name('products.barcodes.generate-all');
     Route::post('products/barcodes/print-pdf', [BarcodeController::class, 'printPdf'])->name('products.barcodes.print-pdf');
-    Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');
+    Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('collections/preview', [\App\Http\Controllers\CollectionController::class, 'preview'])->name('collections.preview');
+    Route::resource('collections', \App\Http\Controllers\CollectionController::class)->only(['index', 'store', 'update', 'destroy']);
     foreach (['brands', 'units', 'taxes'] as $kind) {
         Route::get($kind, [LookupController::class, 'index'])->defaults('kind', $kind)->name("$kind.index");
         Route::post($kind, [LookupController::class, 'store'])->defaults('kind', $kind)->name("$kind.store");
