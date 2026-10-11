@@ -2,11 +2,19 @@
 
 namespace App\Services\Reports;
 
+use App\Services\Reports\Courier\CourierPerformance;
+use App\Services\Reports\Customer\CustomerAcquisition;
+use App\Services\Reports\Customer\CustomerReceivables;
+use App\Services\Reports\Customer\TopCustomers;
+use App\Services\Reports\Finance\CashBook;
+use App\Services\Reports\Finance\ProfitAndLoss;
 use App\Services\Reports\Inventory\AbcAnalysis;
 use App\Services\Reports\Inventory\DeadStock;
 use App\Services\Reports\Inventory\LowStock;
 use App\Services\Reports\Inventory\StockMovements;
 use App\Services\Reports\Inventory\StockValuation;
+use App\Services\Reports\Preorder\OpenPreorders;
+use App\Services\Reports\Preorder\PreorderDemandReport;
 use App\Services\Reports\Profit\ProfitByDay;
 use App\Services\Reports\Profit\ProfitByOrder;
 use App\Services\Reports\Profit\ProfitByProduct;
@@ -36,6 +44,14 @@ class ReportRegistry
         DeadStock::class,
         AbcAnalysis::class,
         StockMovements::class,
+        TopCustomers::class,
+        CustomerReceivables::class,
+        CustomerAcquisition::class,
+        CashBook::class,
+        ProfitAndLoss::class,
+        CourierPerformance::class,
+        OpenPreorders::class,
+        PreorderDemandReport::class,
     ];
 
     /** @return array<string, ReportQuery> keyed by report key */
