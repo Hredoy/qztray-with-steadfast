@@ -44,7 +44,10 @@ class OptionsSchemaTest extends TestCase
 
     public function test_rollback_removes_day18_schema(): void
     {
-        Artisan::call('migrate:rollback', ['--step' => 5]);
+        // Later migrations stack on top, so roll back until the Day 18 tables are gone instead of a fixed step count.
+        for ($i = 0; $i < 20 && Schema::hasTable('product_options'); $i++) {
+            Artisan::call('migrate:rollback', ['--step' => 1]);
+        }
         $this->assertFalse(Schema::hasTable('product_options'));
         $this->assertFalse(Schema::hasTable('variant_cost_history'));
         $this->assertFalse(Schema::hasColumn('product_variants', 'barcode'));
