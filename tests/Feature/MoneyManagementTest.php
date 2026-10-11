@@ -105,7 +105,7 @@ class MoneyManagementTest extends TestCase
             'original_filename' => 'invoice.pdf',
             'supplier' => 'MoveOn',
             'total_amount' => 1000,
-            'status' => 'pending',
+            'status' => 'draft',
         ]);
 
         $item = $import->items()->create([
@@ -141,11 +141,11 @@ class MoneyManagementTest extends TestCase
 
         $older = PurchaseImport::create([
             'original_filename' => 'a.pdf', 'supplier_id' => $supplier->id,
-            'invoice_date' => '2026-01-01', 'total_amount' => 300, 'due' => 300, 'status' => 'confirmed',
+            'invoice_date' => '2026-01-01', 'total_amount' => 300, 'due' => 300, 'status' => 'received',
         ]);
         $newer = PurchaseImport::create([
             'original_filename' => 'b.pdf', 'supplier_id' => $supplier->id,
-            'invoice_date' => '2026-02-01', 'total_amount' => 300, 'due' => 300, 'status' => 'confirmed',
+            'invoice_date' => '2026-02-01', 'total_amount' => 300, 'due' => 300, 'status' => 'received',
         ]);
 
         // Pays 400 total against 600 due — should fully clear the older invoice (300)

@@ -17,7 +17,7 @@ class PurchaseReceivingService
 
     public function isReceived(PurchaseImport $import): bool
     {
-        return $import->received_at !== null || $import->status === 'confirmed';
+        return $import->received_at !== null || $import->status === 'received';
     }
 
     /**
@@ -59,7 +59,7 @@ class PurchaseReceivingService
                 $this->inventory->move($variant, 'purchase', (int) $item->quantity, ['purchase', $import->id], $cost);
             }
 
-            $import->update(['status' => 'confirmed', 'received_at' => now()]);
+            $import->update(['status' => 'received', 'received_at' => now()]);
         });
     }
 

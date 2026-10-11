@@ -34,7 +34,7 @@ const props = defineProps<{
         total_amount: number;
         amount_paid: number;
         due: number;
-        status: 'pending' | 'confirmed';
+        status: 'pending' | 'received';
         items: ImportItem[];
         purchase_costs: PurchaseCost[];
     };
@@ -60,7 +60,7 @@ const extraCostsTotal = computed(() => props.purchaseImport.purchase_costs.reduc
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: route('dashboard') },
-    { title: 'Purchase Imports', href: route('purchase-imports.index') },
+    { title: 'Purchases', href: route('purchase-imports.index') },
     { title: 'Review Import', href: '#' },
 ];
 
@@ -116,7 +116,7 @@ function confirm() {
 </script>
 
 <template>
-    <Head title="Review Purchase Import" />
+    <Head title="Review Purchase" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-4 rounded-xl p-4">
 
@@ -128,7 +128,7 @@ function confirm() {
                 </div>
                 <span
                     class="rounded-full px-3 py-1 text-xs font-medium"
-                    :class="purchaseImport.status === 'confirmed'
+                    :class="purchaseImport.status === 'received'
                         ? 'bg-green-100 text-green-700'
                         : 'bg-yellow-100 text-yellow-700'"
                 >
@@ -212,7 +212,7 @@ function confirm() {
                             <th class="p-3 text-right">Qty</th>
                             <th class="p-3 text-right">Unit Cost</th>
                             <th class="p-3 text-right">Total</th>
-                            <th v-if="purchaseImport.status !== 'confirmed'" class="p-3 w-8"></th>
+                            <th v-if="purchaseImport.status !== 'received'" class="p-3 w-8"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -225,7 +225,7 @@ function confirm() {
                             <td class="p-2">
                                 <input
                                     v-model="item.product_name"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     placeholder="Product name"
                                     class="w-full rounded border px-2 py-1 text-sm disabled:bg-transparent disabled:border-transparent"
                                 />
@@ -233,7 +233,7 @@ function confirm() {
                             <td class="p-2">
                                 <input
                                     v-model="item.variant_name"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     placeholder="e.g. Red / XL"
                                     class="w-full rounded border px-2 py-1 text-sm disabled:bg-transparent disabled:border-transparent"
                                 />
@@ -241,7 +241,7 @@ function confirm() {
                             <td class="p-2">
                                 <BarcodeInput
                                     v-model="item.sku"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     placeholder="SKU"
                                     class="w-36"
                                 />
@@ -251,7 +251,7 @@ function confirm() {
                                     v-model.number="item.quantity"
                                     type="number"
                                     min="1"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     class="w-20 rounded border px-2 py-1 text-sm text-right disabled:bg-transparent disabled:border-transparent"
                                     @input="recalcTotal(item)"
                                 />
@@ -262,7 +262,7 @@ function confirm() {
                                     type="number"
                                     min="0"
                                     step="0.01"
-                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    :disabled="purchaseImport.status === 'received'"
                                     class="w-28 rounded border px-2 py-1 text-sm text-right disabled:bg-transparent disabled:border-transparent"
                                     @input="recalcTotal(item)"
                                 />
@@ -271,7 +271,7 @@ function confirm() {
                                 ৳{{ (Number(item.unit_cost) * Number(item.quantity)).toLocaleString() }}
                             </td>
                             <!-- Remove button -->
-                            <td v-if="purchaseImport.status !== 'confirmed'" class="p-2 text-center">
+                            <td v-if="purchaseImport.status !== 'received'" class="p-2 text-center">
                                 <button
                                     type="button"
                                     title="Remove row"
@@ -288,7 +288,7 @@ function confirm() {
 
                         <!-- Empty state -->
                         <tr v-if="!items.length">
-                            <td :colspan="purchaseImport.status !== 'confirmed' ? 7 : 6"
+                            <td :colspan="purchaseImport.status !== 'received' ? 7 : 6"
                                 class="p-6 text-center text-gray-400">
                                 No items. Click <strong>+ Add Row</strong> to add manually.
                             </td>
@@ -296,7 +296,7 @@ function confirm() {
                     </tbody>
                     <tfoot class="border-t bg-gray-50 dark:bg-gray-800">
                         <!-- Add row button -->
-                        <tr v-if="purchaseImport.status !== 'confirmed'">
+                        <tr v-if="purchaseImport.status !== 'received'">
                             <td colspan="7" class="p-2">
                                 <button
                                     type="button"
@@ -312,7 +312,7 @@ function confirm() {
                         </tr>
                         <!-- Grand total -->
                         <tr class="border-t">
-                            <td :colspan="purchaseImport.status !== 'confirmed' ? 6 : 5"
+                            <td :colspan="purchaseImport.status !== 'received' ? 6 : 5"
                                 class="p-3 text-right font-semibold">Grand Total</td>
                             <td class="p-3 text-right font-bold">৳{{ grandTotal.toLocaleString() }}</td>
                         </tr>
@@ -328,7 +328,7 @@ function confirm() {
                     Back
                 </Link>
                 <button
-                    v-if="purchaseImport.status === 'pending'"
+                    v-if="purchaseImport.status === 'draft'"
                     class="rounded-lg bg-green-600 px-6 py-2 text-sm text-white font-medium hover:bg-green-700 disabled:opacity-50"
                     :disabled="confirming"
                     @click="confirm"

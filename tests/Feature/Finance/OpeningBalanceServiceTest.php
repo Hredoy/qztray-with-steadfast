@@ -20,7 +20,7 @@ class OpeningBalanceServiceTest extends TestCase
         $s = Supplier::create(['name' => 'moveon']);
         foreach (range(1, 20) as $i) {
             $amt = $i === 20 ? 20281.60 - 19 * 1000 : 1000;
-            PurchaseImport::create(['original_filename' => "p{$i}.pdf", 'supplier_id' => $s->id, 'invoice_date' => '2026-01-'.sprintf('%02d', $i), 'total_amount' => $amt, 'due' => $amt, 'status' => 'confirmed']);
+            PurchaseImport::create(['original_filename' => "p{$i}.pdf", 'supplier_id' => $s->id, 'invoice_date' => '2026-01-'.sprintf('%02d', $i), 'total_amount' => $amt, 'due' => $amt, 'status' => 'received']);
         }
 
         return $s;

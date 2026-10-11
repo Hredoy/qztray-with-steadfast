@@ -217,7 +217,7 @@ function courierLabel(row: { courier: string | null }): string {
                     <Card>
                         <CardHeader>
                             <CardTitle class="flex items-center justify-between text-sm font-medium text-muted-foreground">
-                                Purchase Imports
+                                Purchases
                                 <ClipboardList class="h-4 w-4" />
                             </CardTitle>
                         </CardHeader>

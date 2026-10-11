@@ -20,7 +20,7 @@ class ErpImportLedger extends Command
 
         $items = DB::table('purchase_import_items as i')
             ->join('purchase_imports as p', 'p.id', '=', 'i.purchase_import_id')
-            ->where('p.status', 'confirmed')->whereNotNull('i.product_variant_id')
+            ->whereIn('p.status', ['confirmed', 'received'])->whereNotNull('i.product_variant_id')
             ->orderBy('p.invoice_date')->orderBy('i.id')
             ->get(['i.id', 'i.product_variant_id', 'i.quantity', 'i.unit_cost', 'p.invoice_date', 'p.created_at'])
             ->groupBy('product_variant_id');

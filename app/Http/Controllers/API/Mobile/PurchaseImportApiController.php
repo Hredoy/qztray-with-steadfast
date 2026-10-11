@@ -44,7 +44,7 @@ class PurchaseImportApiController extends Controller
             'invoice_number' => $extracted['invoice_number'] ?? null,
             'total_amount' => $extracted['total_amount'] ?? 0,
             'raw_extracted' => $extracted,
-            'status' => 'pending',
+            'status' => 'draft',
         ]);
 
         foreach ($extracted['items'] ?? [] as $item) {

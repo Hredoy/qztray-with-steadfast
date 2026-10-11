@@ -30,9 +30,9 @@ class LedgerCommandsTest extends TestCase
         $a = ProductVariant::factory()->create(['stock' => 7]);  // bought 10, sold 3 -> adjustment -3
         $b = ProductVariant::factory()->create(['stock' => 8]);  // bought 5, over-stock -> adjustment +3
         $c = ProductVariant::factory()->create(['stock' => 2]);  // no purchase -> adjustment +2
-        $this->purchase('confirmed', $a, 10);
-        $this->purchase('confirmed', $b, 5);
-        $this->purchase('pending', $c, 99); // ignored
+        $this->purchase('received', $a, 10);
+        $this->purchase('received', $b, 5);
+        $this->purchase('draft', $c, 99); // ignored
 
         $this->artisan('erp:import-ledger')->assertSuccessful();
 
@@ -55,7 +55,7 @@ class LedgerCommandsTest extends TestCase
     public function test_dry_run_writes_nothing(): void
     {
         $a = ProductVariant::factory()->create(['stock' => 7]);
-        $this->purchase('confirmed', $a, 10);
+        $this->purchase('received', $a, 10);
 
         $this->artisan('erp:import-ledger', ['--dry-run' => true])->assertSuccessful();
 
@@ -66,7 +66,7 @@ class LedgerCommandsTest extends TestCase
     public function test_check_invariants_detects_drift(): void
     {
         $a = ProductVariant::factory()->create(['stock' => 7]);
-        $this->purchase('confirmed', $a, 7);
+        $this->purchase('received', $a, 7);
         $this->artisan('erp:import-ledger')->assertSuccessful();
 
         $a->forceFill(['stock' => 99])->saveQuietly();

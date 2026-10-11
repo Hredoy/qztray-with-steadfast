@@ -91,8 +91,8 @@ class DashboardController extends Controller
                 'orderNotesWithDueCount' => (clone $collectibleDueNotes)->count(),
                 'orderNotesDue' => (float) (clone $collectibleDueNotes)->sum('due'),
                 'orderNotesPaid' => (float) OrderNote::sum('paid'),
-                'pendingImports' => PurchaseImport::where('status', 'pending')->count(),
-                'confirmedImports' => PurchaseImport::where('status', 'confirmed')->count(),
+                'pendingImports' => PurchaseImport::where('status', 'draft')->count(),
+                'confirmedImports' => PurchaseImport::where('status', 'received')->count(),
                 'recentInvoices' => $recentInvoices,
             ],
             'courier' => [
@@ -261,7 +261,7 @@ class DashboardController extends Controller
         // yet. Bucketed by the supplier's own invoice date when known, falling back to
         // when it was entered, so the chart reflects when the cost actually happened.
         $purchaseRows = PurchaseImport::query()
-            ->where('status', 'confirmed')
+            ->where('status', 'received')
             ->selectRaw($this->dateFormatSql('COALESCE(invoice_date, created_at)', $sqlFormat).' as period, SUM(total_amount) as total')
             ->whereRaw('COALESCE(invoice_date, created_at) BETWEEN ? AND ?', [$start, $end])
             ->groupBy('period')

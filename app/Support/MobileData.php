@@ -160,7 +160,8 @@ class MobileData
             'invoice_number' => $purchaseImport->invoice_number,
             'invoice_date' => $purchaseImport->invoice_date?->format('Y-m-d'),
             'total_amount' => (float) $purchaseImport->total_amount,
-            'status' => $purchaseImport->status,
+            // installed mobile builds still expect the legacy pending/confirmed vocabulary
+            'status' => match ($purchaseImport->status) { 'received' => 'confirmed', 'draft' => 'pending', default => $purchaseImport->status },
             'created_at' => $purchaseImport->created_at?->toISOString(),
         ];
 

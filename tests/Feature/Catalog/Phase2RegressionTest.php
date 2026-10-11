@@ -37,7 +37,7 @@ class Phase2RegressionTest extends TestCase
     public function test_purchase_confirm_writes_cost_history_and_landed_cost(): void
     {
         $u = User::factory()->create();
-        $pi = PurchaseImport::create(['original_filename' => 'x.pdf', 'status' => 'pending']);
+        $pi = PurchaseImport::create(['original_filename' => 'x.pdf', 'status' => 'draft']);
         $item = $pi->items()->create(['product_name' => 'Hat', 'quantity' => 10, 'unit_cost' => 50, 'total_cost' => 500]);
         PurchaseCost::create(['purchase_import_id' => $pi->id, 'type' => 'freight', 'amount' => 100]);
 

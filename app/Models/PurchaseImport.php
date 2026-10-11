@@ -13,12 +13,14 @@ class PurchaseImport extends Model
     protected $fillable = [
         'original_filename', 'supplier', 'supplier_id', 'invoice_date', 'invoice_number',
         'total_amount', 'amount_paid', 'due', 'raw_extracted', 'status', 'received_at',
+        'source', 'warehouse_id', 'expected_at', 'notes', 'discount', 'tax',
     ];
 
     protected $casts = [
         'raw_extracted' => 'array',
         'invoice_date' => 'date',
         'received_at' => 'datetime',
+        'expected_at' => 'date',
     ];
 
     public function items(): HasMany

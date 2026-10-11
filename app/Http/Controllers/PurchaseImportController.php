@@ -75,7 +75,7 @@ class PurchaseImportController extends Controller
             'total_amount' => $totalAmount,
             'due' => $totalAmount,
             'raw_extracted' => $extracted,
-            'status' => 'pending',
+            'status' => 'draft',
         ]);
 
         // Save items (unlinked to products yet)
@@ -139,7 +139,7 @@ class PurchaseImportController extends Controller
 
         $purchaseImport->purchaseCosts()->create($data);
 
-        if ($purchaseImport->status === 'confirmed') {
+        if ($purchaseImport->status === 'received') {
             $purchaseImport->applyLandedCosts();
         }
 
@@ -150,7 +150,7 @@ class PurchaseImportController extends Controller
     {
         $cost->delete();
 
-        if ($purchaseImport->status === 'confirmed') {
+        if ($purchaseImport->status === 'received') {
             $purchaseImport->applyLandedCosts();
         }
 

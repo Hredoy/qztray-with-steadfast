@@ -30,7 +30,7 @@ class PurchaseConfirmTest extends TestCase
 
     private function makeImport(array $items): PurchaseImport
     {
-        $import = PurchaseImport::create(['original_filename' => 't.pdf', 'supplier' => 'S', 'total_amount' => 0, 'status' => 'pending']);
+        $import = PurchaseImport::create(['original_filename' => 't.pdf', 'supplier' => 'S', 'total_amount' => 0, 'status' => 'draft']);
         foreach ($items as $i) {
             $import->items()->create($i);
         }
@@ -70,7 +70,7 @@ class PurchaseConfirmTest extends TestCase
         $this->assertEquals(10, $v->last_cost);
         $this->assertEquals(10, $v->avg_cost);
         $this->assertSame(1, $v->costHistory()->count());
-        $this->assertSame('confirmed', $import->fresh()->status);
+        $this->assertSame('received', $import->fresh()->status);
         $this->assertSame($v->id, $import->items->first()->fresh()->product_variant_id);
         $this->assertDatabaseHas('stock_movements', ['product_variant_id' => $v->id, 'type' => 'purchase', 'qty' => 5, 'ref_type' => 'purchase', 'ref_id' => $import->id]);
     }
@@ -146,7 +146,7 @@ class PurchaseConfirmTest extends TestCase
         $this->assertSame(4, StockLevel::forVariant($v)->on_hand);
         $this->assertEquals(10, $v->last_cost); // no landed share on mobile
         $this->assertSame(1, $v->costHistory()->count());
-        $this->assertSame('confirmed', $import->fresh()->status);
+        $this->assertSame('received', $import->fresh()->status);
     }
 
     public function test_mobile_second_confirm_is_422_and_no_double_stock(): void
