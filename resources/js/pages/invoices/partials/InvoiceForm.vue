@@ -1,12 +1,27 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import axios from "axios";
+import { useI18n } from "vue-i18n";
+import SaleLines from "./SaleLines.vue";
 
 const props = defineProps<{
     form: any;
     submitText?: string;
     cashAccounts?: { id: number; name: string; type: string }[];
+    // Present on Create only: switches to the line-based sale form (Day 46). Edit/legacy invoices omit it.
+    sale?: { tax: { rate: number; inclusive: boolean }; enforce: boolean; canEditPrice: boolean };
+    customers?: { id: number; name: string; phone: string; address?: string | null }[];
 }>();
+
+const { t } = useI18n();
+
+function pickCustomer() {
+    const c = props.customers?.find((x) => x.id === props.form.customer_id);
+    if (!c) return;
+    props.form.name = c.name;
+    props.form.phone = c.phone;
+    props.form.address = c.address ?? props.form.address;
+}
 
 const submitLabel = computed(() => props.submitText ?? "Save");
 
@@ -97,8 +112,8 @@ if (props.form.delivery_type == null) props.form.delivery_type = 2; // default D
 if (props.form.cod == null) props.form.cod = 0;
 
 const isPickup = computed(() => Number(props.form.delivery_type) === 1);
-const showCod = computed(() => !isPickup.value);
-const showPaymentMethod = computed(() => isPickup.value);
+const showCod = computed(() => !isPickup.value && !props.sale);
+const showPaymentMethod = computed(() => isPickup.value && !props.sale);
 
 // When Pickup → force COD = 0 and clear error
 watch(
@@ -129,6 +144,14 @@ const codLocalError = computed(() => {
 
 <template>
     <div class="grid gap-4 md:grid-cols-2">
+        <div v-if="sale && customers" class="md:col-span-2">
+            <label class="mb-1 block text-sm font-medium">{{ t('sales.customer') }}</label>
+            <select v-model="form.customer_id" class="w-full rounded-lg border bg-background p-2 text-foreground" @change="pickCustomer">
+                <option :value="null">{{ t('sales.walkInCustomer') }}</option>
+                <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }} - {{ c.phone }}</option>
+            </select>
+        </div>
+
         <div>
             <label class="mb-1 block text-sm font-medium">Name</label>
             <input v-model="form.name" class="w-full rounded-lg border p-2" />
@@ -215,7 +238,7 @@ const codLocalError = computed(() => {
             </div>
         </div>
 
-        <div>
+        <div v-if="!sale">
             <label class="mb-1 block text-sm font-medium">Total Invoice</label>
             <input v-model="form.total" class="w-full rounded-lg border p-2" />
             <div v-if="form.errors.total" class="mt-1 text-sm text-red-600">{{ form.errors.total }}</div>
@@ -227,7 +250,7 @@ const codLocalError = computed(() => {
             <div v-if="form.errors.wgt" class="mt-1 text-sm text-red-600">{{ form.errors.wgt }}</div>
         </div>
 
-        <div>
+        <div v-if="!sale">
             <label class="mb-1 block text-sm font-medium">Product Instruction</label>
             <textarea v-model="form.instruction" rows="4" class="w-full rounded-lg border p-2"></textarea>
             <div v-if="form.errors.instruction" class="mt-1 text-sm text-red-600">{{ form.errors.instruction }}</div>
@@ -237,6 +260,10 @@ const codLocalError = computed(() => {
             <label class="mb-1 block text-sm font-medium">Delivery Notes</label>
             <textarea v-model="form.notes" rows="4" class="w-full rounded-lg border p-2"></textarea>
             <div v-if="form.errors.notes" class="mt-1 text-sm text-red-600">{{ form.errors.notes }}</div>
+        </div>
+
+        <div v-if="sale" class="md:col-span-2">
+            <SaleLines :form="form" :tax="sale.tax" :enforce="sale.enforce" :can-edit-price="sale.canEditPrice" :cash-accounts="cashAccounts" />
         </div>
     </div>
 </template>

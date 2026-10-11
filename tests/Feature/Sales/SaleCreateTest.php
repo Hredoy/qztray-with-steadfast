@@ -162,4 +162,11 @@ class SaleCreateTest extends TestCase
         $this->assertSame('none', $legacy->stock_state);
         $this->assertSame('10', $legacy->total);
     }
+
+    public function test_create_page_exposes_sale_props(): void
+    {
+        config(['features.inventory_enforce' => true]);
+        $this->actingAs(User::factory()->create())->get(route('invoices.create'))->assertInertia(fn ($p) => $p
+            ->component('invoices/Create')->where('sale.enforce', true)->has('sale.tax.rate')->has('customers'));
+    }
 }

@@ -86,6 +86,12 @@ class InvoiceController extends Controller
     {
         return Inertia::render('invoices/Create', [
             'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
+            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone']),
+            'sale' => [
+                'tax' => \App\Support\Erp\TaxSettings::default(),
+                'enforce' => \App\Support\Feature::on('inventory_enforce'),
+                'canEditPrice' => (bool) auth()->user()?->can('prices.edit'),
+            ],
         ]);
     }
 

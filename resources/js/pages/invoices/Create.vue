@@ -10,7 +10,11 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: "Create", href: route("invoices.create") },
 ];
 
-defineProps<{ cashAccounts?: { id: number; name: string; type: string }[] }>();
+defineProps<{
+    cashAccounts?: { id: number; name: string; type: string }[];
+    customers?: { id: number; name: string; phone: string; address?: string | null }[];
+    sale: { tax: { rate: number; inclusive: boolean }; enforce: boolean; canEditPrice: boolean };
+}>();
 
 const form = useForm({
     wgt: "0.1",
@@ -18,6 +22,12 @@ const form = useForm({
     phone: "",
     address: "",
     cod: "",
+    customer_id: null as number | null,
+    items: [] as any[],
+    payments: [] as any[],
+    order_discount: "",
+    order_discount_type: "fixed",
+    delivery_charge: "",
     delivery_type: "",
     payment_method: "",
     cash_account_id: null as number | null,
@@ -41,11 +51,11 @@ function submit() {
             </div>
 
             <div class="rounded-xl border  p-4">
-                <InvoiceForm :form="form" :cash-accounts="cashAccounts" />
+                <InvoiceForm :form="form" :cash-accounts="cashAccounts" :customers="customers" :sale="sale" />
                 <div class="mt-4 flex justify-end gap-2">
                     <button
                         class="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-50"
-                        :disabled="form.processing"
+                        :disabled="form.processing || !form.items.length"
                         @click="submit"
                     >
                         Create
