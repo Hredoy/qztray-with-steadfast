@@ -139,17 +139,18 @@ class PurchaseReceivingService
 
     private function findOrCreateProduct(string $name, ?string $sku, ?string $variantName): Product
     {
-        if ($sku && ! $variantName && ($product = Product::where('sku', $sku)->first())) {
+        // Archived (inactive) products are never matched: a product typed again starts a fresh record (see erp:archive-products).
+        if ($sku && ! $variantName && ($product = Product::where('sku', $sku)->where('status', '!=', 'inactive')->first())) {
             return $product;
         }
 
-        return Product::whereRaw('LOWER(name) = ?', [strtolower($name)])->first()
+        return Product::whereRaw('LOWER(name) = ?', [strtolower($name)])->where('status', '!=', 'inactive')->first()
             ?? Product::create(['name' => $name, 'sku' => (! $variantName && $sku) ? $sku : null]);
     }
 
     private function findOrCreateVariant(Product $product, ?string $variantName, ?string $sku, float $costPrice): ProductVariant
     {
-        if ($sku && ($variant = ProductVariant::where('sku', $sku)->first())) {
+        if ($sku && ($variant = ProductVariant::where('sku', $sku)->where('is_active', true)->first())) {
             return $variant;
         }
 
