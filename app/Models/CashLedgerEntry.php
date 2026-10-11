@@ -9,6 +9,8 @@ class CashLedgerEntry extends Model
 {
     public const SOURCE_SALE = 'sale';
 
+    public const SOURCE_SALE_RETURN = 'sale_return';
+
     public const SOURCE_PURCHASE_PAYMENT = 'purchase_payment';
 
     public const SOURCE_EXPENSE = 'expense';

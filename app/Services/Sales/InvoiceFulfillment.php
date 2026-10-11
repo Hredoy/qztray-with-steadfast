@@ -121,10 +121,12 @@ class InvoiceFulfillment
                 continue;
             }
             $cost = (float) $item->cost_snapshot ?: null;
+            // Units already handled by partial sale returns (restocked or damaged) must not come back twice.
+            $left = $item->qty - (int) \App\Models\SaleReturnItem::where('invoice_item_id', $item->id)->sum('qty');
             match ($name) {
                 'ship' => $this->inventory->deduct($item->variant, $item->qty, $ref, $cost, $wh),
                 'cancel' => $this->inventory->release($item->variant, $item->qty, $ref, $wh),
-                'return' => $this->inventory->move($item->variant, 'sale_return', $item->qty, $ref, $cost, $reason, $wh),
+                'return' => $left > 0 ? $this->inventory->move($item->variant, 'sale_return', $left, $ref, $cost, $reason, $wh) : null,
                 default => null,
             };
         }

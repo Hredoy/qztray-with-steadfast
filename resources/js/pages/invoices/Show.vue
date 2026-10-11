@@ -186,6 +186,7 @@ function doPrint() {
                             <DropdownMenuItem v-if="['returned', 'cancelled'].includes(fulfillment)" disabled>{{ t('fulfillment.noActions') }}</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
+                    <Link v-if="['shipped', 'delivered'].includes(fulfillment)" :href="route('sale-returns.create', { invoice: invoice.id })" class="rounded-lg border px-3 py-2 text-sm">{{ t('saleReturns.button') }}</Link>
                     <button v-if="invoice.stead_fast_id || invoice.pathao_consignment_id || invoice.carrybee_consignment_id" :disabled="trackingRefreshing" class="rounded-lg border px-3 py-2 text-sm disabled:opacity-50" @click="refreshTracking">
                         {{ trackingRefreshing ? t('fulfillment.refreshing') : t('fulfillment.refreshStatus') }}
                     </button>

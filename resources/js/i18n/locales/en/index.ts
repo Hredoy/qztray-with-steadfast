@@ -15,5 +15,6 @@ import purchaseReturns from './purchaseReturns.json';
 import sales from './sales.json';
 import fulfillment from './fulfillment.json';
 import saleQuotations from './saleQuotations.json';
+import saleReturns from './saleReturns.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns };
