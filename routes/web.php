@@ -100,6 +100,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('suppliers/{supplier}/statement/pdf', [SupplierController::class, 'statementPdf'])->name('suppliers.statement.pdf');
     Route::post('suppliers/{supplier}/bulk-payment', [SupplierController::class, 'bulkPayment'])->name('suppliers.bulk-payment');
 
+    Route::get('admin/purchase-line-fix', [\App\Http\Controllers\PurchaseLineFixController::class, 'index'])->name('purchase-line-fix.index');
+    Route::post('admin/purchase-line-fix', [\App\Http\Controllers\PurchaseLineFixController::class, 'apply'])->name('purchase-line-fix.apply');
+
     Route::resource('expenses', ExpenseController::class)->except(['show']);
     Route::resource('assets', AssetController::class)->except(['show', 'edit']);
 

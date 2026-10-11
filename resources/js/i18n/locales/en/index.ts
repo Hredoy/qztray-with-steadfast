@@ -11,5 +11,6 @@ import customers from './customers.json';
 import prices from './prices.json';
 import purchasing from './purchasing.json';
 import supplierLedger from './supplierLedger.json';
+import lineFix from './lineFix.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix };
