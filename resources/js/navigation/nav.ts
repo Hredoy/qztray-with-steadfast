@@ -78,7 +78,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.items.collections', href: '/collections', flag: 'catalog' },
             { labelKey: 'nav.items.brands', href: '/brands', flag: 'catalog' },
             { labelKey: 'nav.items.units', href: '/units', flag: 'catalog' },
-            { labelKey: 'nav.items.priceLists', href: '/price-lists', flag: 'catalog' },
+            { labelKey: 'nav.items.priceLists', href: '/prices', flag: 'catalog' },
             { labelKey: 'nav.items.promotions', href: '/promotions', flag: 'catalog' },
             { labelKey: 'nav.items.barcodeLabels', href: '/barcode-labels', flag: 'catalog' },
             { labelKey: 'nav.items.productImport', href: '/products/import', flag: 'catalog' },

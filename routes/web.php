@@ -64,6 +64,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('products/barcodes/generate', [BarcodeController::class, 'generate'])->name('products.barcodes.generate');
     Route::post('products/barcodes/generate-all', [BarcodeController::class, 'generateAll'])->name('products.barcodes.generate-all');
     Route::post('products/barcodes/print-pdf', [BarcodeController::class, 'printPdf'])->name('products.barcodes.print-pdf');
+    Route::get('prices', [\App\Http\Controllers\PriceController::class, 'index'])->name('prices.index');
+    Route::post('prices', [\App\Http\Controllers\PriceController::class, 'update'])->name('prices.update');
+    Route::post('prices/copy', [\App\Http\Controllers\PriceController::class, 'copy'])->name('prices.copy');
+    Route::get('prices/export', [\App\Http\Controllers\PriceController::class, 'export'])->name('prices.export');
+    Route::post('prices/import/preview', [\App\Http\Controllers\PriceController::class, 'importPreview'])->name('prices.import.preview');
+    Route::post('prices/import/apply', [\App\Http\Controllers\PriceController::class, 'importApply'])->name('prices.import.apply');
     Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::post('collections/preview', [\App\Http\Controllers\CollectionController::class, 'preview'])->name('collections.preview');
     Route::resource('collections', \App\Http\Controllers\CollectionController::class)->only(['index', 'store', 'update', 'destroy']);
