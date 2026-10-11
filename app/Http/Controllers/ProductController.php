@@ -56,25 +56,34 @@ class ProductController extends Controller
         return response()->json($variants);
     }
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        $products = Product::with([
-            'category',
-            'variants.purchaseImportItems' => fn ($query) => $query
-                ->whereHas('purchaseImport', fn ($importQuery) => $importQuery->where('status', 'confirmed'))
-                ->with('purchaseImport')
-                ->latest('id'),
-        ])
-            ->latest()
-            ->get()
-            ->map(fn ($p) => [
+        $total = '(select coalesce(sum(stock),0) from product_variants where product_variants.product_id = products.id)';
+        $stock = $request->string('stock')->toString();
+        $search = $request->string('search')->toString();
+
+        $products = Product::with(['category', 'variants'])
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('sku', 'like', "%{$search}%")
+                ->orWhereHas('variants', fn ($v) => $v->where('sku', 'like', "%{$search}%"))))
+            ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
+            ->when($request->filled('brand_id'), fn ($q) => $q->where('brand_id', $request->integer('brand_id')))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->when($stock === 'out', fn ($q) => $q->whereRaw("$total <= 0"))
+            ->when($stock === 'in', fn ($q) => $q->whereRaw("$total > 0"))
+            ->when($stock === 'low', fn ($q) => $q->whereHas('variants', fn ($v) => $v->where('stock', '>', 0)->whereColumn('stock', '<=', 'reorder_level')))
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn ($p) => [
                 'id' => $p->id,
                 'name' => $p->name,
                 'sku' => $p->sku,
+                'status' => $p->status,
                 'category' => $p->category?->name,
                 'image_path' => $p->image_path ? Storage::url($p->image_path) : null,
                 'total_stock' => $p->variants->sum('stock'),
-                'total_purchased' => $p->variants->sum(fn ($v) => $v->purchaseImportItems->sum('quantity')),
                 'variants' => $p->variants->map(fn ($v) => [
                     'id' => $v->id,
                     'variant_name' => $v->variant_name,
@@ -82,31 +91,32 @@ class ProductController extends Controller
                     'cost_price' => $v->cost_price,
                     'sale_price' => $v->sale_price,
                     'stock' => $v->stock,
-                    'total_purchased' => $v->purchaseImportItems->sum('quantity'),
-                    'price_details' => $v->purchaseImportItems
-                        ->groupBy(fn ($item) => number_format((float) $item->unit_cost, 2, '.', ''))
-                        ->map(fn ($items, $unitCost) => [
-                            'unit_cost' => (float) $unitCost,
-                            'sale_price' => (float) $v->sale_price,
-                            'quantity' => $items->sum('quantity'),
-                            'total_cost' => $items->sum('total_cost'),
-                            'records' => $items->take(5)->map(fn ($item) => [
-                                'id' => $item->id,
-                                'purchase_import_id' => $item->purchase_import_id,
-                                'invoice_number' => $item->purchaseImport?->invoice_number,
-                                'supplier' => $item->purchaseImport?->supplier,
-                                'quantity' => $item->quantity,
-                                'unit_cost' => $item->unit_cost,
-                                'total_cost' => $item->total_cost,
-                                'created_at' => $item->created_at?->format('Y-m-d'),
-                            ])->values(),
-                        ])
-                        ->sortByDesc('unit_cost')
-                        ->values(),
-                ]),
+                ])->values(),
             ]);
 
-        return Inertia::render('Products/Index', compact('products'));
+        return Inertia::render('Products/Index', [
+            'products' => $products,
+            'filters' => $request->only(['search', 'category_id', 'brand_id', 'status', 'stock']),
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'brands' => Brand::orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    public function bulk(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:products,id'],
+            'action' => ['required', 'in:status,category'],
+            'status' => ['required_if:action,status', 'in:active,inactive'],
+            'category_id' => ['required_if:action,category', 'exists:categories,id'],
+        ]);
+
+        Product::whereIn('id', $data['ids'])->update(
+            $data['action'] === 'status' ? ['status' => $data['status']] : ['category_id' => $data['category_id']]
+        );
+
+        return back();
     }
 
     public function create(): Response
