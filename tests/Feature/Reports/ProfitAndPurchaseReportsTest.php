@@ -93,7 +93,7 @@ class ProfitAndPurchaseReportsTest extends TestCase
 
         $s = $svc->find('purchase.by_supplier')->run($in);
         $this->assertSame(['Acme', 'Beta'], array_column($s['rows'], 'supplier'));
-        $this->assertEquals([2, 1500.0, 1100.0, 900.0], [$s['rows'][0]['purchases'], $s['rows'][0]['total'], $s['rows'][0]['paid'], $s['rows'][0]['due']]);
+        $this->assertEquals([2, 1500.0, 600.0, 900.0], [$s['rows'][0]['purchases'], $s['rows'][0]['total'], $s['rows'][0]['paid'], $s['rows'][0]['due']]);
         $this->assertEquals([1800.0, 900.0], [$s['totals']['total'], $s['totals']['due']]);
 
         $p = $svc->find('purchase.by_product')->run($in);
