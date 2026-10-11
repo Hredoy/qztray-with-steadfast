@@ -32,12 +32,24 @@
     "titles": {
         "sales_by_day": "Sales by day",
         "sales_by_product": "Sales by product",
-        "sales_by_customer": "Sales by customer"
+        "sales_by_customer": "Sales by customer",
+        "profit_by_product": "Profit by product",
+        "profit_by_day": "Profit by day",
+        "profit_by_order": "Profit by order",
+        "purchase_by_supplier": "Purchases by supplier",
+        "purchase_by_product": "Purchases by product",
+        "purchase_supplier_aging": "Supplier aging"
     },
     "hints": {
         "sales_by_day": "Orders, discounts, tax, delivery and totals per day.",
         "sales_by_product": "Units and revenue per product from invoice lines.",
-        "sales_by_customer": "Who bought the most in the period."
+        "sales_by_customer": "Who bought the most in the period.",
+        "profit_by_product": "Revenue minus the cost recorded at sale time, per product.",
+        "profit_by_day": "Daily revenue, cost and profit.",
+        "profit_by_order": "Which orders made or lost money.",
+        "purchase_by_supplier": "Spend, paid and due per supplier for goods received.",
+        "purchase_by_product": "Units bought and average unit cost.",
+        "purchase_supplier_aging": "What we owe each supplier, by age of the invoice."
     },
     "cols": {
         "day": "Day",
@@ -52,7 +64,22 @@
         "qty": "Units",
         "revenue": "Revenue",
         "phone": "Phone",
-        "last_order": "Last order"
+        "last_order": "Last order",
+        "cost": "Cost",
+        "profit": "Profit",
+        "margin": "Margin",
+        "no_cost": "Lines without cost",
+        "invoice": "Invoice",
+        "customer": "Customer",
+        "supplier": "Supplier",
+        "purchases": "Purchases",
+        "paid": "Paid",
+        "due": "Due",
+        "invoices": "Open purchases",
+        "d30": "0-30 days",
+        "d60": "31-60 days",
+        "d90": "61-90 days",
+        "d90p": "Over 90 days"
     },
     "filters": {},
     "options": {}

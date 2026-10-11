@@ -2,6 +2,12 @@
 
 namespace App\Services\Reports;
 
+use App\Services\Reports\Profit\ProfitByDay;
+use App\Services\Reports\Profit\ProfitByOrder;
+use App\Services\Reports\Profit\ProfitByProduct;
+use App\Services\Reports\Purchase\PurchaseByProduct;
+use App\Services\Reports\Purchase\PurchaseBySupplier;
+use App\Services\Reports\Purchase\SupplierAging;
 use App\Services\Reports\Sales\SalesByCustomer;
 use App\Services\Reports\Sales\SalesByDay;
 use App\Services\Reports\Sales\SalesByProduct;
@@ -14,6 +20,12 @@ class ReportRegistry
         SalesByDay::class,
         SalesByProduct::class,
         SalesByCustomer::class,
+        ProfitByProduct::class,
+        ProfitByDay::class,
+        ProfitByOrder::class,
+        PurchaseBySupplier::class,
+        PurchaseByProduct::class,
+        SupplierAging::class,
     ];
 
     /** @return array<string, ReportQuery> keyed by report key */
