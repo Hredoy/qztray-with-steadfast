@@ -89,5 +89,20 @@
         "at_risk": "At risk",
         "lost": "Lost",
         "none": "No orders"
+    },
+    "segmentsPage": {
+        "title": "Customer segments",
+        "description": "Smart lists from order history. Pick a segment or combine filters.",
+        "link": "Customer segments",
+        "search": "Name, phone or code",
+        "minSpent": "Min spend",
+        "inactive": "No order for (days)",
+        "owing": "Owes money",
+        "apply": "Apply",
+        "reset": "Reset",
+        "empty": "No customers match.",
+        "segment": "Segment",
+        "remind": "WhatsApp reminder",
+        "reminded": "Reminded {when}"
     }
 }

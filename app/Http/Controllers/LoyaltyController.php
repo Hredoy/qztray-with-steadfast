@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Services\Customers\LoyaltyService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
 class LoyaltyController extends Controller
@@ -25,6 +26,7 @@ class LoyaltyController extends Controller
 
     public function adjust(Request $request, Customer $customer, LoyaltyService $loyalty)
     {
+        Gate::authorize('loyalty.adjust');
         $d = $request->validate(['points' => ['required', 'integer', 'not_in:0', 'between:-1000000,1000000'], 'note' => ['required', 'string', 'max:255']]);
         $loyalty->adjust($customer, (int) $d['points'], $d['note']);
 

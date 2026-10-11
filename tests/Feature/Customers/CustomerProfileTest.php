@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\CustomerGroup;
 use App\Models\Invoice;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Customers\CustomerMerge;
 use App\Services\Customers\CustomerStats;
@@ -21,7 +22,15 @@ class CustomerProfileTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->admin());
+    }
+
+    private function admin(): User
+    {
+        $u = User::factory()->create();
+        $u->roles()->attach(Role::where('name', 'super_admin')->firstOrFail());
+
+        return $u;
     }
 
     private function customer(string $phone = '01711111111', string $name = 'Rina'): Customer

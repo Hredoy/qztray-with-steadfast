@@ -46,6 +46,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('customers/{customer}/collect', [\App\Http\Controllers\ReceivableController::class, 'collect'])->name('receivables.collect');
     Route::get('customers/{customer}/statement', [\App\Http\Controllers\ReceivableController::class, 'statement'])->name('receivables.statement');
     Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\ReceivableController::class, 'statementPdf'])->name('receivables.statement.pdf');
+    Route::get('customers/segments', \App\Http\Controllers\CustomerSegmentController::class)->name('customers.segments');
+    Route::post('receivables/template', [\App\Http\Controllers\ReceivableController::class, 'saveTemplate'])->name('receivables.template');
+    Route::post('receivables/{customer}/remind', [\App\Http\Controllers\ReceivableController::class, 'remind'])->name('receivables.remind');
     Route::get('customers/duplicates', [CustomerController::class, 'duplicates'])->name('customers.duplicates');
     Route::post('customers/merge', [CustomerController::class, 'merge'])->name('customers.merge');
     Route::resource('customers', CustomerController::class);

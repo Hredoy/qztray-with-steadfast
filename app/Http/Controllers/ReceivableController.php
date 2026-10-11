@@ -37,12 +37,32 @@ class ReceivableController extends Controller
             unset($r);
         }
         $rows = collect($rows)->sortByDesc('due')->values();
+        $last = app(\App\Services\Customers\DueReminders::class)->lastReminded($rows->pluck('id')->all());
+        $rows = $rows->map(fn ($r) => $r + ['last_reminded' => $last[$r['id']] ?? null]);
 
         return Inertia::render('receivables/Index', [
             'rows' => $rows,
             'totals' => ['due' => round($rows->sum('due'), 2)] + collect(self::BUCKETS)->mapWithKeys(fn ($b) => [$b => round($rows->sum($b), 2)])->all(),
             'filters' => ['q' => $q],
+            'template' => \App\Services\Customers\DueReminders::template(),
         ]);
+    }
+
+    /** Day 72: records a WhatsApp reminder for this customer's open dues and returns the wa.me link to open. */
+    public function remind(Request $request, Customer $customer, \App\Services\Customers\DueReminders $reminders)
+    {
+        $sent = $reminders->send($customer, $request->user()?->id);
+        abort_if($sent === null, 422, 'This customer has nothing due.');
+
+        return response()->json($sent);
+    }
+
+    public function saveTemplate(Request $request)
+    {
+        $d = $request->validate(['template' => ['required', 'string', 'max:1000']]);
+        \App\Services\Customers\DueReminders::saveTemplate($d['template']);
+
+        return back()->with('success', 'Reminder message saved.');
     }
 
     public function collect(Request $request, Customer $customer, CustomerLedgerService $ledger)

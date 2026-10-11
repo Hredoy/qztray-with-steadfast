@@ -129,7 +129,9 @@ class LoyaltyTest extends TestCase
     public function test_adjust_cannot_go_negative_and_needs_a_note_via_http(): void
     {
         $this->on();
-        $this->actingAs(User::factory()->create());
+        $admin = User::factory()->create();
+        $admin->roles()->attach(\App\Models\Role::where('name', 'super_admin')->firstOrFail());
+        $this->actingAs($admin);
         $c = $this->customer(10);
 
         $this->post(route('loyalty.adjust', $c), ['points' => -11, 'note' => 'x'])->assertSessionHasErrors('points');

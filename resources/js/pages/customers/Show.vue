@@ -23,6 +23,7 @@ const { money, number } = useLocale();
 const props = defineProps<{
     customer: any;
     segment: string;
+    can?: { adjustLoyalty: boolean };
     loyalty: { enabled: boolean; points: number; tier: string | null; value: number; history: { id: number; type: string; points: number; balance_after: number; note: string | null; created_at: string }[] } | null;
     orders: any[];
     ledger: any[];
@@ -116,7 +117,7 @@ const when = (d: string | null) => (d ? formatDateTime(d) : t('customers.profile
                             <CardHeader><CardTitle class="flex items-center justify-between text-base">{{ t('loyalty.customer.title') }}<span v-if="loyalty.tier" class="bg-muted rounded-full border px-2 py-0.5 text-xs font-medium">{{ loyalty.tier }}</span></CardTitle></CardHeader>
                             <CardContent class="grid gap-3 text-sm">
                                 <p><span class="text-2xl font-semibold tabular-nums">{{ number(loyalty.points) }}</span> <span class="text-muted-foreground">{{ t('loyalty.customer.points') }} · {{ t('loyalty.customer.worth', { n: money(loyalty.value) }) }}</span></p>
-                                <form class="grid gap-2" @submit.prevent="submitAdjust">
+                                <form v-if="can?.adjustLoyalty" class="grid gap-2" @submit.prevent="submitAdjust">
                                     <p class="text-muted-foreground text-xs">{{ t('loyalty.customer.adjustHint') }}</p>
                                     <div class="grid grid-cols-[6rem_1fr_auto] gap-2">
                                         <input v-model="adjust.points" type="number" step="1" required :placeholder="t('loyalty.customer.delta')" class="bg-background h-11 rounded-md border px-2 sm:h-9" />

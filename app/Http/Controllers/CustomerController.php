@@ -29,7 +29,7 @@ class CustomerController extends Controller
         return Inertia::render('customers/Index', [
             'customers' => $customers,
             'filters' => ['q' => $q],
-            'duplicateGroups' => app(\App\Services\Customers\CustomerMerge::class)->duplicates()->count(),
+            'duplicateGroups' => auth()->user()?->can('customers.merge') ? app(\App\Services\Customers\CustomerMerge::class)->duplicates()->count() : 0,
         ]);
     }
 
@@ -43,6 +43,7 @@ class CustomerController extends Controller
 
     public function merge(Request $request, \App\Services\Customers\CustomerMerge $merge)
     {
+        \Illuminate\Support\Facades\Gate::authorize('customers.merge');
         $d = $request->validate(['keep_id' => ['required', 'integer', 'exists:customers,id'], 'drop_id' => ['required', 'integer', 'exists:customers,id', 'different:keep_id']]);
         $kept = $merge->merge(Customer::findOrFail($d['keep_id']), Customer::findOrFail($d['drop_id']));
 
@@ -98,6 +99,7 @@ class CustomerController extends Controller
 
         return Inertia::render('customers/Show', [
             'customer' => $customer,
+            'can' => ['adjustLoyalty' => (bool) auth()->user()?->can('loyalty.adjust')],
             'segment' => app(\App\Services\Customers\CustomerSegments::class)->for($customer),
             'loyalty' => \App\Services\Customers\LoyaltyService::enabled() || $customer->loyalty_points != 0 ? [
                 'enabled' => \App\Services\Customers\LoyaltyService::enabled(),

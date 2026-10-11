@@ -38,6 +38,7 @@ function destroyCustomer(id: number) {
     <Head title="Customers" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex flex-1 flex-col gap-4 rounded-xl p-4">
+            <div class="flex flex-wrap gap-3 text-sm"><Link :href="route('customers.segments')" class="underline">{{ t("customers.segmentsPage.link") }}</Link></div>
             <Link v-if="duplicateGroups" :href="route('customers.duplicates')" class="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
                 {{ t("customers.duplicates.banner", { n: duplicateGroups }) }}
             </Link>
