@@ -1,0 +1,23 @@
+{
+    "title": "Prices",
+    "description": "Edit prices for every variant and price list. Zero or missing prices are highlighted.",
+    "variant": "Variant",
+    "missing": "missing",
+    "zeroLabel": "zero",
+    "zero": "Zero prices",
+    "zeroChip": "Zero / missing prices ({n})",
+    "export": "Export Excel",
+    "import": "Import Excel",
+    "importPreview": "Import preview",
+    "importReady": "{n} price changes ready to apply.",
+    "applyImport": "Apply import",
+    "copyTitle": "Copy list",
+    "from": "From list",
+    "to": "To list",
+    "percent": "Adjust (±%)",
+    "rounding": "Rounding",
+    "roundings": { "none": "None (2 decimals)", "whole": "Nearest 1", "five": "Nearest 5", "ten": "Nearest 10" },
+    "copy": "Copy prices",
+    "confirmTitle": "Copy prices?",
+    "confirmBody": "This overwrites existing {to} prices with {from} prices adjusted by {percent}%. Zero source prices are skipped."
+}

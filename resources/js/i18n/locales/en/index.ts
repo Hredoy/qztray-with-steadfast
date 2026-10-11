@@ -7,5 +7,6 @@ import finance from './finance.json';
 import inventory from './inventory.json';
 import catalog from './catalog.json';
 import products from './products.json';
+import prices from './prices.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, prices };
