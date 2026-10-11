@@ -25,8 +25,11 @@ class DashboardController extends Controller
 
     private const TERMINAL_STATUSES = ['delivered', 'partial_delivered', 'cancelled'];
 
-    public function index()
+    public function index(\Illuminate\Http\Request $request, \App\Services\Reports\DashboardSummaryService $summaries)
     {
+        // Day 79: widgets are role-aware. Money and trend widgets need the matching report permission; operational ones do not.
+        $widgets = $summaries->widgetsFor($request->user());
+        $period = in_array($request->query('period'), $summaries::PERIODS, true) ? $request->query('period') : 'month';
         $today = Carbon::today();
         $startOfMonth = Carbon::now()->startOfMonth();
 
@@ -117,9 +120,12 @@ class DashboardController extends Controller
                 'statusBreakdown' => $deliveryStatusBreakdown,
                 'recentBookings' => $recentBookings,
             ],
+            'widgets' => $widgets,
+            'period' => $period,
+            'summary' => in_array('sales', $widgets, true) ? $summaries->forPeriod($period, in_array('profit', $widgets, true)) : null,
             'preorder' => (PreorderSettings::enabled() || Invoice::where('sale_type', 'preorder')->exists()) ? app(PreorderStats::class)->summary() : null,
-            'salesGrowth' => $this->buildSalesSeries($defaultSalesStart, $defaultSalesEnd, 'monthly'),
-            'money' => $this->buildMoneySummary($startOfMonth, Carbon::now()->endOfDay()),
+            'salesGrowth' => in_array('sales', $widgets, true) ? $this->buildSalesSeries($defaultSalesStart, $defaultSalesEnd, 'monthly') : null,
+            'money' => in_array('profit', $widgets, true) ? $this->buildMoneySummary($startOfMonth, Carbon::now()->endOfDay()) : null,
         ]);
     }
 

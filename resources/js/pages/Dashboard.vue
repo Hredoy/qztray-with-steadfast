@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { AlertTriangle, ArrowRight, Banknote, Boxes, ClipboardList, FileWarning, PackageX, Receipt, Truck, Wallet } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -22,7 +22,20 @@ interface RecentInvoice { id: number; invoice_id: string | null; name: string | 
 interface RecentBooking extends RecentInvoice { delivery_status_checked_at: string | null }
 interface StatusBreakdownRow { delivery_status: string; count: number }
 
+interface Delta { [k: string]: number | null }
+interface Summary {
+    period: string; from: string; to: string; previous: { from: string; to: string };
+    sales: { revenue: number; orders: number; average: number; discounts: number; returns: number; delta: Delta };
+    customers: { new: number; delta: number | null };
+    purchases: { total: number; count: number; delta: number | null };
+    series: { date: string; revenue: number; orders: number }[];
+    profit?: { gross: number; expenses: number; net: number; margin: number; delta: Delta };
+    cash?: { in: number; out: number; net: number; delta: Delta };
+}
 const props = defineProps<{
+    widgets: string[];
+    period: string;
+    summary: Summary | null;
     preorder?: PreorderSummary | null;
     business: {
         totalCustomers: number; totalInvoices: number; totalRevenue: number; todayInvoices: number; todayRevenue: number; monthRevenue: number; totalProducts: number; totalStock: number;
@@ -33,11 +46,11 @@ const props = defineProps<{
         notBooked: number; byCourier: { steadfast: number; pathao: number; carrybee: number }; delivered: number; cancelled: number; inTransit: number;
         codPendingDelivery: number; codCollected: number; statusBreakdown: StatusBreakdownRow[]; recentBookings: RecentBooking[];
     };
-    salesGrowth: {
+    salesGrowth: null | {
         granularity: 'monthly' | 'daily'; start: string; end: string; series: { period: string; label: string; total: number; orders: number; purchases: number }[];
         totalSales: number; totalOrders: number; totalPurchases: number; totalProfit: number;
     };
-    money: {
+    money: null | {
         periodStart: string; periodEnd: string; revenue: number; expenses: number; netProfit: number; inventoryValuation: number;
         payablesAging: { '0_30': number; '31_60': number; '60_plus': number; total: number };
         productMargins: { product: string | null; variant: string | null; sale_price: number; cost_price: number; margin: number }[];
@@ -60,6 +73,10 @@ const attention = computed(() => [
     { key: 'notesDue', icon: FileWarning, n: props.business.orderNotesWithDueCount, href: route('order-notes.index') },
     { key: 'pendingPurchases', icon: ClipboardList, n: props.business.pendingImports, href: route('purchase-imports.index') },
 ]);
+const can = (w: string) => props.widgets.includes(w);
+const PERIODS = ['today', '7d', '30d', 'month', 'last_month'] as const;
+const setPeriod = (p: string) => router.get(route('dashboard'), p === 'month' ? {} : { period: p }, { preserveScroll: true, preserveState: true, replace: true, only: ['summary', 'period'] });
+const delta = (d: number | null | undefined) => (d === null || d === undefined ? undefined : d);
 const hasAttention = computed(() => attention.value.some((a) => a.n > 0));
 </script>
 
@@ -90,25 +107,39 @@ const hasAttention = computed(() => attention.value.some((a) => a.n > 0));
                 </div>
             </section>
 
-            <!-- Headline numbers -->
-            <section :aria-label="t('dashboard.kpis')" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <StatCard :label="t('dashboard.todaySales')" :value="formatMoney(business.todayRevenue)" />
-                <StatCard :label="t('dashboard.monthSales')" :value="formatMoney(business.monthRevenue)" />
-                <StatCard :label="t('dashboard.cashOnHand')" :value="formatMoney(money.cashAccountsBalance)" />
-                <StatCard :label="t('dashboard.netThisMonth')" :value="formatMoney(money.netProfit)" />
+            <!-- Headline numbers for the chosen period, each compared with the period before it -->
+            <section v-if="summary" :aria-label="t('dashboard.kpis')" class="flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('dashboard.periods.label')">
+                        <Button v-for="p in PERIODS" :key="p" type="button" size="sm" :variant="period === p ? 'default' : 'outline'" :aria-pressed="period === p" @click="setPeriod(p)">{{ t(`dashboard.periods.${p}`) }}</Button>
+                    </div>
+                    <p class="text-muted-foreground text-xs">{{ summary.from }} → {{ summary.to }} · {{ t('dashboard.vs', { from: summary.previous.from, to: summary.previous.to }) }}</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <StatCard :label="t('dashboard.revenue')" :value="formatMoney(summary.sales.revenue)" :delta="delta(summary.sales.delta.revenue)" />
+                    <StatCard :label="t('dashboard.orders')" :value="number(summary.sales.orders)" :delta="delta(summary.sales.delta.orders)" />
+                    <StatCard :label="t('dashboard.average')" :value="formatMoney(summary.sales.average)" :delta="delta(summary.sales.delta.average)" />
+                    <StatCard :label="t('dashboard.newCustomers')" :value="number(summary.customers.new)" :delta="delta(summary.customers.delta)" />
+                </div>
+                <div v-if="summary.profit && summary.cash" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <StatCard :label="t('dashboard.grossProfit')" :value="formatMoney(summary.profit.gross)" :delta="delta(summary.profit.delta.gross)" />
+                    <StatCard :label="t('dashboard.netProfit')" :value="formatMoney(summary.profit.net)" :delta="delta(summary.profit.delta.net)" />
+                    <StatCard :label="t('dashboard.cashIn')" :value="formatMoney(summary.cash.in)" :delta="delta(summary.cash.delta.in)" />
+                    <StatCard :label="t('dashboard.cashOut')" :value="formatMoney(summary.cash.out)" :delta="delta(summary.cash.delta.out)" />
+                </div>
+                <p v-if="summary.profit" class="text-muted-foreground text-xs">{{ t('dashboard.profitNote', { margin: summary.profit.margin, expenses: formatMoney(summary.profit.expenses) }) }}</p>
             </section>
-            <p class="text-muted-foreground -mt-4 text-xs">{{ t('dashboard.todayOrders', { n: business.todayInvoices }) }} · {{ t('dashboard.netNote', { revenue: formatMoney(money.revenue), expenses: formatMoney(money.expenses) }) }}</p>
 
-            <PreorderCard v-if="preorder" :summary="preorder" />
+            <PreorderCard v-if="preorder && can('preorder')" :summary="preorder" />
 
             <!-- Sales growth -->
-            <section>
+            <section v-if="salesGrowth">
                 <h2 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">{{ t('dashboard.salesGrowth') }}</h2>
                 <Card><CardContent class="pt-6"><SalesGrowthChart :initial="salesGrowth" /></CardContent></Card>
             </section>
 
             <!-- Money -->
-            <section>
+            <section v-if="money">
                 <h2 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">{{ t('dashboard.money') }} <span class="font-normal normal-case">({{ money.periodStart }} → {{ money.periodEnd }})</span></h2>
                 <div class="grid gap-3 sm:grid-cols-3">
                     <StatCard :label="t('dashboard.inventoryValue')" :value="formatMoney(money.inventoryValuation)" />
@@ -154,7 +185,7 @@ const hasAttention = computed(() => attention.value.some((a) => a.n > 0));
             </section>
 
             <!-- Couriers and recent activity -->
-            <section>
+            <section v-if="can('courier')">
                 <h2 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">{{ t('dashboard.delivery') }}</h2>
                 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <StatCard :label="t('dashboard.inTransit')" :value="number(courier.inTransit)" />

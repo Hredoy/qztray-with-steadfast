@@ -55,5 +55,23 @@
     "status": "Status",
     "total": "Total",
     "created": "Created",
-    "notBooked": "Not booked"
+    "notBooked": "Not booked",
+    "periods": {
+        "label": "Period",
+        "today": "Today",
+        "7d": "7 days",
+        "30d": "30 days",
+        "month": "This month",
+        "last_month": "Last month"
+    },
+    "vs": "compared with {from} → {to}",
+    "revenue": "Revenue",
+    "orders": "Orders",
+    "average": "Average order",
+    "newCustomers": "New customers",
+    "grossProfit": "Gross profit",
+    "netProfit": "Net profit",
+    "cashIn": "Cash in",
+    "cashOut": "Cash out",
+    "profitNote": "Margin {margin}% · expenses {expenses}. Revenue is recognised on delivery for pre-orders."
 }

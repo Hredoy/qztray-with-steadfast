@@ -55,5 +55,23 @@
     "status": "অবস্থা",
     "total": "মোট",
     "created": "তৈরি",
-    "notBooked": "বুক হয়নি"
+    "notBooked": "বুক হয়নি",
+    "periods": {
+        "label": "সময়কাল",
+        "today": "আজ",
+        "7d": "৭ দিন",
+        "30d": "৩০ দিন",
+        "month": "এ মাস",
+        "last_month": "গত মাস"
+    },
+    "vs": "{from} → {to} এর সাথে তুলনা",
+    "revenue": "আয়",
+    "orders": "অর্ডার",
+    "average": "গড় অর্ডার",
+    "newCustomers": "নতুন গ্রাহক",
+    "grossProfit": "মোট লাভ",
+    "netProfit": "নিট লাভ",
+    "cashIn": "নগদ আয়",
+    "cashOut": "নগদ ব্যয়",
+    "profitNote": "মার্জিন {margin}% · ব্যয় {expenses}। প্রি-অর্ডারের আয় ডেলিভারির সময় ধরা হয়।"
 }
