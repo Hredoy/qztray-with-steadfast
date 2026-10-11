@@ -36,6 +36,9 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::apiResource('order-notes', OrderNoteApiController::class);
         Route::post('/order-notes/{orderNote}/convert', [OrderNoteApiController::class, 'convert']);
 
+        Route::get('/preorders', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'index']);
+        Route::post('/preorders/{invoice}/deposit', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'deposit']);
+
         Route::apiResource('invoices', InvoiceApiController::class);
         Route::post('/invoices/{invoice}/steadfast', [InvoiceApiController::class, 'bookSteadfast']);
         Route::post('/invoices/{invoice}/pathao', [InvoiceApiController::class, 'bookPathao']);

@@ -87,6 +87,12 @@ class Invoice extends Model
     }
 
     /** Shared list filters for web + mobile: search/q, status (delivery), fulfillment, payment, courier, customer_id, from, to. */
+    /** Day 64: a pre-order is a customer deposit (liability) until delivered; only then does it count as revenue. */
+    public function scopeRevenueRecognised($query)
+    {
+        return $query->where(fn ($q) => $q->where('sale_type', '!=', 'preorder')->orWhere('fulfillment_status', 'delivered'));
+    }
+
     public function scopeFilter($query, array $f)
     {
         $f = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $f);

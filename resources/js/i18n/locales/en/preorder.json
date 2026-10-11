@@ -19,5 +19,16 @@
         "target": "Move deposit to pre-order",
         "noTargets": "This customer has no other open pre-order.",
         "reasonRequired": "Reason (required: differs from policy default)"
+    },
+    "dashboard": {
+        "title": "Pre-orders",
+        "depositsHeld": "Deposits held",
+        "open": "{n} open",
+        "liability": "Customer deposits are a liability, not revenue, until delivery.",
+        "awaitingPurchase": "Awaiting purchase",
+        "awaitingArrival": "Awaiting arrival",
+        "readyToShip": "Ready to ship",
+        "oldest": "Oldest open",
+        "days": "{n} days"
     }
 }

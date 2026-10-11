@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import SalesGrowthChart from '@/components/SalesGrowthChart.vue';
+import PreorderCard, { type PreorderSummary } from '@/components/PreorderCard.vue';
 import type { BreadcrumbItem } from '@/types';
 import { dashboard } from '@/routes';
 import {
@@ -41,6 +42,7 @@ interface StatusBreakdownRow {
 }
 
 const props = defineProps<{
+    preorder?: PreorderSummary | null;
     business: {
         totalCustomers: number;
         totalInvoices: number;
@@ -228,6 +230,8 @@ function courierLabel(row: { courier: string | null }): string {
                     </Card>
                 </div>
             </div>
+
+            <PreorderCard v-if="preorder" :summary="preorder" />
 
             <!-- Sales growth -->
             <div>

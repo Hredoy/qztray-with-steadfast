@@ -15,6 +15,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use App\Services\Preorder\PreorderStats;
+use App\Support\Erp\PreorderSettings;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
@@ -73,6 +75,7 @@ class DashboardController extends Controller
         // figure on the dashboard excludes them — an invoice that hasn't been booked yet
         // (delivery_status is null) still counts.
         $activeInvoices = fn () => Invoice::query()
+            ->revenueRecognised()
             ->where(fn ($query) => $query->whereNull('delivery_status')->orWhere('delivery_status', '!=', 'cancelled'));
 
         return Inertia::render('Dashboard', [
@@ -114,6 +117,7 @@ class DashboardController extends Controller
                 'statusBreakdown' => $deliveryStatusBreakdown,
                 'recentBookings' => $recentBookings,
             ],
+            'preorder' => (PreorderSettings::enabled() || Invoice::where('sale_type', 'preorder')->exists()) ? app(PreorderStats::class)->summary() : null,
             'salesGrowth' => $this->buildSalesSeries($defaultSalesStart, $defaultSalesEnd, 'monthly'),
             'money' => $this->buildMoneySummary($startOfMonth, Carbon::now()->endOfDay()),
         ]);
@@ -126,6 +130,7 @@ class DashboardController extends Controller
     private function buildMoneySummary(Carbon $start, Carbon $end): array
     {
         $revenue = (float) Invoice::query()
+            ->revenueRecognised()
             ->where(fn ($q) => $q->whereNull('delivery_status')->orWhere('delivery_status', '!=', 'cancelled'))
             ->whereBetween('created_at', [$start, $end])
             ->sum('total');
@@ -250,6 +255,7 @@ class DashboardController extends Controller
         }
 
         $rows = Invoice::query()
+            ->revenueRecognised()
             ->selectRaw($this->dateFormatSql('created_at', $sqlFormat).' as period, SUM(total) as total, COUNT(*) as orders')
             ->whereBetween('created_at', [$start, $end])
             ->where(fn ($query) => $query->whereNull('delivery_status')->orWhere('delivery_status', '!=', 'cancelled'))

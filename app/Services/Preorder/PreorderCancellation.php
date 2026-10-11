@@ -57,7 +57,7 @@ class PreorderCancellation
             }
             $account = $target = null;
             if ($held > 0) {
-                [$account, $target] = $this->resolveDestination($invoice, $choice, $cashAccountId, $targetInvoiceId);
+                [$account, $target] = $this->resolveDestination($invoice, $choice, $cashAccountId, $targetInvoiceId, $held);
             }
 
             foreach (PreorderDemand::where('invoice_id', $invoice->id)->get() as $d) {
@@ -110,7 +110,7 @@ class PreorderCancellation
     }
 
     /** @return array{0: ?CashAccount, 1: ?Invoice} */
-    private function resolveDestination(Invoice $invoice, string $choice, ?int $cashAccountId, ?int $targetInvoiceId): array
+    private function resolveDestination(Invoice $invoice, string $choice, ?int $cashAccountId, ?int $targetInvoiceId, float $held): array
     {
         if ($choice === 'refund') {
             $account = $cashAccountId ? CashAccount::find($cashAccountId) : null;
@@ -129,6 +129,9 @@ class PreorderCancellation
         }
         if ($invoice->customer_id !== $target->customer_id) {
             throw ValidationException::withMessages(['target_invoice_id' => 'The deposit can only move to a pre-order of the same customer.']);
+        }
+        if ($held > (float) $target->due_amount + 0.001) {
+            throw ValidationException::withMessages(['target_invoice_id' => "The target only has {$target->due_amount} due; a deposit of {$held} would overpay it."]);
         }
 
         return [null, $target];
@@ -155,12 +158,6 @@ class PreorderCancellation
     /** The moved money becomes a deposit on the target; its demand queue position starts now if it had no deposit yet. */
     private function addDeposit(Invoice $target, float $amount, Invoice $from): void
     {
-        $payment = $target->payments()->create(['type' => 'deposit', 'amount' => $amount, 'method' => 'transfer', 'ref' => $from->invoice_id, 'paid_at' => now(), 'user_id' => auth()->id()]);
-        $paid = round((float) $target->paid_amount + $amount, 2);
-        $due = max(0, round((float) $target->grand_total - $paid, 2));
-        $target->forceFill(['paid_amount' => $paid, 'due_amount' => $due, 'payment_status' => $due <= 0 ? 'paid' : 'partial'])->save();
-        PreorderDemand::where('invoice_id', $target->id)->whereNull('deposit_at')->update(['deposit_at' => now()]);
-        $target->customer_id && $this->customerLedger->postPayment($target, $payment);
-        $target->events()->create(['type' => 'preorder.deposit_transfer_in', 'user_id' => auth()->id(), 'payload' => ['from_invoice_id' => $from->id, 'amount' => $amount]]);
+        app(PreorderDeposits::class)->add($target, $amount, 'transfer', null, $from->invoice_id);
     }
 }

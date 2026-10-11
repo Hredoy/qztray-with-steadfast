@@ -8,6 +8,8 @@ use App\Models\Invoice;
 use App\Models\OrderNote;
 use App\Models\Product;
 use App\Models\PurchaseImport;
+use App\Services\Preorder\PreorderStats;
+use App\Support\Erp\PreorderSettings;
 use App\Support\MobileData;
 
 class DashboardController extends Controller
@@ -21,9 +23,10 @@ class DashboardController extends Controller
                 'invoices' => Invoice::count(),
                 'products' => Product::count(),
                 'purchase_imports' => PurchaseImport::count(),
-                'revenue_total' => (float) Invoice::sum('total'),
+                'revenue_total' => (float) Invoice::revenueRecognised()->sum('total'),
                 'order_note_due_total' => (float) OrderNote::sum('due'),
             ],
+            'preorder' => (PreorderSettings::enabled() || Invoice::where('sale_type', 'preorder')->exists()) ? app(PreorderStats::class)->summary() : null,
             'recent_invoices' => Invoice::query()
                 ->latest('id')
                 ->limit(5)
