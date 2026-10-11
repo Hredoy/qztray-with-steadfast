@@ -10,9 +10,12 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: "Create", href: route("customers.create") },
 ];
 
+defineProps<{ groups: { id: number; name: string }[] }>();
+
 const form = useForm({
     name: "",
     phone: "",
+    customer_group_id: null as number | null,
     addresses: [{ address: "" }],
 });
 
@@ -31,7 +34,7 @@ function submit() {
             </div>
 
             <div class="rounded-xl border p-4">
-                <CustomerForm :form="form" />
+                <CustomerForm :form="form" :groups="groups" />
                 <div class="mt-4 flex justify-end">
                     <button
                         class="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-50"

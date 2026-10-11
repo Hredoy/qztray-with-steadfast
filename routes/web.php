@@ -40,6 +40,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     }
     Route::get('dashboard/sales-series', [DashboardController::class, 'salesSeries'])->name('dashboard.sales-series');
     Route::resource('customers', CustomerController::class);
+    Route::resource('customer-groups', \App\Http\Controllers\CustomerGroupController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('order-notes', OrderNoteController::class);
     Route::post('/order-notes/{orderNote}/convert', [OrderNoteController::class, 'convert'])
         ->name('order-notes.convert');

@@ -2,6 +2,9 @@
 import { Head, Link, router } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 
 const props = defineProps<{ customer: any; totals: { spend: number; paid: number; due: number } }>();
 
@@ -34,6 +37,7 @@ function destroyCustomer() {
                 <div class="grid gap-3 md:grid-cols-2">
                     <div><span class="font-medium">Name:</span> {{ customer.name }}</div>
                     <div><span class="font-medium">Phone:</span> {{ customer.phone }}</div>
+                    <div><span class="font-medium">{{ t("customers.group") }}:</span> {{ customer.group?.name ?? t("customers.noGroup") }}</div>
                     <div class="md:col-span-2">
                         <span class="font-medium">Addresses:</span>
                         <div v-for="address in customer.addresses" :key="address.id">{{ address.address }}</div>

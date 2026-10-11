@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
+
 const props = defineProps<{
     form: any;
+    groups: { id: number; name: string }[];
 }>();
+const { t } = useI18n();
 
 function addAddress() {
     props.form.addresses.push({ address: "" });
@@ -25,6 +29,15 @@ function removeAddress(index: number) {
             <label class="mb-1 block text-sm font-medium">Phone</label>
             <input v-model="form.phone" class="w-full rounded-lg border p-2" />
             <div v-if="form.errors.phone" class="mt-1 text-sm text-red-600">{{ form.errors.phone }}</div>
+        </div>
+
+        <div>
+            <label class="mb-1 block text-sm font-medium">{{ t("customers.group") }}</label>
+            <select v-model="form.customer_group_id" class="w-full rounded-lg border p-2">
+                <option :value="null">{{ t("customers.noGroup") }}</option>
+                <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+            </select>
+            <div v-if="form.errors.customer_group_id" class="mt-1 text-sm text-red-600">{{ form.errors.customer_group_id }}</div>
         </div>
 
         <div class="md:col-span-2">

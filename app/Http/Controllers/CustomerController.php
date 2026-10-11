@@ -14,7 +14,7 @@ class CustomerController extends Controller
         $q = $request->string('q')->toString();
 
         $customers = Customer::query()
-            ->with('addresses')
+            ->with(['addresses', 'group:id,name'])
             ->when($q, function ($query) use ($q) {
                 $query->where(function ($sub) use ($q) {
                     $sub->where('name', 'like', "%{$q}%")
@@ -33,7 +33,7 @@ class CustomerController extends Controller
 
     public function create()
     {
-        return Inertia::render('customers/Create');
+        return Inertia::render('customers/Create', ['groups' => $this->groups()]);
     }
 
     public function store(Request $request)
@@ -41,6 +41,7 @@ class CustomerController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:255'],
+            'customer_group_id' => ['nullable', 'integer', 'exists:customer_groups,id'],
             'addresses' => ['required', 'array', 'min:1'],
             'addresses.*.address' => ['required', 'string', 'max:255'],
         ]);
@@ -49,6 +50,7 @@ class CustomerController extends Controller
             $customer = Customer::create([
                 'name' => $data['name'],
                 'phone' => $data['phone'],
+                'customer_group_id' => $data['customer_group_id'] ?? null,
             ]);
 
             foreach ($data['addresses'] as $address) {
@@ -65,6 +67,7 @@ class CustomerController extends Controller
     {
         $customer->load([
             'addresses',
+            'group',
             'orderNotes' => fn ($query) => $query->latest('id')->with('invoice'),
             'invoices' => fn ($query) => $query->latest('id'),
         ]);
@@ -85,7 +88,13 @@ class CustomerController extends Controller
 
         return Inertia::render('customers/Edit', [
             'customer' => $customer,
+            'groups' => $this->groups(),
         ]);
+    }
+
+    private function groups()
+    {
+        return \App\Models\CustomerGroup::orderBy('name')->get(['id', 'name']);
     }
 
     public function update(Request $request, Customer $customer)
@@ -93,6 +102,7 @@ class CustomerController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:255'],
+            'customer_group_id' => ['nullable', 'integer', 'exists:customer_groups,id'],
             'addresses' => ['required', 'array', 'min:1'],
             'addresses.*.address' => ['required', 'string', 'max:255'],
         ]);
@@ -101,6 +111,7 @@ class CustomerController extends Controller
             $customer->update([
                 'name' => $data['name'],
                 'phone' => $data['phone'],
+                'customer_group_id' => $data['customer_group_id'] ?? null,
             ]);
 
             $customer->addresses()->delete();

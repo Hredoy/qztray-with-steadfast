@@ -1,0 +1,20 @@
+{
+    "group": "Group",
+    "noGroup": "No group",
+    "groups": {
+        "title": "Customer Groups",
+        "description": "Default price list, discount and credit terms for groups of customers.",
+        "name": "Name",
+        "priceList": "Default price list",
+        "noPriceList": "None",
+        "discount": "Default discount (%)",
+        "creditLimit": "Credit limit",
+        "termsDays": "Terms (days)",
+        "customers": "Customers",
+        "addTitle": "Add group",
+        "editTitle": "Edit group",
+        "deleteTitle": "Delete this group?",
+        "edit": "Edit",
+        "delete": "Delete"
+    }
+}

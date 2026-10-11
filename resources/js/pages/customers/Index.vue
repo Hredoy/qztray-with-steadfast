@@ -3,6 +3,9 @@ import { Head, Link, router } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
 import { ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 
 const props = defineProps<{
     customers: {
@@ -46,6 +49,7 @@ function destroyCustomer(id: number) {
                             <th class="p-3 text-left">#</th>
                             <th class="p-3 text-left">Name</th>
                             <th class="p-3 text-left">Phone</th>
+                            <th class="p-3 text-left">{{ t("customers.group") }}</th>
                             <th class="p-3 text-left">Addresses</th>
                             <th class="p-3 text-left">Actions</th>
                         </tr>
@@ -55,6 +59,7 @@ function destroyCustomer(id: number) {
                             <td class="p-3">{{ row.id }}</td>
                             <td class="p-3">{{ row.name }}</td>
                             <td class="p-3">{{ row.phone }}</td>
+                            <td class="p-3">{{ row.group?.name ?? "—" }}</td>
                             <td class="p-3">
                                 <div v-for="address in row.addresses" :key="address.id">{{ address.address }}</div>
                             </td>
@@ -65,7 +70,7 @@ function destroyCustomer(id: number) {
                             </td>
                         </tr>
                         <tr v-if="!customers.data.length">
-                            <td colspan="5" class="p-4 text-center text-gray-500">No customers found.</td>
+                            <td colspan="6" class="p-4 text-center text-gray-500">No customers found.</td>
                         </tr>
                     </tbody>
                 </table>
