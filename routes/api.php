@@ -59,7 +59,9 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
         Route::get('/purchase-imports', [PurchaseImportApiController::class, 'index']);
         Route::post('/purchase-imports/extract', [PurchaseImportApiController::class, 'extract']);
-        Route::get('/purchase-imports/{purchaseImport}', [PurchaseImportApiController::class, 'show']);
+        Route::post('/purchase-imports/manual', [PurchaseImportApiController::class, 'store']);
+        Route::post('/purchase-imports/{purchaseImport}/receive', [PurchaseImportApiController::class, 'receive']);
+        Route::get('/purchase-imports/{purchaseImport}',[PurchaseImportApiController::class, 'show']);
         Route::post('/purchase-imports/{purchaseImport}/confirm', [PurchaseImportApiController::class, 'confirm']);
 
         Route::get('/settings/profile', [SettingsApiController::class, 'profile']);

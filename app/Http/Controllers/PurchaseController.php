@@ -110,7 +110,7 @@ class PurchaseController extends Controller
         ];
     }
 
-    private function validated(Request $request): array
+    public function validated(Request $request): array
     {
         $data = $request->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
@@ -144,7 +144,7 @@ class PurchaseController extends Controller
         return $data;
     }
 
-    private function save(PurchaseImport $po, array $d): PurchaseImport
+    public function save(PurchaseImport $po, array $d): PurchaseImport
     {
         $lines = collect($d['items'])->map(function ($i) {
             $v = ! empty($i['product_variant_id']) ? ProductVariant::with('product')->find($i['product_variant_id']) : null;

@@ -7,6 +7,7 @@
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
     th, td { border: 1px solid #999; padding: 4px 6px; text-align: left; }
     .r { text-align: right; }
+    @include('prints.pdf._bn-font')
 </style>
 </head>
 <body>
