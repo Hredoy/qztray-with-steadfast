@@ -1,4 +1,6 @@
 {
+    "gallery": { "title": "Gallery", "add": "Choose images", "mapTo": "Map to variant", "allVariants": "All variants", "upload": "Upload", "remove": "Remove" },
+    "import": { "title": "Import / export products", "description": "Create or update products by SKU from an Excel file. The whole file is rejected if any row is bad.", "export": "Export products", "upload": "Choose .xlsx file", "errorsTitle": "File rejected, nothing was imported", "ok": "File is valid: {create} to create, {update} to update.", "apply": "Apply import", "columns": "Columns: sku, name, sale_price, cost_price, reorder_level (all required)" },
     "newTitle": "New Product",
     "editTitle": "Edit Product",
     "back": "Back",

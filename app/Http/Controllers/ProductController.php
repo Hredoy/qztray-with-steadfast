@@ -184,6 +184,7 @@ class ProductController extends Controller
     {
         return Inertia::render('Products/Edit', [
             'product' => $product->load(['variants', 'options.values']),
+            'images' => \App\Models\ProductImage::where('product_id', $product->id)->orderBy('position')->get()->map(fn ($i) => ['id' => $i->id, 'url' => Storage::url($i->path), 'product_variant_id' => $i->product_variant_id]),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'levels' => DB::table('stock_levels')->join('warehouses', 'warehouses.id', '=', 'stock_levels.warehouse_id')
                 ->whereIn('product_variant_id', $product->variants->pluck('id'))

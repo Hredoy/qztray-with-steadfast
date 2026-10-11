@@ -15,6 +15,7 @@ const props = defineProps<{
     levels: any[];
     movements: any[];
     costHistory: any[];
+    images?: any[];
 }>();
 const { t } = useI18n();
 
@@ -61,6 +62,7 @@ function submitAdjustment(variantId: number) {
                     :levels="levels"
                     :movements="movements"
                     :cost-history="costHistory"
+                    :images="images"
                 />
             </div>
 
