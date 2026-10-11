@@ -55,6 +55,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('sale-quotations/{sale_quotation}/status', [\App\Http\Controllers\SaleQuotationController::class, 'transition'])->name('sale-quotations.status');
     Route::post('sale-quotations/{sale_quotation}/convert', [\App\Http\Controllers\SaleQuotationController::class, 'convert'])->name('sale-quotations.convert');
     Route::get('sale-quotations/{sale_quotation}/pdf', [\App\Http\Controllers\SaleQuotationController::class, 'pdf'])->name('sale-quotations.pdf');
+    Route::redirect('preorders', '/invoices?sale_type=preorder')->name('preorders.index');
     Route::resource('invoices', InvoiceController::class);
     Route::get('products', [ProductController::class, 'index'])->name('products.index');
     Route::get('products/lookup', ProductLookupController::class)->name('products.lookup');

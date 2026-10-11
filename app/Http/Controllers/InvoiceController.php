@@ -29,7 +29,7 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        $filters = array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to']), 'filled');
+        $filters = array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to', 'sale_type']), 'filled');
         $filters['search'] ??= $filters['q'] ?? null;
         unset($filters['q']);
         $filters = array_filter($filters, 'filled');
@@ -45,7 +45,8 @@ class InvoiceController extends Controller
         return Inertia::render('invoices/Index', [
             'invoices' => $invoices,
             'filters' => $filters,
-            'fulfillmentOptions' => ['confirmed', 'fulfilling', 'shipped', 'delivered', 'returned', 'cancelled'],
+            'preorderEnabled' => \App\Support\Erp\PreorderSettings::enabled(),
+            'fulfillmentOptions' => ['pre_ordered', 'in_procurement', 'partially_arrived', 'ready', 'confirmed', 'fulfilling', 'shipped', 'delivered', 'returned', 'cancelled'],
             'paymentOptions' => ['unpaid', 'partial', 'paid'],
             'customers' => \App\Models\Customer::orderBy('name')->limit(500)->get(['id', 'name']),
             'courierOptions' => ['steadfast', 'pathao', 'carrybee'],
@@ -72,6 +73,7 @@ class InvoiceController extends Controller
                 'tax' => \App\Support\Erp\TaxSettings::default(),
                 'enforce' => \App\Support\Feature::on('inventory_enforce'),
                 'canEditPrice' => (bool) auth()->user()?->can('prices.edit'),
+                'preorder' => ['enabled' => \App\Support\Erp\PreorderSettings::enabled(), 'depositMinPercent' => \App\Support\Erp\PreorderSettings::get()['deposit_min_percent']],
             ],
         ]);
     }

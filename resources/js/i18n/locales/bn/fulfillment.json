@@ -1,6 +1,10 @@
 {
     "action": "অ্যাকশন",
     "status": {
+        "pre_ordered": "প্রি-অর্ডার",
+        "in_procurement": "সংগ্রহ চলছে",
+        "partially_arrived": "আংশিক এসেছে",
+        "ready": "প্রস্তুত",
         "confirmed": "নিশ্চিত",
         "fulfilling": "প্রস্তুত হচ্ছে",
         "shipped": "পাঠানো হয়েছে",

@@ -1,6 +1,10 @@
 {
     "action": "Action",
     "status": {
+        "pre_ordered": "Pre-ordered",
+        "in_procurement": "In procurement",
+        "partially_arrived": "Partially arrived",
+        "ready": "Ready",
         "confirmed": "Confirmed",
         "fulfilling": "Fulfilling",
         "shipped": "Shipped",

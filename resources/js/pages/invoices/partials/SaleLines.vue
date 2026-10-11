@@ -11,11 +11,38 @@ const props = defineProps<{
     tax: { rate: number; inclusive: boolean };
     enforce: boolean;
     canEditPrice: boolean;
+    preorder?: { enabled: boolean; depositMinPercent: number };
     cashAccounts?: { id: number; name: string; type: string }[];
 }>();
 
 const { t } = useI18n();
 const continuous = ref(false);
+
+// Day 59: pre-order mode. Lines become demand (no stock check, no reservation); payments are deposits.
+const isPre = computed(() => props.form.sale_type === 'preorder');
+function setPre(on: boolean) {
+    props.form.sale_type = on ? 'preorder' : 'normal';
+    if (!on) props.form.items = props.form.items.filter((l: any) => !l.new_product);
+}
+const np = ref({ name: '', variant_name: '', expected_cost: '', price: '' });
+let uid = 0;
+function addNewProduct() {
+    const price = Number(np.value.price);
+    if (!np.value.name.trim() || np.value.price === '' || Number.isNaN(price)) return;
+    props.form.items.push({
+        uid: `new-${++uid}`,
+        new_product: { name: np.value.name.trim(), variant_name: np.value.variant_name.trim() || null, expected_cost: np.value.expected_cost === '' ? null : Number(np.value.expected_cost), price },
+        name: [np.value.name.trim(), np.value.variant_name.trim()].filter(Boolean).join(' '),
+        qty: 1, available: 0, base_price: price, unit_price: null, discount: '', discount_type: 'fixed', tax_rate: '',
+    });
+    np.value = { name: '', variant_name: '', expected_cost: '', price: '' };
+}
+const margin = (l: any) => {
+    const c = l.new_product?.expected_cost;
+    const p = Number(shown(l));
+    return c == null || !p ? null : Math.round(((p - c) / p) * 1000) / 10;
+};
+const minDeposit = computed(() => (totals.value && props.preorder ? (Number(totals.value.grand_total) * props.preorder.depositMinPercent) / 100 : 0));
 const money = (n: number | string) => `৳${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function addVariant(v: LookupVariant) {
@@ -45,6 +72,7 @@ function setPrice(l: any, e: Event) {
 }
 
 const stockNote = (l: any) => {
+    if (isPre.value) return null;
     if (Number(l.qty) <= l.available) return null;
     return props.enforce ? t('sales.insufficient', { n: l.available }) : t('sales.oversell', { n: l.available });
 };
@@ -93,11 +121,23 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
                     <h3 class="text-sm font-semibold">{{ t('sales.lines') }}</h3>
                     <label class="flex items-center gap-1 text-xs"><input v-model="continuous" type="checkbox" /> {{ t('sales.continuousScan') }}</label>
                 </div>
-                <ProductSelect mode="sale" :continuous-scan="continuous" :allow-preorder="!enforce" @select="addVariant" />
+                <label v-if="preorder?.enabled" class="flex items-center gap-2 rounded-lg border p-2 text-sm">
+                    <input type="checkbox" :checked="isPre" @change="setPre(($event.target as HTMLInputElement).checked)" />
+                    <span class="font-medium">{{ t('sales.preorder.toggle') }}</span>
+                </label>
+                <p v-if="isPre" class="text-xs text-gray-500">{{ t('sales.preorder.hint') }}</p>
+                <ProductSelect mode="sale" :continuous-scan="continuous" :allow-preorder="!enforce || isPre" @select="addVariant" />
+                <div v-if="isPre" class="grid grid-cols-2 gap-2 rounded-lg border border-dashed p-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+                    <input v-model="np.name" :placeholder="t('sales.preorder.newProductName')" class="rounded-lg border p-1.5 text-sm" />
+                    <input v-model="np.variant_name" :placeholder="t('sales.preorder.newProductVariant')" class="rounded-lg border p-1.5 text-sm" />
+                    <input v-model="np.expected_cost" type="number" min="0" step="0.01" :placeholder="t('sales.preorder.expectedCost')" class="rounded-lg border p-1.5 text-sm" />
+                    <input v-model="np.price" type="number" min="0" step="0.01" :placeholder="t('sales.preorder.price')" class="rounded-lg border p-1.5 text-sm" />
+                    <button type="button" class="rounded-lg border px-3 text-sm" @click="addNewProduct">{{ t('sales.preorder.newProduct') }} +</button>
+                </div>
                 <p v-if="form.errors.items" class="text-xs text-red-600">{{ form.errors.items }}</p>
                 <p v-if="!form.items.length" class="text-sm text-gray-500">{{ t('sales.noLines') }}</p>
 
-                <div v-for="(l, i) in form.items" :key="l.product_variant_id" class="rounded-lg border p-3" :class="enforce && l.available <= 0 ? 'opacity-60' : ''">
+                <div v-for="(l, i) in form.items" :key="l.product_variant_id ?? l.uid" class="rounded-lg border p-3" :class="enforce && !isPre && l.available <= 0 ? 'opacity-60' : ''">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <p class="truncate text-sm font-medium">{{ l.name }}</p>
@@ -110,7 +150,7 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
                             <input v-model.number="l.qty" type="number" min="1" step="1" class="mt-1 w-full rounded-lg border p-1.5 text-sm" />
                         </label>
                         <label class="text-xs">{{ t('sales.price') }}
-                            <input :value="shown(l)" type="number" min="0" step="0.01" :disabled="!canEditPrice" :title="canEditPrice ? '' : t('sales.priceLocked')" class="mt-1 w-full rounded-lg border p-1.5 text-sm disabled:opacity-60" @input="setPrice(l, $event)" />
+                            <input :value="shown(l)" type="number" min="0" step="0.01" :disabled="!canEditPrice || !!l.new_product" :title="canEditPrice ? '' : t('sales.priceLocked')" class="mt-1 w-full rounded-lg border p-1.5 text-sm disabled:opacity-60" @input="setPrice(l, $event)" />
                         </label>
                         <label class="text-xs">{{ t('sales.discount') }}
                             <span class="mt-1 flex gap-1">
@@ -128,7 +168,8 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
                             <p class="mt-2 text-sm font-semibold">{{ totals ? money(totals.lines[i].total) : '-' }}</p>
                         </div>
                     </div>
-                    <p v-if="enforce && l.available <= 0" class="mt-1 text-xs text-red-600">{{ t('sales.outOfStock') }}</p>
+                    <p v-if="l.new_product && margin(l) !== null" class="mt-1 text-xs" :class="margin(l)! < 0 ? 'text-red-600' : 'text-green-700'">{{ t('sales.preorder.margin', { n: margin(l) }) }}</p>
+                    <p v-if="enforce && !isPre && l.available <= 0" class="mt-1 text-xs text-red-600">{{ t('sales.outOfStock') }}</p>
                     <p v-else-if="stockNote(l)" class="mt-1 text-xs" :class="enforce ? 'text-red-600' : 'text-amber-600'">{{ stockNote(l) }}</p>
                     <p v-for="k in ['qty', 'unit_price', 'product_variant_id']" :key="k" v-show="form.errors[`items.${i}.${k}`]" class="mt-1 text-xs text-red-600">{{ form.errors[`items.${i}.${k}`] }}</p>
                 </div>
@@ -136,7 +177,7 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
 
             <section class="flex flex-col gap-2">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-semibold">{{ t('sales.payments') }}</h3>
+                    <h3 class="text-sm font-semibold">{{ isPre ? t('sales.preorder.deposit') : t('sales.payments') }}<span v-if="isPre && minDeposit > 0" class="ml-2 text-xs font-normal text-gray-500">{{ t('sales.preorder.depositMin', { n: money(minDeposit) }) }}</span></h3>
                     <div class="flex gap-2 text-xs">
                         <button type="button" class="underline" @click="payInFull">{{ t('sales.payInFull') }}</button>
                         <button type="button" class="underline" @click="addPayment()">{{ t('sales.addPayment') }}</button>

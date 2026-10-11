@@ -89,4 +89,18 @@ class PreorderCreateTest extends TestCase
         $this->sell($this->payload([['product_variant_id' => $v->id, 'qty' => 2]], ['payments' => [['amount' => 100, 'method' => 'cash', 'cash_account_id' => $acc->id]]]))->assertSessionHasNoErrors();
         $this->assertSame(1, Invoice::count());
     }
+
+    public function test_create_page_exposes_preorder_config_and_index_filters_by_sale_type(): void
+    {
+        config(['features.preorder_enabled' => true]);
+        PreorderSettings::save('refund', 25, false);
+        $v = $this->variant();
+        $u = User::factory()->create();
+        $this->actingAs($u)->get(route('invoices.create'))->assertInertia(fn ($p) => $p->where('sale.preorder.enabled', true)->where('sale.preorder.depositMinPercent', 25));
+        $this->actingAs($u)->post(route('invoices.store'), $this->payload([['product_variant_id' => $v->id, 'qty' => 1]], ['payments' => [['amount' => 25, 'method' => 'cash']]]))->assertSessionHasNoErrors();
+        $this->actingAs($u)->post(route('invoices.store'), $this->payload([['product_variant_id' => $v->id, 'qty' => 1]], ['sale_type' => 'normal']));
+        $this->assertSame(2, Invoice::count());
+        $this->actingAs($u)->get('/invoices?sale_type=preorder')->assertInertia(fn ($p) => $p->has('invoices.data', 1)->where('invoices.data.0.sale_type', 'preorder'));
+        $this->actingAs($u)->get('/preorders')->assertRedirect('/invoices?sale_type=preorder');
+    }
 }

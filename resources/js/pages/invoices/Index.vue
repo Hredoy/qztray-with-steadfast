@@ -29,6 +29,7 @@ const props = defineProps<{
     courierOptions: string[];
     statusOptions: string[];
     totalInvoiceSum: number;
+    preorderEnabled?: boolean;
     recentPrintJobs: any[];
 }>();
 const { t } = useI18n();
@@ -111,6 +112,9 @@ const trackingRow = computed(() => props.invoices.data.find((r) => r.id === trac
                     <Button as-child><Link :href="route('invoices.create')">{{ t('fulfillment.list.new') }}</Link></Button>
                 </template>
             </PageHeader>
+            <div v-if="preorderEnabled" class="flex gap-2 text-sm" role="tablist">
+                <button v-for="tab in [['', 'sales.preorder.all'], ['preorder', 'sales.preorder.list']]" :key="tab[0]" type="button" role="tab" :aria-selected="(filters.sale_type ?? '') === tab[0]" class="h-9 rounded-md border px-3" :class="(filters.sale_type ?? '') === tab[0] ? 'bg-primary text-primary-foreground' : ''" @click="setParam('sale_type', tab[0])">{{ t(tab[1]) }}</button>
+            </div>
 
             <FilterBar :filters="filters" :chips="chips" date-range />
 
