@@ -12,4 +12,11 @@ class IdGenerateService
 
         return 'SI-'.date('ymd').sprintf('%04d', $saleInvoiceCount + 1);
     }
+
+    public function generateNextPurchaseQuotationNo(): string
+    {
+        $count = \App\Models\PurchaseQuotation::where('created_at', 'like', date('Y-m-d').'%')->count();
+
+        return 'PQ-'.date('ymd').sprintf('%04d', $count + 1);
+    }
 }

@@ -9,5 +9,6 @@ import catalog from './catalog.json';
 import products from './products.json';
 import customers from './customers.json';
 import prices from './prices.json';
+import purchasing from './purchasing.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing };
