@@ -22,6 +22,7 @@ import {
 import { ThemeColors, useTheme } from '../theme'
 import { useToast } from '../Toast'
 import { APP_LOGO } from '../brand'
+import { PreordersModule } from './PreordersModule'
 import type {
   Customer,
   Invoice,
@@ -42,7 +43,7 @@ function customerToOption(customer: Customer): SelectOption {
   }
 }
 
-type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'products' | 'imports' | 'settings'
+type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'products' | 'imports' | 'settings'
 
 type MenuIconName = React.ComponentProps<typeof MaterialCommunityIcons>['name']
 
@@ -51,6 +52,7 @@ const menuItems: Array<{ key: TabKey; label: string; icon: MenuIconName; descrip
   { key: 'customers', label: 'Customers', icon: 'account-group-outline', description: 'Profiles, addresses, totals, and history.' },
   { key: 'orders', label: 'Order Notes', icon: 'clipboard-text-outline', description: 'Capture orders before invoice conversion.' },
   { key: 'invoices', label: 'Invoices', icon: 'file-document-outline', description: 'Billing, courier booking, and printing.' },
+  { key: 'preorders', label: 'Pre-orders', icon: 'package-variant-closed-plus', description: 'Deposits, goods on the way, and ready-to-ship orders.' },
   { key: 'products', label: 'Products', icon: 'package-variant-closed', description: 'Search catalog, variants, SKU, and stock.' },
   { key: 'imports', label: 'Imports', icon: 'database-import-outline', description: 'Upload supplier PDFs and confirm stock.' },
   { key: 'settings', label: 'Settings', icon: 'cog-outline', description: 'Profile, appearance, password, and WhatsApp.' },
@@ -108,6 +110,7 @@ export function HomeScreen() {
         {tab === 'customers' && <CustomersModule token={token} />}
         {tab === 'orders' && <OrderNotesModule token={token} />}
         {tab === 'invoices' && <InvoicesModule token={token} />}
+        {tab === 'preorders' && <PreordersModule token={token} />}
         {tab === 'products' && <ProductsModule token={token} />}
         {tab === 'imports' && <ImportsModule token={token} />}
         {tab === 'settings' && <SettingsModule token={token} refreshUser={refreshUser} signOut={signOut} />}
@@ -165,6 +168,22 @@ export function HomeScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.quickActionTitle}>Add Invoice</Text>
                 <Text style={styles.quickActionText}>Start billing, courier booking, and print-ready fulfillment.</Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              style={styles.quickActionCard}
+              onPress={() => {
+                setTab('preorders')
+                setQuickActionsVisible(false)
+              }}
+            >
+              <View style={styles.quickActionIcon}>
+                <MaterialCommunityIcons name="package-variant-closed-plus" size={20} color={colors.onBrand} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.quickActionTitle}>Add Pre-order</Text>
+                <Text style={styles.quickActionText}>Take a deposit now for goods that are not in stock yet.</Text>
               </View>
             </Pressable>
 
@@ -246,6 +265,7 @@ function DashboardModule({ token, userName }: { token: string; userName: string 
   const toast = useToast()
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState<any>(null)
+  const [preorder, setPreorder] = useState<any>(null)
   const [recentInvoices, setRecentInvoices] = useState<Invoice[]>([])
   const [recentOrders, setRecentOrders] = useState<OrderNote[]>([])
   const [phone, setPhone] = useState('')
@@ -256,11 +276,13 @@ function DashboardModule({ token, userName }: { token: string; userName: string 
     try {
       const result = await apiRequest<{
         stats: any
+        preorder?: any
         recent_invoices: Invoice[]
         recent_order_notes: OrderNote[]
       }>('/dashboard', { token })
 
       setStats(result.stats)
+      setPreorder(result.preorder ?? null)
       setRecentInvoices(result.recent_invoices)
       setRecentOrders(result.recent_order_notes)
     } finally {
@@ -302,6 +324,20 @@ function DashboardModule({ token, userName }: { token: string; userName: string 
           ]}
         />
       )}
+
+      {preorder ? (
+        <>
+          <SectionTitle title="Pre-orders" />
+          <StatGrid
+            stats={[
+              { label: 'Deposits held', value: money(preorder.deposits_held), tone: 'success' },
+              { label: 'Open', value: String(preorder.open_preorders), tone: 'brand' },
+              { label: 'Ready to ship', value: String(preorder.ready_to_ship), tone: 'accent' },
+              { label: 'Waiting to arrive', value: String(preorder.awaiting_arrival), tone: 'brand' },
+            ]}
+          />
+        </>
+      ) : null}
 
       <Card>
         <SectionTitle title="Fraud Check" />

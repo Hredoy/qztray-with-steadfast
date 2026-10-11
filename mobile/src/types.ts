@@ -15,6 +15,10 @@ export type Customer = {
   id: number
   name: string
   phone: string
+  code?: string | null // v3: CUS-000123
+  type?: string | null // retail | wholesale | business
+  orders_count?: number
+  total_spent?: number
   addresses: Address[]
   totals?: {
     spend: number
@@ -65,6 +69,13 @@ export type Invoice = {
   cod: number
   delivery_type: number
   total: number
+  // v3 additive fields (older servers omit them)
+  grand_total?: number
+  paid?: number
+  due?: number
+  payment_status?: string | null
+  fulfillment_status?: string | null
+  stock_state?: string | null
   instruction?: string | null
   notes?: string | null
   customer?: Customer | null
