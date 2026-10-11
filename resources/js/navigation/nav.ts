@@ -99,8 +99,8 @@ export const navGroups: NavGroupDef[] = [
         icon: Boxes,
         collapsible: true,
         items: [
-            { labelKey: 'nav.items.stockOverview', href: '/inventory', flag: 'inventory' },
-            { labelKey: 'nav.items.movements', href: '/inventory/movements', flag: 'inventory' },
+            { labelKey: 'nav.items.stockOverview', href: '/inventory', flag: 'stock_overview' },
+            { labelKey: 'nav.items.movements', href: '/inventory/movements', flag: 'stock_movements' },
             { labelKey: 'nav.items.stockCount', href: '/inventory/stock-count', flag: 'stock_count' },
             { labelKey: 'nav.items.alerts', href: '/inventory/alerts', flag: 'inventory' },
         ],

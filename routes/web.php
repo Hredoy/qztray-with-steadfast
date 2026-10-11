@@ -73,7 +73,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('cash-accounts', [CashAccountController::class, 'store'])->name('cash-accounts.store');
     Route::post('cash-accounts/{cashAccount}/capital-transactions', [CashAccountController::class, 'storeCapitalTransaction'])->name('cash-accounts.capital-transactions.store');
 
-    Route::get('inventory/stock-count', [StockCountController::class, 'show'])->name('inventory.stock-count.show');
+    Route::get('inventory', [\App\Http\Controllers\InventoryOverviewController::class, 'overview'])->name('inventory.overview');
+    Route::get('inventory/movements', [\App\Http\Controllers\InventoryOverviewController::class, 'movements'])->name('inventory.movements');
+    Route::get('inventory/stock-count',[StockCountController::class, 'show'])->name('inventory.stock-count.show');
     Route::get('inventory/stock-count/template', [StockCountController::class, 'template'])->name('inventory.stock-count.template');
     Route::post('inventory/stock-count/preview', [StockCountController::class, 'preview'])->name('inventory.stock-count.preview');
     Route::post('inventory/stock-count/apply', [StockCountController::class, 'apply'])->name('inventory.stock-count.apply');
