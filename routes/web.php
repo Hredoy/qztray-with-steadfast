@@ -179,6 +179,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/invoices/{invoice}/print/logo-pdf', [InvoiceController::class, 'logoPdf'])
         ->name('invoices.print.logoPdf');
 
+    Route::get('/invoices/{invoice}/print/document/{type}', [InvoiceController::class, 'invoicePdf'])
+        ->whereIn('type', ['a4', 'thermal'])->name('invoices.print.document');
+
     Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceController::class, 'packagingSlipPdf'])
         ->name('invoices.print.packagingSlip');
 });

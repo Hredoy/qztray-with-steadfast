@@ -94,6 +94,7 @@
         .footer { text-align: center; font-size: 7.5pt; color: #555; margin-top: 4pt; }
         .footer .thanks { font-size: 9pt; font-weight: bold; color: #000; }
     </style>
+    <style>@include('prints.pdf._bn-font')</style>
 </head>
 <body>
 

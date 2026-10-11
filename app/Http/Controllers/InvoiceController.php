@@ -530,6 +530,8 @@ class InvoiceController extends Controller
             'logo' => 'logo',
             'instruction' => 'receipt',
             'combined' => 'full receipt',
+            'a4' => 'A4 invoice',
+            'thermal' => 'thermal invoice',
             default => 'packaging slip',
         };
     }
@@ -537,7 +539,7 @@ class InvoiceController extends Controller
     private function buildCombinedReceiptPdf(Invoice $invoice)
     {
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
-        $items = app(ParseInstructionService::class)->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         return Pdf::loadView('prints.pdf.combined-receipt', [
             'invoice' => $invoice,
@@ -553,7 +555,7 @@ class InvoiceController extends Controller
     private function buildInstructionPdf(Invoice $invoice)
     {
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
-        $items = app(ParseInstructionService::class)->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         return Pdf::loadView('prints.pdf.instruction-receipt', [
             'invoice' => $invoice,
@@ -585,13 +587,13 @@ class InvoiceController extends Controller
         return $this->buildCombinedReceiptPdf($invoice)->stream("combined-{$invoice->id}.pdf");
     }
 
-    public function instructionPdf(Invoice $invoice, ParseInstructionService $parser)
+    public function instructionPdf(Invoice $invoice)
     {
         // Brand logo (Asset 5 = main brand mark)
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
 
         // Parse instruction text into structured item list via OpenAI
-        $items = $parser->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         // 80mm × 297mm in points (1pt = 1/72 in, 1in = 25.4mm)
         $pdf = Pdf::loadView('prints.pdf.instruction-receipt', [
@@ -625,6 +627,13 @@ class InvoiceController extends Controller
 
         // stream = open in browser (perfect for iframe)
         return $pdf->stream("logos-{$invoice->id}.pdf");
+    }
+
+    public function invoicePdf(Invoice $invoice, string $type, InvoicePrintPdfService $pdfService)
+    {
+        abort_unless(in_array($type, ['a4', 'thermal'], true), 404);
+
+        return $pdfService->build($invoice, $type)->stream("invoice-{$type}-{$invoice->id}.pdf");
     }
 
     public function packagingSlipPdf(Invoice $invoice, InvoicePrintPdfService $pdfService)

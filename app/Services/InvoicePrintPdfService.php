@@ -15,7 +15,7 @@ use Picqer\Barcode\BarcodeGeneratorPNG;
 
 class InvoicePrintPdfService
 {
-    public const TYPES = ['packaging-slip', 'logo', 'instruction', 'combined'];
+    public const TYPES = ['packaging-slip', 'logo', 'instruction', 'combined', 'a4', 'thermal'];
 
     public function build(Invoice $invoice, string $type)
     {
@@ -23,6 +23,8 @@ class InvoicePrintPdfService
             'logo' => $this->logo($invoice),
             'instruction' => $this->instruction($invoice),
             'combined' => $this->combined($invoice),
+            'a4' => $this->invoiceA4($invoice),
+            'thermal' => $this->invoiceThermal($invoice),
             default => $this->packagingSlip($invoice),
         };
     }
@@ -161,12 +163,75 @@ class InvoicePrintPdfService
         ];
     }
 
+    /**
+     * Lines for any print: invoice_items when present, else the legacy free-text
+     * `instruction` parsed into rows (flagged legacy, no prices).
+     *
+     * @return array{lines: array<int, array<string, mixed>>, legacy: bool}
+     */
+    public function lines(Invoice $invoice): array
+    {
+        $invoice->loadMissing('items');
+
+        if ($invoice->items->isNotEmpty()) {
+            return ['legacy' => false, 'lines' => $invoice->items->map(fn ($i) => [
+                'name' => $i->name, 'sku' => $i->sku, 'qty' => (int) $i->qty,
+                'unit_price' => (float) $i->unit_price, 'discount' => (float) $i->discount,
+                'tax_amount' => (float) $i->tax_amount, 'line_total' => (float) $i->line_total,
+                'details' => '', 'note' => '',
+            ])->all()];
+        }
+
+        return ['legacy' => true, 'lines' => collect(app(ParseInstructionService::class)->parse($invoice->instruction ?? ''))
+            ->map(fn ($r) => [
+                'name' => $r['item'] ?? '', 'sku' => null, 'qty' => $r['qty'] ?? '',
+                'unit_price' => null, 'discount' => null, 'tax_amount' => null, 'line_total' => null,
+                'details' => $r['details'] ?? '', 'note' => $r['note'] ?? '',
+            ])->all()];
+    }
+
+    /** Rows in the {item, qty, details, note} shape the 80mm receipt views already render. */
+    public function receiptItems(Invoice $invoice): array
+    {
+        $r = $this->lines($invoice);
+
+        return array_map(fn ($l) => [
+            'item' => trim($l['name'].($l['sku'] ? " ({$l['sku']})" : '')),
+            'qty' => $l['qty'],
+            'details' => $r['legacy'] ? $l['details'] : '@ '.number_format($l['unit_price'], 2).($l['discount'] > 0 ? ' - '.number_format($l['discount'], 2) : ''),
+            'note' => $l['note'],
+        ], $r['lines']);
+    }
+
+    public function documentData(Invoice $invoice): array
+    {
+        $invoice->loadMissing('payments');
+
+        return $this->lines($invoice) + [
+            'invoice' => $invoice,
+            'payments' => $invoice->payments,
+            'logo' => $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg')),
+        ];
+    }
+
+    public function invoiceA4(Invoice $invoice)
+    {
+        return Pdf::loadView('prints.pdf.invoice-a4', $this->documentData($invoice))
+            ->setPaper('a4')->setOptions(['defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
+    }
+
+    public function invoiceThermal(Invoice $invoice)
+    {
+        return Pdf::loadView('prints.pdf.invoice-thermal', $this->documentData($invoice))
+            ->setPaper([0, 0, 226.77, 841.89])->setOptions(['dpi' => 203, 'defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
+    }
+
     public function combined(Invoice $invoice)
     {
         return Pdf::loadView('prints.pdf.combined-receipt', [
             'invoice' => $invoice,
             'logo' => $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg')),
-            'items' => app(ParseInstructionService::class)->parse($invoice->instruction ?? ''),
+            'items' => $this->receiptItems($invoice),
         ])->setPaper(config('printing.paper.receipt'))->setOptions([
             'dpi' => 203,
             'defaultFont' => 'DejaVu Sans',
@@ -179,7 +244,7 @@ class InvoicePrintPdfService
         return Pdf::loadView('prints.pdf.instruction-receipt', [
             'invoice' => $invoice,
             'logo' => $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg')),
-            'items' => app(ParseInstructionService::class)->parse($invoice->instruction ?? ''),
+            'items' => $this->receiptItems($invoice),
         ])->setPaper(config('printing.paper.receipt'))->setOptions([
             'dpi' => 203,
             'defaultFont' => 'DejaVu Sans',
