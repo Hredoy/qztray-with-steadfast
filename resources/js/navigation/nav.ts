@@ -140,7 +140,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.items.discountLimits', href: '/settings/discount-limits', flag: 'settings.discount_limits' },
             { labelKey: 'nav.items.numbering', href: '/settings/numbering', flag: 'settings.numbering' },
             { labelKey: 'nav.items.warehouses', href: '/settings/warehouses', flag: 'settings.warehouses' },
-            { labelKey: 'nav.items.roles', href: '/settings/roles', flag: 'settings.roles' },
+            { labelKey: 'nav.items.roles', href: '/settings/access', flag: 'settings.roles' },
         ],
     },
 ];

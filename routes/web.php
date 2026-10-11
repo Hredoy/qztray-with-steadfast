@@ -46,6 +46,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('customers/{customer}/collect', [\App\Http\Controllers\ReceivableController::class, 'collect'])->name('receivables.collect');
     Route::get('customers/{customer}/statement', [\App\Http\Controllers\ReceivableController::class, 'statement'])->name('receivables.statement');
     Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\ReceivableController::class, 'statementPdf'])->name('receivables.statement.pdf');
+    // Day 81: Team & Access (users, roles, departments, designations)
+    Route::middleware('can:roles.manage')->prefix('settings/access')->name('settings.access.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Settings\AccessController::class, 'index'])->name('index');
+        Route::post('users/{user}', [\App\Http\Controllers\Settings\AccessController::class, 'updateUser'])->name('users.update');
+        Route::post('roles', [\App\Http\Controllers\Settings\AccessController::class, 'storeRole'])->name('roles.store');
+        Route::put('roles/{role}', [\App\Http\Controllers\Settings\AccessController::class, 'updateRole'])->name('roles.update');
+        Route::delete('roles/{role}', [\App\Http\Controllers\Settings\AccessController::class, 'destroyRole'])->name('roles.destroy');
+        Route::post('{kind}', [\App\Http\Controllers\Settings\AccessController::class, 'storeLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.store');
+        Route::put('{kind}/{id}', [\App\Http\Controllers\Settings\AccessController::class, 'updateLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.update');
+        Route::delete('{kind}/{id}', [\App\Http\Controllers\Settings\AccessController::class, 'destroyLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.destroy');
+    });
     Route::get('pos', [\App\Http\Controllers\PosController::class, 'index'])->name('pos.index');
     Route::get('pos/register', [\App\Http\Controllers\PosController::class, 'summary'])->name('pos.register.summary');
     Route::post('pos/register/open', [\App\Http\Controllers\PosController::class, 'open'])->name('pos.register.open');
@@ -115,18 +126,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put("$kind/{id}", [LookupController::class, 'update'])->defaults('kind', $kind)->name("$kind.update");
         Route::delete("$kind/{id}", [LookupController::class, 'destroy'])->defaults('kind', $kind)->name("$kind.destroy");
     }
-    Route::get('settings/tax', [TaxSettingsController::class, 'edit'])->name('settings.tax');
-    Route::put('settings/tax', [TaxSettingsController::class, 'update'])->name('settings.tax.update');
-    Route::get('settings/discount-limits', [DiscountLimitsController::class, 'edit'])->name('settings.discount-limits');
-    Route::put('settings/discount-limits', [DiscountLimitsController::class, 'update'])->name('settings.discount-limits.update');
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::get('settings/tax', [TaxSettingsController::class, 'edit'])->name('settings.tax');
+        Route::put('settings/tax', [TaxSettingsController::class, 'update'])->name('settings.tax.update');
+    });
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::get('settings/discount-limits', [DiscountLimitsController::class, 'edit'])->name('settings.discount-limits');
+        Route::put('settings/discount-limits', [DiscountLimitsController::class, 'update'])->name('settings.discount-limits.update');
+    });
     Route::post('sales/preview', \App\Http\Controllers\SalePreviewController::class)->name('sales.preview');
-    Route::get('settings/loyalty', [LoyaltySettingsController::class, 'edit'])->name('settings.loyalty');
-    Route::put('settings/loyalty', [LoyaltySettingsController::class, 'update'])->name('settings.loyalty.update');
-    Route::post('settings/loyalty/backfill', [LoyaltySettingsController::class, 'backfill'])->name('settings.loyalty.backfill');
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::get('settings/loyalty', [LoyaltySettingsController::class, 'edit'])->name('settings.loyalty');
+        Route::put('settings/loyalty', [LoyaltySettingsController::class, 'update'])->name('settings.loyalty.update');
+        Route::post('settings/loyalty/backfill', [LoyaltySettingsController::class, 'backfill'])->name('settings.loyalty.backfill');
+    });
     Route::get('loyalty', [\App\Http\Controllers\LoyaltyController::class, 'index'])->name('loyalty.index');
     Route::post('customers/{customer}/loyalty', [\App\Http\Controllers\LoyaltyController::class, 'adjust'])->name('loyalty.adjust');
-    Route::get('settings/preorder', [PreorderSettingsController::class, 'edit'])->name('settings.preorder');
-    Route::put('settings/preorder', [PreorderSettingsController::class, 'update'])->name('settings.preorder.update');
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::get('settings/preorder', [PreorderSettingsController::class, 'edit'])->name('settings.preorder');
+        Route::put('settings/preorder', [PreorderSettingsController::class, 'update'])->name('settings.preorder.update');
+    });
 
     Route::redirect('purchases', '/purchase-imports'); // list lives at purchase-imports (imports + manual)
     Route::resource('purchases', \App\Http\Controllers\PurchaseController::class)->only(['create', 'store', 'show', 'edit', 'update'])->parameters(['purchases' => 'purchase']);

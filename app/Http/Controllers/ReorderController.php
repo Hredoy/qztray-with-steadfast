@@ -12,6 +12,8 @@ class ReorderController extends Controller
 {
     public function store(Request $request, PurchaseController $purchases)
     {
+        \Illuminate\Support\Facades\Gate::authorize('reports.view');
+        \Illuminate\Support\Facades\Gate::authorize('reports.view');
         $d = $request->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
             'lines' => ['required', 'array', 'min:1', 'max:200'],

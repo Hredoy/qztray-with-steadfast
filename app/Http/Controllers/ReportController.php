@@ -12,11 +12,15 @@ class ReportController extends Controller
 {
     public function __construct(private ReportRegistry $registry) {}
 
+    /** @gate per-report (lists only the reports the user may open) */
+    /** @gate per-report (lists only the reports the user may open) */
     public function index(Request $request)
     {
         return Inertia::render('reports/Index', ['groups' => $this->registry->catalogue($request->user())]);
     }
 
+    /** @gate per-report (ReportQuery::permission) */
+    /** @gate per-report (ReportQuery::permission) */
     public function show(Request $request, string $key)
     {
         $report = $this->find($request, $key);
@@ -28,6 +32,8 @@ class ReportController extends Controller
         ]);
     }
 
+    /** @gate per-report (ReportQuery::permission) */
+    /** @gate per-report (ReportQuery::permission) */
     public function export(Request $request, string $key, string $format)
     {
         abort_unless(in_array($format, ['csv', 'pdf'], true), 404);

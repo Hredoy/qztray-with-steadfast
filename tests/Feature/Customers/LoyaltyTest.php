@@ -170,7 +170,7 @@ class LoyaltyTest extends TestCase
 
     public function test_enabling_with_history_credits_past_deliveries_once(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $c = $this->customer();
         $this->deliver($this->invoice($c, 1000));
         $this->deliver($this->invoice($c, 2000));
@@ -189,7 +189,7 @@ class LoyaltyTest extends TestCase
     public function test_pages_render(): void
     {
         $this->on();
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $c = $this->customer(25);
 
         $this->get(route('settings.loyalty'))->assertInertia(fn (Assert $p) => $p->component('settings/Loyalty')->where('settings.enabled', true));
@@ -200,7 +200,7 @@ class LoyaltyTest extends TestCase
 
     public function test_settings_validation(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $ok = ['enabled' => true, 'earn_per_100' => 1, 'redeem_value' => 1, 'min_redeem_points' => 0, 'max_redeem_percent' => 100, 'earn_history' => false, 'tiers' => []];
 
         $this->put(route('settings.loyalty.update'), array_merge($ok, ['max_redeem_percent' => 120]))->assertSessionHasErrors('max_redeem_percent');

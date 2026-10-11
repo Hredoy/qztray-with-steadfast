@@ -43,7 +43,7 @@ class PreorderSchemaTest extends TestCase
 
     public function test_policy_settings_page_and_validation(): void
     {
-        $u = User::factory()->create();
+        $u = $this->superAdmin();
         $this->assertSame(['refund_rule' => 'refund', 'deposit_min_percent' => 0.0, 'non_refundable_after_quotation' => false], PreorderSettings::get());
         $this->actingAs($u)->get('/settings/preorder')->assertInertia(fn (Assert $p) => $p->component('settings/Preorder'));
         $this->actingAs($u)->put('/settings/preorder', ['refund_rule' => 'credit', 'deposit_min_percent' => 30, 'non_refundable_after_quotation' => true])->assertRedirect();

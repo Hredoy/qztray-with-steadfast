@@ -24,5 +24,6 @@ import loyalty from './loyalty.json';
 import reports from './reports.json';
 import dashboard from './dashboard.json';
 import pos from './pos.json';
+import access from './access.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns, receivables, preorder, demandPool, promotions, loyalty, reports, dashboard, pos };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns, receivables, preorder, demandPool, promotions, loyalty, reports, dashboard, pos, access };

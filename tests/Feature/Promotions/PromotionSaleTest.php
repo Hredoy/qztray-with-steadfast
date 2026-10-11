@@ -156,6 +156,7 @@ class PromotionSaleTest extends TestCase
     public function test_discount_limits_settings_page(): void
     {
         Role::firstOrCreate(['name' => 'cashier'], ['label' => 'Cashier']);
+        $this->actingAs($this->superAdmin());
         $this->get('/settings/discount-limits')->assertInertia(fn ($p) => $p->component('settings/DiscountLimits')->where('limits.default_max_percent', 100)->where('roles', fn ($roles) => collect($roles)->pluck('name')->contains('cashier') && ! collect($roles)->pluck('name')->contains('super_admin')));
         $this->put('/settings/discount-limits', ['default_max_percent' => 15, 'roles' => ['cashier' => 5, 'other' => '']])->assertRedirect();
         $this->assertSame(['default_max_percent' => 15.0, 'roles' => ['cashier' => 5.0]], DiscountLimits::get());

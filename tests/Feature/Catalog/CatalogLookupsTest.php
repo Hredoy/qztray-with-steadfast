@@ -49,7 +49,7 @@ class CatalogLookupsTest extends TestCase
 
     public function test_tax_settings_default_saved_and_read(): void
     {
-        $u = User::factory()->create();
+        $u = $this->superAdmin();
         $this->assertSame(['rate' => 0.0, 'inclusive' => false], TaxSettings::default());
         $this->actingAs($u)->get('/settings/tax')->assertInertia(fn (Assert $p) => $p->component('settings/Tax'));
         $this->actingAs($u)->put('/settings/tax', ['rate' => 7.5, 'inclusive' => true])->assertRedirect();
