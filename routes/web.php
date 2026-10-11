@@ -110,6 +110,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('purchase-imports/{purchaseImport}/costs', [PurchaseImportController::class, 'storeCost'])->name('purchase-imports.costs.store');
     Route::delete('purchase-imports/{purchaseImport}/costs/{cost}', [PurchaseImportController::class, 'destroyCost'])->name('purchase-imports.costs.destroy');
 
+    Route::get('demand-pool', [\App\Http\Controllers\DemandPoolController::class, 'index'])->name('demand-pool.index');
+    Route::post('demand-pool/request-quotation', [\App\Http\Controllers\DemandPoolController::class, 'requestQuotation'])->name('demand-pool.request-quotation');
     Route::resource('purchase-quotations', \App\Http\Controllers\PurchaseQuotationController::class)->except(['destroy']);
     Route::post('purchase-quotations/{purchase_quotation}/status', [\App\Http\Controllers\PurchaseQuotationController::class, 'transition'])->name('purchase-quotations.status');
     Route::post('purchase-quotations/{purchase_quotation}/accept', [\App\Http\Controllers\PurchaseQuotationController::class, 'accept'])->name('purchase-quotations.accept');

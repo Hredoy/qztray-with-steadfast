@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Models\PreorderDemand;
 use App\Models\PurchaseImport;
 use App\Models\PurchaseQuotation;
 use App\Models\Warehouse;
@@ -43,7 +44,12 @@ class AcceptQuotation
                 'supplier_id' => $q->supplier_id, 'supplier' => $q->supplier->name, 'warehouse_id' => Warehouse::default()->id,
                 'notes' => $q->notes, 'total_amount' => $total, 'amount_paid' => 0, 'due' => $total,
             ]);
-            $po->items()->createMany($lines->all());
+            $poItems = $po->items()->createMany($lines->all());
+            // Day 60: demand behind a quotation line is now ordered; link it to the purchase line (the allocator reads this on receipt).
+            foreach ($q->items as $i => $qi) {
+                $qi->demand_id && PreorderDemand::whereKey($qi->demand_id)->where('status', '!=', PreorderDemand::CANCELLED)
+                    ->update(['status' => PreorderDemand::ORDERED, 'purchase_item_id' => $poItems[$i]->id]);
+            }
             $this->service->transition($q, 'accepted');
 
             return $po;
