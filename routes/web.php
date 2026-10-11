@@ -52,6 +52,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
     Route::post('product-variants/{variant}/adjust-stock', [ProductController::class, 'adjustStock'])->name('product-variants.adjust-stock');
     Route::get('products/barcodes', [BarcodeController::class, 'index'])->name('products.barcodes');
+    Route::get('products/barcodes/generate', [BarcodeController::class, 'generate'])->name('products.barcodes.generate');
     Route::post('products/barcodes/generate-all', [BarcodeController::class, 'generateAll'])->name('products.barcodes.generate-all');
     Route::post('products/barcodes/print-pdf', [BarcodeController::class, 'printPdf'])->name('products.barcodes.print-pdf');
     Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');

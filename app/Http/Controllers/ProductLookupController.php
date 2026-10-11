@@ -21,10 +21,10 @@ class ProductLookupController extends Controller
         $query = ProductVariant::with('product');
 
         if ($code !== '') {
-            $query->where('sku', $code);
+            $query->where(fn ($w) => $w->where('sku', $code)->orWhere('barcode', $code));
         } else {
             $like = '%'.addcslashes($q, '%_\\').'%';
-            $query->where(fn ($w) => $w->where('sku', $q)
+            $query->where(fn ($w) => $w->where('sku', $q)->orWhere('barcode', $q)
                 ->orWhere('sku', 'like', $like)
                 ->orWhere('variant_name', 'like', $like)
                 ->orWhereHas('product', fn ($p) => $p->where('name', 'like', $like)))
@@ -37,7 +37,7 @@ class ProductLookupController extends Controller
             'name' => $v->product->name,
             'variant_name' => $v->variant_name,
             'sku' => $v->sku,
-            'barcode' => $v->sku, // no separate barcode column yet
+            'barcode' => $v->barcode ?: $v->sku,
             'price' => (float) $v->sale_price,
             'last_cost' => (float) $v->cost_price,
             'available' => (int) $v->stock,

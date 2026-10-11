@@ -238,7 +238,12 @@ class ProductController extends Controller
             'variants.*.cost_price' => ['nullable', 'numeric', 'min:0'],
             'variants.*.reorder_level' => ['nullable', 'integer', 'min:0'],
             'variants.*.sku' => ['nullable', 'string', 'max:255'],
-            'variants.*.barcode' => ['nullable', 'string', 'max:255'],
+            'variants.*.barcode' => ['nullable', 'string', 'max:255', 'distinct', function ($attr, $value, $fail) use ($request) {
+                $id = $request->input(preg_replace('/barcode$/', 'id', $attr));
+                if ($value !== null && $value !== '' && ProductVariant::where('barcode', $value)->when($id, fn ($q) => $q->where('id', '!=', $id))->exists()) {
+                    $fail("The barcode {$value} is already used by another variant.");
+                }
+            }],
             'defaults' => ['nullable', 'array'],
             'defaults.sale_price' => ['nullable', 'numeric', 'min:0'],
             'defaults.cost_price' => ['nullable', 'numeric', 'min:0'],

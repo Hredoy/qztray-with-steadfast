@@ -63,6 +63,18 @@ describe('BarcodeInput', () => {
         expect(w.emitted('scanned')![0]).toEqual(['999']);
         expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['999']);
     });
+
+    it('generate button fetches a code of the requested type; hidden without the prop', async () => {
+        const plain = mount(BarcodeInput, { props: { modelValue: '' }, global: { stubs } });
+        expect(plain.find('[data-generate]').exists()).toBe(false);
+
+        get.mockResolvedValueOnce({ data: { code: '2000000000017' } });
+        const w = mount(BarcodeInput, { props: { modelValue: '', generate: 'ean13' }, global: { stubs } });
+        await w.find('[data-generate]').trigger('click');
+        await flushPromises();
+        expect(get).toHaveBeenCalledWith('/lookup', { params: { type: 'ean13' } });
+        expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['2000000000017']);
+    });
 });
 
 describe('ProductSelect continuous scan', () => {

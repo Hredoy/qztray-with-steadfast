@@ -28,7 +28,8 @@
     },
     "barcode": {
         "placeholder": "Type or scan barcode",
-        "scan": "Scan barcode"
+        "scan": "Scan barcode",
+        "generate": "Generate barcode"
     },
     "productSelect": {
         "placeholder": "Search product by name or SKU, or scan",

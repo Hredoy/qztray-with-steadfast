@@ -112,7 +112,7 @@ const err = (k: string) => errors.value[k];
             </div>
             <div>
                 <label class="mb-1 block text-sm font-medium">{{ t('products.sku') }}</label>
-                <BarcodeInput v-model="form.sku" />
+                <BarcodeInput v-model="form.sku" generate="sku" />
                 <div v-if="err('sku')" class="mt-1 text-sm text-red-600">{{ err('sku') }}</div>
             </div>
             <div>
@@ -204,7 +204,7 @@ const err = (k: string) => errors.value[k];
                     <input v-model="r.cost_price" type="number" min="0" step="0.01" :aria-label="t('products.costPrice')" class="w-24 rounded border bg-background p-1.5 text-sm" />
                     <input v-model="r.reorder_level" type="number" min="0" :aria-label="t('products.reorderLevel')" class="w-20 rounded border bg-background p-1.5 text-sm" />
                     <div class="w-40"><BarcodeInput v-model="r.sku" :placeholder="t('products.sku')" /></div>
-                    <div class="w-40"><BarcodeInput v-model="r.barcode" :placeholder="t('products.barcode')" /></div>
+                    <div class="w-40"><BarcodeInput v-model="r.barcode" generate="ean13" :placeholder="t('products.barcode')" /></div>
                 </div>
             </template>
         </TabsContent>
