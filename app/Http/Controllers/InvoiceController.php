@@ -12,6 +12,7 @@ use App\Models\PrintJob;
 use App\Services\CashLedgerService;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
+use App\Services\Sales\SaleCreator;
 use App\Services\InvoicePrintPdfService;
 use App\Services\ParseInstructionService;
 use App\Services\CarrybeeCourierService;
@@ -88,10 +89,19 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function store(Request $request, IdGenerateService $idGenerateService, CashLedgerService $ledger)
+    public function store(Request $request, IdGenerateService $idGenerateService, CashLedgerService $ledger, SaleCreator $sales)
     {
-        $data = $this->validated($request);
+        $payload = $request->all();
+        $data = $this->validated($request, $lines = SaleCreator::isLinePayload($payload));
         $data['invoice_id'] = $idGenerateService->generateNextSaleInvoiceNo();
+
+        if ($lines) {
+            $invoice = $sales->create($data, $request->all());
+
+            return redirect()
+                ->route('invoices.show', $invoice->id)
+                ->with('success', 'Invoice created successfully. Choose a courier to book delivery.');
+        }
 
         $isWalkIn = (int) $request->delivery_type === 1;
 
@@ -145,7 +155,7 @@ class InvoiceController extends Controller
 
     public function update(Request $request, Invoice $invoice)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, false);
 
         if ((int) $request->delivery_type === 1) {
             $data['cod'] = 0;
@@ -674,9 +684,10 @@ class InvoiceController extends Controller
         return "data:$mime;base64,".base64_encode(file_get_contents($path));
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $lines = false): array
     {
         $data = $request->validate([
+            'customer_id' => ['nullable', 'exists:customers,id'],
             'wgt' => ['nullable', 'string', 'max:255'],
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:255'],
@@ -685,21 +696,21 @@ class InvoiceController extends Controller
             // required_if is used (rather than 'nullable' + a plain closure) because plain
             // closures aren't "implicit" rules in Laravel — they're silently skipped when
             // the field is missing/empty, which would skip a required-only-if-X check too.
-            'cod' => ['required_if:delivery_type,2', 'nullable', 'numeric', 'min:0'],
-            'total' => ['required', 'string', 'max:255'],
+            'cod' => [$lines ? 'nullable' : 'required_if:delivery_type,2', 'nullable', 'numeric', 'min:0'],
+            'total' => [$lines ? 'nullable' : 'required', 'string', 'max:255'],
             'cash_account_id' => ['nullable', 'exists:cash_accounts,id'],
             // required only for Pickup/walk-in sales — courier deliveries settle via COD.
-            'payment_method' => ['required_if:delivery_type,1', 'nullable', 'in:cash,bkash,nagad,bank,cod'],
+            'payment_method' => [$lines ? 'nullable' : 'required_if:delivery_type,1', 'nullable', 'in:cash,bkash,nagad,bank,cod'],
             'instruction' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'items' => ['nullable', 'array'],
             'items.*.product_variant_id' => ['required', 'exists:product_variants,id'],
             'allow_disabled' => ['nullable', 'boolean'],
-
-        ]);
+        ] + ($lines ? SaleCreator::rules() : []));
         ProductVariant::assertSellable($data);
 
-        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled']); // no invoice line table: items are only a sale guard
+        // legacy path: items are only a sale guard; line path: SaleCreator reads items/payments from the request
+        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled', 'payments', 'order_discount', 'order_discount_type', 'delivery_charge', 'sale_type']);
 
     }
 }

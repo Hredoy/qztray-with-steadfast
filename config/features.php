@@ -11,6 +11,8 @@ return [
     'catalog' => $flag('CATALOG'),
     'purchasing' => $flag('PURCHASING'),
     'inventory' => $flag('INVENTORY'),
+    // Day 45: block sales that exceed available stock. Off = oversell is allowed but logged ('oversold' event). (Flat key: 'inventory' is already a menu bool.)
+    'inventory_enforce' => $flag('INVENTORY_ENFORCE'),
     'finance' => $flag('FINANCE'),
     // Pages that already exist in Phase 1 (the group flags above also gate pages not built yet).
     'stock_overview' => $flag('STOCK_OVERVIEW'),

@@ -1,0 +1,236 @@
+<?php
+
+namespace App\Services\Sales;
+
+use App\Exceptions\InsufficientStock;
+use App\Exceptions\NoPriceDefined;
+use App\Models\CashAccount;
+use App\Models\CashLedgerEntry;
+use App\Models\Customer;
+use App\Models\Invoice;
+use App\Models\PriceList;
+use App\Models\ProductVariant;
+use App\Models\StockLevel;
+use App\Models\Warehouse;
+use App\Services\CashLedgerService;
+use App\Services\InventoryService;
+use App\Services\PriceResolver;
+use App\Support\Feature;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Day 45: the one place a line-based sale is created (web + mobile). One transaction covers totals,
+ * stock reservation, invoice lines, payments + cash ledger and the audit event, so one bad line rejects the whole sale.
+ */
+class SaleCreator
+{
+    public function __construct(
+        private SaleTotalsCalculator $calc,
+        private InventoryService $inventory,
+        private PriceResolver $prices,
+        private CashLedgerService $ledger,
+    ) {}
+
+    /** True when the payload uses the line shape (items[].qty) rather than the legacy stock-guard-only items. */
+    public static function isLinePayload(array $data): bool
+    {
+        return collect($data['items'] ?? [])->contains(fn ($i) => isset($i['qty']));
+    }
+
+    /** Validation rules for the line payload (merged into the web + mobile controllers). */
+    public static function rules(): array
+    {
+        return [
+            'items.*.qty' => ['nullable', 'integer', 'min:1'],
+            'items.*.unit_price' => ['nullable', 'numeric', 'min:0'],
+            'items.*.discount' => ['nullable', 'numeric', 'min:0'],
+            'items.*.discount_type' => ['nullable', 'in:fixed,percent'],
+            'items.*.tax_rate' => ['nullable', 'numeric', 'min:0'],
+            'order_discount' => ['nullable', 'numeric', 'min:0'],
+            'order_discount_type' => ['nullable', 'in:fixed,percent'],
+            'delivery_charge' => ['nullable', 'numeric', 'min:0'],
+            'sale_type' => ['nullable', 'in:normal,preorder'],
+            'payments' => ['nullable', 'array'],
+            'payments.*.amount' => ['required', 'numeric', 'min:0'],
+            'payments.*.method' => ['nullable', 'in:cash,bkash,nagad,bank'],
+            'payments.*.cash_account_id' => ['nullable', 'exists:cash_accounts,id'],
+        ];
+    }
+
+    /**
+     * @param  array  $invoiceData  legacy invoice columns (name, phone, address, delivery_type, cod, notes, customer_id, ...)
+     * @param  array  $in  items[], order_discount?, order_discount_type?, delivery_charge?, payments?[], sale_type?
+     */
+    public function create(array $invoiceData, array $in): Invoice
+    {
+        if (($in['sale_type'] ?? 'normal') === 'preorder') {
+            throw ValidationException::withMessages(['sale_type' => 'Pre-orders are not available yet.']);
+        }
+
+        $customer = ! empty($invoiceData['customer_id']) ? Customer::with('group.priceList')->find($invoiceData['customer_id']) : null;
+        $isWalkIn = (int) ($invoiceData['delivery_type'] ?? 2) === 1;
+        $enforce = Feature::on('inventory_enforce');
+
+        return DB::transaction(function () use ($invoiceData, $in, $customer, $isWalkIn, $enforce) {
+            [$variants, $lines] = $this->lines($in['items'], $customer);
+            $totals = $this->calc->calculate([
+                'lines' => $lines,
+                'order_discount' => ! empty($in['order_discount']) ? ['type' => $in['order_discount_type'] ?? 'fixed', 'value' => $in['order_discount']] : null,
+                'delivery_charge' => $in['delivery_charge'] ?? 0,
+            ], $customer);
+            $grand = (float) $totals['grand_total'];
+
+            $payments = $this->payments($in['payments'] ?? [], $invoiceData, $isWalkIn, $grand);
+            $paid = round(array_sum(array_column($payments, 'amount')), 2);
+            if ($paid > $grand + 0.001) {
+                throw ValidationException::withMessages(['payments' => 'Payments exceed the invoice total.']);
+            }
+            $due = round($grand - $paid, 2);
+            $wh = Warehouse::default();
+            $first = $payments[0] ?? null;
+
+            $invoice = Invoice::create(array_merge($invoiceData, [
+                'total' => $totals['grand_total'],
+                'instruction' => $this->instruction($variants, $lines, $in['items']),
+            ]));
+            $invoice->forceFill([
+                'cod' => $isWalkIn ? 0 : ($invoiceData['cod'] ?? $due),
+                'payment_method' => $first['method'] ?? ($isWalkIn ? ($invoiceData['payment_method'] ?? null) : 'cod'),
+                'cash_account_id' => $first['cash_account_id'] ?? null,
+                'subtotal' => $totals['subtotal'],
+                'discount_total' => $totals['discount_total'],
+                'tax_total' => $totals['tax_total'],
+                'delivery_charge' => $totals['delivery_charge'],
+                'grand_total' => $totals['grand_total'],
+                'paid_amount' => $paid,
+                'due_amount' => $due,
+                'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid'),
+                'sale_type' => 'normal',
+                'stock_state' => 'reserved',
+                'fulfillment_status' => 'confirmed',
+                'price_list_id' => ($customer?->group?->priceList ?? PriceList::default())->id,
+                'warehouse_id' => $wh->id,
+            ])->save();
+
+            $events = [];
+            $errors = [];
+            foreach (array_values($in['items']) as $i => $it) {
+                $v = $variants[$it['product_variant_id']];
+                $out = $totals['lines'][$i];
+                $invoice->items()->create([
+                    'product_variant_id' => $v->id,
+                    'name' => $this->label($v),
+                    'sku' => $v->sku,
+                    'qty' => $out['qty'],
+                    'unit_price' => $out['unit_price'],
+                    'discount' => $out['discount'],
+                    'tax_rate' => $lines[$i]['tax_rate'] ?? \App\Support\Erp\TaxSettings::default()['rate'],
+                    'tax_amount' => $out['tax'],
+                    'line_total' => $out['total'],
+                    'cost_snapshot' => $v->last_cost ?? 0,
+                ]);
+
+                try {
+                    $events[] = $this->reserveLine($v, $out['qty'], $invoice, $wh, $enforce);
+                } catch (InsufficientStock $e) {
+                    $errors["items.$i.qty"] = "Only {$e->available} in stock for {$this->label($v)} (requested {$e->requested}).";
+                }
+            }
+            if ($errors) {
+                throw ValidationException::withMessages($errors); // rolls back every reservation and the invoice
+            }
+
+            foreach ($payments as $p) {
+                $invoice->payments()->create([
+                    'type' => 'payment', 'amount' => $p['amount'], 'cash_account_id' => $p['cash_account_id'],
+                    'method' => $p['method'], 'paid_at' => now(), 'user_id' => auth()->id(),
+                ]);
+                if ($p['cash_account_id']) {
+                    $this->ledger->post(CashAccount::findOrFail($p['cash_account_id']), CashLedgerEntry::SOURCE_SALE, $invoice->id, $p['amount']);
+                }
+            }
+
+            $invoice->events()->create(['type' => 'created', 'to_state' => 'confirmed', 'user_id' => auth()->id(),
+                'payload' => ['grand_total' => $totals['grand_total'], 'lines' => count($lines), 'enforce' => $enforce]]);
+            foreach (array_filter($events) as $e) {
+                $invoice->events()->create(['type' => 'oversold', 'user_id' => auth()->id(), 'payload' => $e]);
+            }
+
+            return $invoice;
+        });
+    }
+
+    /** Reserves what stock allows; with enforcement off the shortfall is returned (logged as 'oversold'), never negative stock. */
+    private function reserveLine(ProductVariant $v, int $qty, Invoice $invoice, Warehouse $wh, bool $enforce): ?array
+    {
+        $ref = ['invoice', $invoice->id];
+        if ($enforce) {
+            $this->inventory->reserve($v, $qty, $ref, $wh);
+
+            return null;
+        }
+        $lvl = StockLevel::lockFor($v->id, $wh->id); // row lock held until the sale commits
+        $take = max(0, min($qty, $lvl->on_hand - $lvl->reserved));
+        $take > 0 && $this->inventory->reserve($v, $take, $ref, $wh);
+
+        return $take < $qty ? ['product_variant_id' => $v->id, 'requested' => $qty, 'reserved' => $take, 'shortfall' => $qty - $take] : null;
+    }
+
+    private function lines(array $items, ?Customer $customer): array
+    {
+        $variants = ProductVariant::with('product')->findMany(collect($items)->pluck('product_variant_id'))->keyBy('id');
+        $canOverride = Gate::allows('prices.edit');
+        $lines = [];
+        $errors = [];
+        foreach (array_values($items) as $i => $it) {
+            $v = $variants[$it['product_variant_id']];
+            $qty = (int) $it['qty'];
+            try {
+                $resolved = $this->prices->resolve($v, $qty, $customer)['unit_price'];
+            } catch (NoPriceDefined) {
+                $errors["items.$i.product_variant_id"] = "No price defined for {$this->label($v)}.";
+
+                continue;
+            }
+            $unit = $it['unit_price'] ?? $resolved;
+            if (abs((float) $unit - (float) $resolved) > 0.001 && ! $canOverride) {
+                $errors["items.$i.unit_price"] = 'You do not have permission to change prices.';
+
+                continue;
+            }
+            $disc = isset($it['discount']) && (float) $it['discount'] > 0 ? ['type' => $it['discount_type'] ?? 'fixed', 'value' => $it['discount']] : null;
+            $lines[] = ['unit_price' => $unit, 'qty' => $qty, 'discount' => $disc, 'tax_rate' => $it['tax_rate'] ?? null];
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return [$variants, $lines];
+    }
+
+    /** Walk-in with no explicit payments settles in full via the legacy payment_method/cash_account fields. */
+    private function payments(array $payments, array $invoiceData, bool $isWalkIn, float $grand): array
+    {
+        if (! $payments && $isWalkIn && ($invoiceData['payment_method'] ?? 'cod') !== 'cod' && $grand > 0) {
+            $payments = [['amount' => $grand, 'method' => $invoiceData['payment_method'], 'cash_account_id' => $invoiceData['cash_account_id'] ?? null]];
+        }
+
+        return collect($payments)->filter(fn ($p) => (float) ($p['amount'] ?? 0) > 0)->map(fn ($p) => [
+            'amount' => round((float) $p['amount'], 2),
+            'method' => $p['method'] ?? null,
+            'cash_account_id' => $p['cash_account_id'] ?? null,
+        ])->values()->all();
+    }
+
+    private function instruction($variants, array $lines, array $items): string
+    {
+        return collect(array_values($items))->map(fn ($it, $i) => $this->label($variants[$it['product_variant_id']]).' x '.$lines[$i]['qty'])->implode("\n");
+    }
+
+    private function label(ProductVariant $v): string
+    {
+        return trim(($v->product?->name ?? '').' '.($v->variant_name ?? '')) ?: ($v->sku ?: "#{$v->id}");
+    }
+}

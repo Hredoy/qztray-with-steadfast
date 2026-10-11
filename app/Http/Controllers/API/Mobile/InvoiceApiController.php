@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\ProductVariant;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
+use App\Services\Sales\SaleCreator;
 use App\Services\InvoicePrintPdfService;
 use App\Services\CarrybeeCourierService;
 use App\Services\PathaoCourierService;
@@ -45,10 +46,17 @@ class InvoiceApiController extends Controller
         ]);
     }
 
-    public function store(Request $request, IdGenerateService $idGenerateService)
+    public function store(Request $request, IdGenerateService $idGenerateService, SaleCreator $sales)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, $lines = SaleCreator::isLinePayload($request->all()));
         $data['invoice_id'] = $idGenerateService->generateNextSaleInvoiceNo();
+
+        if ($lines) {
+            return response()->json([
+                'message' => 'Invoice created successfully. Choose a courier to book delivery.',
+                'data' => MobileData::invoice($sales->create($data, $request->all()), $request->bearerToken()),
+            ], 201);
+        }
 
         if ((int) $request->delivery_type === 1) {
             $data['cod'] = 0;
@@ -86,7 +94,7 @@ class InvoiceApiController extends Controller
 
     public function update(Request $request, Invoice $invoice)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, false);
 
         if ((int) $request->delivery_type === 1) {
             $data['cod'] = 0;
@@ -370,7 +378,7 @@ class InvoiceApiController extends Controller
         }
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $lines = false): array
     {
         $data = $request->validate([
             'customer_id' => ['nullable', 'exists:customers,id'],
@@ -381,16 +389,17 @@ class InvoiceApiController extends Controller
             'address' => ['required', 'string', 'max:255'],
             'delivery_type' => ['required', 'in:1,2'],
             'cod' => ['nullable', 'numeric', 'min:0'],
-            'total' => ['required', 'numeric', 'min:0'],
+            'total' => [$lines ? 'nullable' : 'required', 'numeric', 'min:0'],
             'instruction' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'items' => ['nullable', 'array'],
             'items.*.product_variant_id' => ['required', 'exists:product_variants,id'],
             'allow_disabled' => ['nullable', 'boolean'],
-        ]);
+        ] + ($lines ? SaleCreator::rules() + ['payment_method' => ['nullable', 'in:cash,bkash,nagad,bank,cod'], 'cash_account_id' => ['nullable', 'exists:cash_accounts,id']] : []));
         ProductVariant::assertSellable($data);
 
-        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled']); // no invoice line table: items are only a sale guard
+        // legacy path: items are only a sale guard; line path: SaleCreator reads items/payments from the request
+        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled', 'payments', 'order_discount', 'order_discount_type', 'delivery_charge', 'sale_type']);
 
     }
 }
