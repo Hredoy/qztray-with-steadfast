@@ -57,6 +57,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('{kind}/{id}', [\App\Http\Controllers\Settings\AccessController::class, 'updateLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.update');
         Route::delete('{kind}/{id}', [\App\Http\Controllers\Settings\AccessController::class, 'destroyLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.destroy');
     });
+    // Menu entries that are views of existing pages.
+    Route::redirect('fulfillment', '/invoices?fulfillment=fulfilling');
+    Route::redirect('inventory/alerts', '/reports/inventory.low_stock');
     Route::get('pos', [\App\Http\Controllers\PosController::class, 'index'])->name('pos.index');
     Route::get('pos/register', [\App\Http\Controllers\PosController::class, 'summary'])->name('pos.register.summary');
     Route::post('pos/register/open', [\App\Http\Controllers\PosController::class, 'open'])->name('pos.register.open');
