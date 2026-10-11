@@ -30,10 +30,16 @@ class ProductVariant extends Model
         });
     }
 
-    /** Disabled variants are hidden from pickers/lookups unless they still hold stock. */
+    /** Pickers and lookups show active variants only. Archived / disabled ones stay reachable from the product list (status filter). */
     public function scopeSellable($q)
     {
-        return $q->where(fn ($w) => $w->where('is_active', true)->orWhere('stock', '>', 0));
+        return $q->where('is_active', true);
+    }
+
+    /** Physical counts: active variants plus archived ones that still hold stock (stock stays on the books). */
+    public function scopeCountable($q)
+    {
+        return $q->where(fn ($w) => $w->where('is_active', true)->orWhere('stock', '>', 0)->orWhereIn('id', \Illuminate\Support\Facades\DB::table('stock_levels')->where('on_hand', '>', 0)->select('product_variant_id')));
     }
 
     /** Reject selling disabled variants (invoice create/update, web + mobile) unless $override is set. */

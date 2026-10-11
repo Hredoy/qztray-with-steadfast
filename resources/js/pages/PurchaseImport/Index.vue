@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n';
 const { t } = useI18n();
 
 defineProps<{
+    showAll?: boolean;
     imports: {
         id: number;
         original_filename: string;
@@ -41,6 +42,8 @@ const breadcrumbs: BreadcrumbItem[] = [
                     </Link>
                 </div>
             </div>
+
+            <Link :href="route('purchase-imports.index', showAll ? {} : { all: 1 })" class="w-fit text-sm underline">{{ showAll ? t('purchasing.hideCancelled') : t('purchasing.showCancelled') }}</Link>
 
             <div class="overflow-x-auto rounded-xl border">
                 <table class="min-w-full text-sm">

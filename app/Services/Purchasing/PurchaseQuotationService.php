@@ -9,6 +9,9 @@ use Illuminate\Validation\ValidationException;
 
 class PurchaseQuotationService
 {
+    /** Statuses that still need someone to act: the default list. */
+    public const OPEN = ['draft', 'sent', 'quoted'];
+
     public const TRANSITIONS = [
         'draft' => ['sent'],
         'sent' => ['quoted', 'rejected', 'expired'],

@@ -13,6 +13,9 @@ use Illuminate\Validation\ValidationException;
 /** Day 47: sale quotation lifecycle. 'converted' is reachable only through convert(). */
 class SaleQuotationService
 {
+    /** Statuses that still need someone to act: the default list. */
+    public const OPEN = ['draft', 'sent', 'accepted'];
+
     public const TRANSITIONS = [
         'draft' => ['sent', 'accepted', 'rejected'],
         'sent' => ['accepted', 'rejected', 'expired'],

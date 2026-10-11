@@ -75,6 +75,7 @@
         "sum": "Total of filtered invoices",
         "history": "History",
         "noHistory": "No tracking history yet.",
-        "close": "Close"
+        "close": "Close",
+        "showCancelled": "Show cancelled orders"
     }
 }

@@ -22,7 +22,9 @@ import {
 import { ThemeColors, useTheme } from '../theme'
 import { useToast } from '../Toast'
 import { APP_LOGO } from '../brand'
+import { NewSaleModal } from './NewSaleModal'
 import { PreordersModule } from './PreordersModule'
+import { QuotationsModule } from './QuotationsModule'
 import type {
   Customer,
   Invoice,
@@ -50,7 +52,7 @@ type MenuIconName = React.ComponentProps<typeof MaterialCommunityIcons>['name']
 const menuItems: Array<{ key: TabKey; label: string; icon: MenuIconName; description: string }> = [
   { key: 'dashboard', label: 'Home', icon: 'home-variant-outline', description: 'Live overview, fraud check, and recent activity.' },
   { key: 'customers', label: 'Customers', icon: 'account-group-outline', description: 'Profiles, addresses, totals, and history.' },
-  { key: 'orders', label: 'Order Notes', icon: 'clipboard-text-outline', description: 'Capture orders before invoice conversion.' },
+  { key: 'orders', label: 'Quotations', icon: 'clipboard-text-outline', description: 'Quote customers, share on WhatsApp, convert to a sale.' },
   { key: 'invoices', label: 'Invoices', icon: 'file-document-outline', description: 'Billing, courier booking, and printing.' },
   { key: 'preorders', label: 'Pre-orders', icon: 'package-variant-closed-plus', description: 'Deposits, goods on the way, and ready-to-ship orders.' },
   { key: 'products', label: 'Products', icon: 'package-variant-closed', description: 'Search catalog, variants, SKU, and stock.' },
@@ -108,7 +110,7 @@ export function HomeScreen() {
       <View style={styles.content}>
         {tab === 'dashboard' && <DashboardModule token={token} userName={user?.name ?? 'Team'} />}
         {tab === 'customers' && <CustomersModule token={token} />}
-        {tab === 'orders' && <OrderNotesModule token={token} />}
+        {tab === 'orders' && <QuotationsModule token={token} />}
         {tab === 'invoices' && <InvoicesModule token={token} />}
         {tab === 'preorders' && <PreordersModule token={token} />}
         {tab === 'products' && <ProductsModule token={token} />}
@@ -198,8 +200,8 @@ export function HomeScreen() {
                 <MaterialCommunityIcons name="clipboard-plus-outline" size={20} color={colors.onBrand} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.quickActionTitle}>Add Order</Text>
-                <Text style={styles.quickActionText}>Capture order details fast and convert them to invoices later.</Text>
+                <Text style={styles.quickActionTitle}>Add Quotation</Text>
+                <Text style={styles.quickActionText}>Quote a customer fast and convert it to a sale when they accept.</Text>
               </View>
             </Pressable>
           </Pressable>
@@ -267,7 +269,7 @@ function DashboardModule({ token, userName }: { token: string; userName: string 
   const [stats, setStats] = useState<any>(null)
   const [preorder, setPreorder] = useState<any>(null)
   const [recentInvoices, setRecentInvoices] = useState<Invoice[]>([])
-  const [recentOrders, setRecentOrders] = useState<OrderNote[]>([])
+  const [recentOrders, setRecentOrders] = useState<{ id: number; number: string; status: string; name: string; phone: string; grand_total: number }[]>([])
   const [phone, setPhone] = useState('')
   const [fraudResult, setFraudResult] = useState<any>(null)
 
@@ -278,13 +280,13 @@ function DashboardModule({ token, userName }: { token: string; userName: string 
         stats: any
         preorder?: any
         recent_invoices: Invoice[]
-        recent_order_notes: OrderNote[]
+        recent_quotations?: { id: number; number: string; status: string; name: string; phone: string; grand_total: number }[]
       }>('/dashboard', { token })
 
       setStats(result.stats)
       setPreorder(result.preorder ?? null)
       setRecentInvoices(result.recent_invoices)
-      setRecentOrders(result.recent_order_notes)
+      setRecentOrders(result.recent_quotations ?? [])
     } finally {
       setLoading(false)
     }
@@ -316,7 +318,7 @@ function DashboardModule({ token, userName }: { token: string; userName: string 
         <StatGrid
           stats={[
             { label: 'Customers', value: String(stats.customers), tone: 'brand' },
-            { label: 'Order Notes', value: String(stats.order_notes), tone: 'accent' },
+            { label: 'Open quotations', value: String(stats.open_quotations ?? 0), tone: 'accent' },
             { label: 'Invoices', value: String(stats.invoices), tone: 'success' },
             { label: 'Products', value: String(stats.products), tone: 'brand' },
             { label: 'Revenue', value: money(stats.revenue_total), tone: 'success' },
@@ -363,13 +365,13 @@ function DashboardModule({ token, userName }: { token: string; userName: string 
       </Card>
 
       <Card>
-        <SectionTitle title="Recent Order Notes" />
+        <SectionTitle title="Recent Quotations" />
         {recentOrders.length ? (
           recentOrders.map((order) => (
-            <KeyValue key={order.id} label={order.name} value={`${order.phone} • ${money(order.total)}`} />
+            <KeyValue key={order.id} label={`${order.number} • ${order.name}`} value={`${order.status} • ${money(order.grand_total)}`} />
           ))
         ) : (
-          <EmptyState title="No order notes yet" subtitle="Recent notes will appear here." />
+          <EmptyState title="No quotations yet" subtitle="Recent quotations will appear here." />
         )}
       </Card>
     </Screen>
@@ -521,198 +523,6 @@ function CustomersModule({ token }: { token: string }) {
   )
 }
 
-function OrderNotesModule({ token }: { token: string }) {
-  const toast = useToast()
-  const [loading, setLoading] = useState(true)
-  const [items, setItems] = useState<OrderNote[]>([])
-  const [query, setQuery] = useState('')
-  const [modalVisible, setModalVisible] = useState(false)
-  const [form, setForm] = useState({
-    id: 0,
-    customer_id: '',
-    name: '',
-    phone: '',
-    address: '',
-    product_list: '',
-    paid: '',
-    due: '',
-  })
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
-  const [customerOptions, setCustomerOptions] = useState<SelectOption[]>([])
-  const [customerLoading, setCustomerLoading] = useState(false)
-  const [customerMap, setCustomerMap] = useState<Record<string, Customer>>({})
-
-  const resetForm = () => {
-    setForm({ id: 0, customer_id: '', name: '', phone: '', address: '', product_list: '', paid: '', due: '' })
-    setSelectedCustomer(null)
-  }
-
-  const searchCustomers = async (q: string) => {
-    setCustomerLoading(true)
-    try {
-      const result = await apiRequest<{ data: Customer[] }>(`/customers?q=${encodeURIComponent(q)}`, { token })
-      setCustomerOptions(result.data.map(customerToOption))
-      setCustomerMap(Object.fromEntries(result.data.map((customer) => [String(customer.id), customer])))
-    } finally {
-      setCustomerLoading(false)
-    }
-  }
-
-  const selectCustomer = (option: SelectOption) => {
-    const customer = customerMap[option.value]
-    setForm((old) => ({
-      ...old,
-      customer_id: option.value,
-      name: customer?.name ?? old.name,
-      phone: customer?.phone ?? old.phone,
-      address: customer?.addresses[0]?.address ?? old.address,
-    }))
-    setSelectedCustomer(customer ?? null)
-  }
-
-  const openCreate = () => {
-    resetForm()
-    setModalVisible(true)
-  }
-
-  const closeModal = () => {
-    setModalVisible(false)
-    resetForm()
-  }
-
-  const load = async () => {
-    setLoading(true)
-    try {
-      const result = await apiRequest<{ data: OrderNote[] }>(`/order-notes?q=${encodeURIComponent(query)}`, { token })
-      setItems(result.data)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    load()
-  }, [])
-
-  const save = async () => {
-    const payload = {
-      customer_id: form.customer_id ? Number(form.customer_id) : null,
-      name: form.name,
-      phone: form.phone,
-      address: form.address,
-      product_list: form.product_list,
-      paid: Number(form.paid || 0),
-      due: Number(form.due || 0),
-    }
-
-    try {
-      if (form.id) {
-        await apiRequest(`/order-notes/${form.id}`, { token, method: 'PUT', body: payload })
-      } else {
-        await apiRequest('/order-notes', { token, method: 'POST', body: payload })
-      }
-      closeModal()
-      await load()
-      toast.success('Order note saved', 'Order note updated successfully.')
-    } catch (error) {
-      toast.error('Save failed', error instanceof Error ? error.message : 'Try again.')
-    }
-  }
-
-  const openEdit = async (item: OrderNote) => {
-    try {
-      const result = await apiRequest<{ data: OrderNote }>(`/order-notes/${item.id}`, { token })
-      const note = result.data
-      setForm({
-        id: note.id,
-        customer_id: note.customer_id ? String(note.customer_id) : '',
-        name: note.name,
-        phone: note.phone,
-        address: note.address,
-        product_list: note.product_list,
-        paid: String(note.paid),
-        due: String(note.due),
-      })
-      setSelectedCustomer(note.customer ?? null)
-      setModalVisible(true)
-    } catch (error) {
-      toast.error('Load failed', error instanceof Error ? error.message : 'Try again.')
-    }
-  }
-
-  const convert = async (id: number) => {
-    try {
-      await apiRequest(`/order-notes/${id}/convert`, { token, method: 'POST' })
-      await load()
-      toast.success('Converted', 'Order note converted to invoice successfully.')
-    } catch (error) {
-      toast.error('Convert failed', error instanceof Error ? error.message : 'Try again.')
-    }
-  }
-
-  const remove = async (id: number) => {
-    try {
-      await apiRequest(`/order-notes/${id}`, { token, method: 'DELETE' })
-      await load()
-      toast.success('Order note removed', 'Order note deleted successfully.')
-    } catch (error) {
-      toast.error('Delete failed', error instanceof Error ? error.message : 'Try again.')
-    }
-  }
-
-  return (
-    <Screen
-      title="Order Notes"
-      subtitle="Quick intake, due tracking, and invoice conversion."
-      right={<Button label="New" onPress={openCreate} />}
-    >
-      <Card>
-        <Input label="Search" value={query} onChangeText={setQuery} placeholder="Name, phone, or product" />
-        <Button label="Find" variant="secondary" onPress={load} />
-      </Card>
-
-      {loading ? (
-        <LoadingCard />
-      ) : items.length ? (
-        items.map((item) => (
-          <Card key={item.id}>
-            <KeyValue label={item.name} value={`${item.phone} • ${money(item.total)}`} />
-            <KeyValue label="Products" value={item.product_list} />
-            <View style={stylesShared.rowWrap}>
-              <Button label="Edit" variant="secondary" onPress={() => openEdit(item)} />
-              <Button label="Convert" onPress={() => convert(item.id)} />
-              <Button label="Delete" variant="danger" onPress={() => remove(item.id)} />
-            </View>
-          </Card>
-        ))
-      ) : (
-        <EmptyState title="No order notes yet" subtitle="Use this module to intake order information before converting to invoices." />
-      )}
-
-      <AppModal visible={modalVisible} title={form.id ? 'Edit Order Note' : 'New Order Note'} onClose={closeModal}>
-        <SelectField
-          label="Customer"
-          placeholder="Search by name or phone…"
-          value={selectedCustomer ? customerToOption(selectedCustomer) : null}
-          options={customerOptions}
-          loading={customerLoading}
-          remote
-          onOpen={() => searchCustomers('')}
-          onQueryChange={searchCustomers}
-          onSelect={selectCustomer}
-        />
-        <Input label="Name" value={form.name} onChangeText={(value) => setForm((old) => ({ ...old, name: value }))} />
-        <Input label="Phone" value={form.phone} onChangeText={(value) => setForm((old) => ({ ...old, phone: value }))} keyboardType="phone-pad" />
-        <Input label="Address" value={form.address} onChangeText={(value) => setForm((old) => ({ ...old, address: value }))} multiline />
-        <Input label="Product list" value={form.product_list} onChangeText={(value) => setForm((old) => ({ ...old, product_list: value }))} multiline />
-        <Input label="Paid" value={form.paid} onChangeText={(value) => setForm((old) => ({ ...old, paid: value }))} keyboardType="numeric" />
-        <Input label="Due" value={form.due} onChangeText={(value) => setForm((old) => ({ ...old, due: value }))} keyboardType="numeric" />
-        <Button label="Save order note" onPress={save} />
-      </AppModal>
-    </Screen>
-  )
-}
-
 function InvoicesModule({ token }: { token: string }) {
   const toast = useToast()
   const [loading, setLoading] = useState(true)
@@ -799,11 +609,12 @@ function InvoicesModule({ token }: { token: string }) {
     setSelectedCustomer(invoice.customer ?? null)
   }
 
+  const [saleVisible, setSaleVisible] = useState(false)
+
   const openCreate = () => {
     setSelectedInvoice(null)
     setViewVisible(false)
-    resetForm()
-    setModalVisible(true)
+    setSaleVisible(true)
   }
 
   const closeModal = () => {
@@ -1175,7 +986,18 @@ function InvoicesModule({ token }: { token: string }) {
         <EmptyState title="No invoices found" subtitle="Create invoices directly or convert them from order notes." />
       )}
 
-      <AppModal visible={modalVisible} title={form.id ? 'Edit Invoice' : 'New Invoice'} onClose={closeModal}>
+      <NewSaleModal
+        token={token}
+        visible={saleVisible}
+        onClose={() => setSaleVisible(false)}
+        onCreated={(invoice) => {
+          setSaleVisible(false)
+          toast.success('Sale saved', invoice.invoice_id)
+          load()
+        }}
+      />
+
+      <AppModal visible={modalVisible} title='Edit Invoice' onClose={closeModal}>
         <SelectField
           label="Customer"
           placeholder="Search by name or phone…"
@@ -1393,6 +1215,21 @@ function ProductsModule({ token }: { token: string }) {
   const [items, setItems] = useState<Product[]>([])
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<ProductVariant[]>([])
+  const toast = useToast()
+  const [addVisible, setAddVisible] = useState(false)
+  const [np, setNp] = useState({ name: '', sku: '', barcode: '', sale_price: '', opening_stock: '' })
+
+  const addProduct = async () => {
+    try {
+      await apiRequest('/products', { token, method: 'POST', body: { name: np.name, sku: np.sku || null, barcode: np.barcode || null, sale_price: np.sale_price || null, opening_stock: np.opening_stock || null } })
+      toast.success('Product added', np.opening_stock ? `Opening stock ${np.opening_stock} recorded as an adjustment.` : np.name)
+      setAddVisible(false)
+      setNp({ name: '', sku: '', barcode: '', sale_price: '', opening_stock: '' })
+      load()
+    } catch (error) {
+      toast.error('Could not add product', error instanceof Error ? error.message : 'Try again.')
+    }
+  }
 
   const load = async () => {
     setLoading(true)
@@ -1414,7 +1251,17 @@ function ProductsModule({ token }: { token: string }) {
   }
 
   return (
-    <Screen title="Products" subtitle="Search by SKU, inspect variants, and track stock.">
+    <Screen title="Products" subtitle="Search by SKU, inspect variants, and track stock." right={<Button label="Add" onPress={() => setAddVisible(true)} />}>
+      <AppModal visible={addVisible} title="Add Product" onClose={() => setAddVisible(false)}>
+        <Input label="Name" value={np.name} onChangeText={(v) => setNp((o) => ({ ...o, name: v }))} />
+        <Input label="SKU (optional)" value={np.sku} onChangeText={(v) => setNp((o) => ({ ...o, sku: v }))} />
+        <Input label="Barcode (optional)" value={np.barcode} onChangeText={(v) => setNp((o) => ({ ...o, barcode: v }))} />
+        <Input label="Sale price" value={np.sale_price} onChangeText={(v) => setNp((o) => ({ ...o, sale_price: v }))} keyboardType="numeric" />
+        <Input label="Opening stock (optional)" value={np.opening_stock} onChangeText={(v) => setNp((o) => ({ ...o, opening_stock: v }))} keyboardType="numeric" />
+        <Text style={{ fontSize: 12, opacity: 0.7 }}>Stock is saved as a manual adjustment. Enter the cost later when you create a purchase.</Text>
+        <Button label="Save product" onPress={addProduct} />
+      </AppModal>
+
       <Card>
         <Input label="Search SKU or product" value={query} onChangeText={setQuery} />
         <Button label="Find variant" variant="secondary" onPress={search} />

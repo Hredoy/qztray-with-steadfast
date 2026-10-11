@@ -26,7 +26,7 @@ class InvoiceApiController extends Controller
     {
         $invoices = Invoice::query()
             ->with(['items', 'shipments.courier:id,name,code'])
-            ->filter(array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to']), 'filled'))
+            ->filter(array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to', 'all']), 'filled'))
             ->latest('id')
             ->paginate((int) $request->integer('per_page', 15))
             ->withQueryString();

@@ -41,7 +41,8 @@ class ArchiveProductsTest extends TestCase
         $this->assertSame('inactive', $Product->fresh()->status);
         $this->assertSame(['TEE~A'.$Product->id, 'TEE-V~A'.$v->id, null, false], [$Product->fresh()->sku, $v->fresh()->sku, $v->fresh()->barcode, (bool) $v->fresh()->is_active]);
         $this->assertSame(5, \App\Models\StockLevel::where('product_variant_id', $v->id)->first()->on_hand);        // stock stays on the books
-        $this->assertSame([$v->id], ProductVariant::sellable()->pluck('id')->all());                                // only archived goods that still hold stock stay visible (flagged disabled, sale needs an override)
+        $this->assertSame([], ProductVariant::sellable()->pluck('id')->all());                                      // archived goods are hidden from pickers; stock stays on the books (counted via countable)
+        $this->assertSame([$v->id], ProductVariant::countable()->pluck('id')->all());
 
         // the same goods can now be entered again under the same codes
         $fresh = $this->product('Tee', 'TEE', '111');

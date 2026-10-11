@@ -24,7 +24,8 @@ const filter = (s: string) => router.get(route('purchase-quotations.index'), s ?
                 <template #actions><Button as-child><Link :href="route('purchase-quotations.create')">{{ t('purchasing.new') }}</Link></Button></template>
             </PageHeader>
             <div class="flex flex-wrap gap-2" role="group">
-                <Button size="sm" :variant="!props.filters.status ? 'default' : 'outline'" @click="filter('')">{{ t('purchasing.all') }}</Button>
+                <Button size="sm" :variant="!props.filters.status ? 'default' : 'outline'" @click="filter('')">{{ t('purchasing.open') }}</Button>
+                <Button size="sm" :variant="props.filters.status === 'all' ? 'default' : 'outline'" @click="filter('all')">{{ t('purchasing.all') }}</Button>
                 <Button v-for="s in statuses" :key="s" size="sm" :variant="props.filters.status === s ? 'default' : 'outline'" @click="filter(s)">{{ t(`purchasing.status.${s}`) }}</Button>
             </div>
             <div class="overflow-x-auto">

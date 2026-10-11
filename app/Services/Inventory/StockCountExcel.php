@@ -18,7 +18,7 @@ class StockCountExcel
         $w->openToFile($path);
         $w->getCurrentSheet()->setName('StockCount');
         $w->addRow(Row::fromValues(['variant_id', 'sku', 'product', 'variant', ...($hideSystem ? [] : ['system_qty']), 'counted']));
-        foreach (ProductVariant::with('product:id,name')->sellable()->orderBy('id')->get() as $v) {
+        foreach (ProductVariant::with('product:id,name')->countable()->orderBy('id')->get() as $v) {
             $sys = StockLevel::where(['product_variant_id' => $v->id, 'warehouse_id' => $wh])->value('on_hand') ?? 0;
             $w->addRow(Row::fromValues([$v->id, $v->sku, $v->product?->name, $v->variant_name, ...($hideSystem ? [] : [$sys]), '']));
         }

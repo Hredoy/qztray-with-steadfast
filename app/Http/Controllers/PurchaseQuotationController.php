@@ -21,7 +21,8 @@ class PurchaseQuotationController extends Controller
     public function index(Request $request)
     {
         $quotations = PurchaseQuotation::with('supplier:id,name')->withCount('items')
-            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->when(! $request->query('status'), fn ($q) => $q->whereIn('status', PurchaseQuotationService::OPEN))
+            ->when($request->query('status') && $request->query('status') !== 'all', fn ($q) => $q->where('status', $request->query('status')))
             ->latest('id')->paginate(25)->withQueryString();
 
         return Inertia::render('purchase-quotations/Index', [

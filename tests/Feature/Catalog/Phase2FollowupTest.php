@@ -67,8 +67,8 @@ class Phase2FollowupTest extends TestCase
         $u = \App\Models\User::factory()->create();
         \App\Models\ApiToken::create(['user_id' => $u->id, 'name' => 't', 'token_hash' => hash('sha256', 'tok')]);
 
-        $this->withToken('tok')->getJson('/api/mobile/products')->assertJsonPath('data.0.variants.0.is_active', false);
-        $this->withToken('tok')->getJson('/api/mobile/products/lookup?code=OLD')->assertJsonPath('0.is_active', false);
+        $this->withToken('tok')->getJson('/api/mobile/products')->assertJsonCount(1, 'data')->assertJsonCount(0, 'data.0.variants');
+        $this->withToken('tok')->getJson('/api/mobile/products/lookup?code=OLD')->assertExactJson([]);
     }
 
     private function pendingHat(): array

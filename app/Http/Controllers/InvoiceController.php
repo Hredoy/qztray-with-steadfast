@@ -29,7 +29,7 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        $filters = array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to', 'sale_type']), 'filled');
+        $filters = array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to', 'sale_type', 'all']), 'filled');
         $filters['search'] ??= $filters['q'] ?? null;
         unset($filters['q']);
         $filters = array_filter($filters, 'filled');

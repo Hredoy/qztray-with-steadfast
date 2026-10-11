@@ -34,8 +34,8 @@ const form = reactive({
     tax_id: p?.tax_id ?? null,
     status: p?.status ?? 'active',
     type: p?.type ?? 'simple',
-    cost_price: '',
     sale_price: '',
+    opening_stock: '',
     image: null as File | null,
 });
 const options = ref<{ name: string; values: string }[]>(
@@ -90,7 +90,7 @@ function submit(force = false) {
             .filter((o) => o.name.trim())
             .map((o) => ({ name: o.name.trim(), values: [...new Set(o.values.split(',').map((v) => v.trim()).filter(Boolean))] }));
         payload.variants = variantRows.value.map(({ label, last_cost, new_cost, ...r }) => (new_cost !== null && new_cost !== '' ? { ...r, cost_price: new_cost } : r));
-        payload.defaults = { sale_price: bulk.sale_price || form.sale_price, cost_price: bulk.cost_price || form.cost_price, reorder_level: bulk.reorder_level };
+        payload.defaults = { sale_price: bulk.sale_price || form.sale_price, cost_price: bulk.cost_price || undefined, reorder_level: bulk.reorder_level };
     }
     const opts = {
         forceFormData: true,
@@ -176,12 +176,13 @@ const err = (k: string) => errors.value[k];
             </div>
             <template v-if="!p && !isVariable">
                 <div>
-                    <label class="mb-1 block text-sm font-medium">{{ t('products.costPrice') }}</label>
-                    <input v-model="form.cost_price" type="number" min="0" step="0.01" :class="field" />
-                </div>
-                <div>
                     <label class="mb-1 block text-sm font-medium">{{ t('products.salePrice') }}</label>
                     <input v-model="form.sale_price" type="number" min="0" step="0.01" :class="field" />
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium">{{ t('products.openingStock') }}</label>
+                    <input v-model="form.opening_stock" type="number" min="0" step="1" :class="field" />
+                    <p class="mt-1 text-xs text-muted-foreground">{{ t('products.openingStockHint') }}</p>
                 </div>
             </template>
             <div class="md:col-span-2">
@@ -207,7 +208,7 @@ const err = (k: string) => errors.value[k];
                 <div class="flex flex-wrap items-end gap-2 rounded-lg border p-3">
                     <span class="text-sm font-medium">{{ t('products.bulk') }}</span>
                     <input v-model="bulk.sale_price" type="number" min="0" step="0.01" :placeholder="t('products.salePrice')" class="w-28 rounded border bg-background p-1.5 text-sm" />
-                    <input v-model="bulk.cost_price" type="number" min="0" step="0.01" :placeholder="t('products.costPrice')" class="w-28 rounded border bg-background p-1.5 text-sm" />
+                    <input v-if="p" v-model="bulk.cost_price" type="number" min="0" step="0.01" :placeholder="t('products.costPrice')" class="w-28 rounded border bg-background p-1.5 text-sm" />
                     <input v-model="bulk.reorder_level" type="number" min="0" :placeholder="t('products.reorderLevel')" class="w-28 rounded border bg-background p-1.5 text-sm" />
                     <button v-if="p" type="button" class="rounded bg-black px-3 py-1.5 text-sm text-white" @click="applyBulk">{{ t('products.applyAll') }}</button>
                     <span v-else class="text-xs text-muted-foreground">{{ t('products.bulkNew') }}</span>
@@ -218,7 +219,7 @@ const err = (k: string) => errors.value[k];
                         <input v-model="r.is_active" type="checkbox" :aria-label="t('products.enabled')" /> {{ r.label }}
                     </label>
                     <input v-model="r.sale_price" type="number" min="0" step="0.01" :aria-label="t('products.salePrice')" class="w-24 rounded border bg-background p-1.5 text-sm" />
-                    <CostField v-model="r.new_cost" :last-cost="r.last_cost" />
+                    <CostField v-if="p" v-model="r.new_cost" :last-cost="r.last_cost" />
                     <input v-model="r.reorder_level" type="number" min="0" :aria-label="t('products.reorderLevel')" class="w-20 rounded border bg-background p-1.5 text-sm" />
                     <div class="w-40"><BarcodeInput v-model="r.sku" :placeholder="t('products.sku')" /></div>
                     <div class="w-40"><BarcodeInput v-model="r.barcode" generate="ean13" :placeholder="t('products.barcode')" /></div>

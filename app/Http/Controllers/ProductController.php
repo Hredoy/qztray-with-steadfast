@@ -72,7 +72,9 @@ class ProductController extends Controller
                 ->orWhereHas('variants', fn ($v) => $v->where('sku', 'like', "%{$search}%"))))
             ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->integer('category_id')))
             ->when($request->filled('brand_id'), fn ($q) => $q->where('brand_id', $request->integer('brand_id')))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            // Default view = the live catalogue (everything not archived). status=inactive shows the archive, status=all shows both.
+            ->when(! $request->filled('status'), fn ($q) => $q->where('status', '!=', 'inactive'))
+            ->when($request->filled('status') && $request->string('status')->toString() !== 'all', fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($stock === 'out', fn ($q) => $q->whereRaw("$total <= 0"))
             ->when($stock === 'in', fn ($q) => $q->whereRaw("$total > 0"))
             ->when($stock === 'low', fn ($q) => $q->whereHas('variants', fn ($v) => $v->where('stock', '>', 0)->whereColumn('stock', '<=', 'reorder_level')))
@@ -179,6 +181,7 @@ class ProductController extends Controller
                 'sale_price' => $data['sale_price'] ?? 0,
                 'stock' => 0,
             ]);
+            $this->openingStock($product->variants()->first(), $data['opening_stock'] ?? 0);
 
             return $product;
         });
@@ -234,6 +237,15 @@ class ProductController extends Controller
         return redirect()->route('products.index')->with('success', 'Product updated.');
     }
 
+    /** Optional opening stock on product add: recorded as a manual inventory adjustment, never as a purchase. */
+    public static function openingStock(?ProductVariant $variant, mixed $qty): void
+    {
+        $qty = (int) $qty;
+        if ($variant && $qty > 0) {
+            app(\App\Services\InventoryService::class)->move($variant, 'adjust', $qty, [], null, 'Opening stock on product add');
+        }
+    }
+
     private function productFields(array $data): array
     {
         return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'type', 'status']));
@@ -248,6 +260,8 @@ class ProductController extends Controller
             'category_id' => ['nullable', 'exists:categories,id'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'sale_price' => ['nullable', 'numeric', 'min:0'],
+            'opening_stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'variants.*.opening_stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'image' => ['nullable', 'image', 'max:4096'],
             'brand_id' => ['nullable', 'exists:brands,id'],
             'unit_id' => ['nullable', 'exists:units,id'],

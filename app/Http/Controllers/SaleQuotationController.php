@@ -18,7 +18,9 @@ class SaleQuotationController extends Controller
     {
         $q = $request->string('q')->toString();
         $rows = SaleQuotation::withCount('items')
-            ->when($request->query('status'), fn ($x, $s) => $x->where('status', $s))
+            // Open (not yet accepted-and-converted, rejected or expired) by default; status=all shows everything.
+            ->when(! $request->query('status'), fn ($x) => $x->whereIn('status', SaleQuotationService::OPEN))
+            ->when($request->query('status') && $request->query('status') !== 'all', fn ($x) => $x->where('status', $request->query('status')))
             ->when($q, fn ($x) => $x->where(fn ($s) => $s->where('name', 'like', "%{$q}%")->orWhere('phone', 'like', "%{$q}%")->orWhere('number', 'like', "%{$q}%")))
             ->latest('id')->paginate(25)->withQueryString();
 

@@ -105,7 +105,12 @@ class Invoice extends Model
         $f = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $f);
         $q = $f['search'] ?? $f['q'] ?? null;
 
+        // Cancelled orders are history, not work: hidden unless the filter names a cancelled state or all=1 is passed.
+        $showCancelled = ! empty($f['all']) || ($f['fulfillment'] ?? null) === 'cancelled' || ($f['status'] ?? null) === 'cancelled';
+
         return $query
+            ->when(! $showCancelled, fn ($qq) => $qq->where(fn ($w) => $w->whereNull('fulfillment_status')->orWhere('fulfillment_status', '!=', 'cancelled'))
+                ->where(fn ($w) => $w->whereNull('delivery_status')->orWhere('delivery_status', '!=', 'cancelled')))
             ->when($q, fn ($qq) => $qq->where(fn ($s) => $s->where('invoice_id', 'like', "%{$q}%")
                 ->orWhere('stead_fast_id', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%")->orWhere('phone', 'like', "%{$q}%")))
             ->when($f['courier'] ?? null, fn ($qq, $c) => $c === 'none' ? $qq->whereNull('courier') : $qq->where('courier', $c))

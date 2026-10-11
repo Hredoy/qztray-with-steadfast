@@ -1,13 +1,35 @@
 {
-    "gallery": { "title": "Gallery", "add": "Choose images", "mapTo": "Map to variant", "allVariants": "All variants", "upload": "Upload", "remove": "Remove" },
-    "import": { "title": "Import / export products", "description": "Create or update products by SKU from an Excel file. The whole file is rejected if any row is bad.", "export": "Export products", "upload": "Choose .xlsx file", "errorsTitle": "File rejected, nothing was imported", "ok": "File is valid: {create} to create, {update} to update.", "apply": "Apply import", "columns": "Columns: sku, name, sale_price, cost_price, reorder_level (all required)" },
+    "gallery": {
+        "title": "Gallery",
+        "add": "Choose images",
+        "mapTo": "Map to variant",
+        "allVariants": "All variants",
+        "upload": "Upload",
+        "remove": "Remove"
+    },
+    "import": {
+        "title": "Import / export products",
+        "description": "Create or update products by SKU from an Excel file. The whole file is rejected if any row is bad.",
+        "export": "Export products",
+        "upload": "Choose .xlsx file",
+        "errorsTitle": "File rejected, nothing was imported",
+        "ok": "File is valid: {create} to create, {update} to update.",
+        "apply": "Apply import",
+        "columns": "Columns: sku, name, sale_price, cost_price, reorder_level (all required)"
+    },
     "newTitle": "New Product",
     "editTitle": "Edit Product",
     "back": "Back",
     "create": "Create",
     "update": "Update",
     "createAnyway": "Create anyway",
-    "tabs": { "basics": "Basics", "variants": "Options & Variants", "pricing": "Pricing", "inventory": "Inventory", "images": "Images" },
+    "tabs": {
+        "basics": "Basics",
+        "variants": "Options & Variants",
+        "pricing": "Pricing",
+        "inventory": "Inventory",
+        "images": "Images"
+    },
     "name": "Name",
     "sku": "SKU",
     "barcode": "Barcode",
@@ -76,7 +98,8 @@
         "setCategory": "Set category",
         "variants": "{count} variants",
         "confirmTitle": "Apply to selected products?",
-        "confirmBody": "Set {what} on {count} selected products."
+        "confirmBody": "Set {what} on {count} selected products.",
+        "statusAll": "All (incl. archived)"
     },
     "costLast": "Last cost",
     "costUseExisting": "Use existing cost",
@@ -87,5 +110,7 @@
     "costNewCol": "New",
     "costSource": "Source",
     "costBy": "By",
-    "costNone": "No cost changes yet"
+    "costNone": "No cost changes yet",
+    "openingStock": "Opening stock (optional)",
+    "openingStockHint": "Recorded as a manual stock adjustment. Enter the cost later when you create a purchase."
 }

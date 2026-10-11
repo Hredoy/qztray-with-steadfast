@@ -27,7 +27,8 @@ const go = (status: string | null | undefined, search = q.value) =>
             </PageHeader>
             <input v-model="q" type="search" class="bg-background h-9 max-w-sm rounded-md border px-2 text-sm" :placeholder="t('saleQuotations.search')" :aria-label="t('saleQuotations.search')" @keyup.enter="go(filters.status)" />
             <div class="flex flex-wrap gap-2" role="group">
-                <Button size="sm" :variant="!filters.status ? 'default' : 'outline'" @click="go('')">{{ t('saleQuotations.all') }}</Button>
+                <Button size="sm" :variant="!filters.status ? 'default' : 'outline'" @click="go('')">{{ t('saleQuotations.open') }}</Button>
+                <Button size="sm" :variant="filters.status === 'all' ? 'default' : 'outline'" @click="go('all')">{{ t('saleQuotations.all') }}</Button>
                 <Button v-for="s in statuses" :key="s" size="sm" :variant="filters.status === s ? 'default' : 'outline'" @click="go(s)">{{ t(`saleQuotations.status.${s}`) }}</Button>
             </div>
             <div class="overflow-x-auto">

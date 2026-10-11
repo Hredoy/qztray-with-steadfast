@@ -21,7 +21,9 @@ class DashboardController extends Controller
                 'customers' => Customer::count(),
                 'order_notes' => OrderNote::count(),
                 'invoices' => Invoice::count(),
-                'products' => Product::count(),
+                'products' => Product::where('status', '!=', 'inactive')->count(),
+                'quotations' => \App\Models\SaleQuotation::count(),
+                'open_quotations' => \App\Models\SaleQuotation::whereIn('status', ['draft', 'sent', 'accepted'])->count(),
                 'purchase_imports' => PurchaseImport::count(),
                 'revenue_total' => (float) Invoice::revenueRecognised()->sum('total'),
                 'order_note_due_total' => (float) OrderNote::sum('due'),
@@ -33,6 +35,8 @@ class DashboardController extends Controller
                 ->get()
                 ->map(fn (Invoice $invoice) => MobileData::invoice($invoice))
                 ->values(),
+            'recent_quotations' => \App\Models\SaleQuotation::query()->latest('id')->limit(5)->get()
+                ->map(fn ($s) => ['id' => $s->id, 'number' => $s->number, 'status' => $s->status, 'name' => $s->name, 'phone' => $s->phone, 'grand_total' => (float) $s->grand_total])->values(),
             'recent_order_notes' => OrderNote::query()
                 ->latest('id')
                 ->limit(5)

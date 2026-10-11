@@ -18,7 +18,7 @@ class StockCountController extends Controller
         $onHand = StockLevel::where('warehouse_id', Warehouse::default()->id)->pluck('on_hand', 'product_variant_id');
 
         return Inertia::render('inventory/StockCount', [
-            'variants' => ProductVariant::with('product:id,name')->sellable()->orderBy('id')->get()->map(fn ($v) => [
+            'variants' => ProductVariant::with('product:id,name')->countable()->orderBy('id')->get()->map(fn ($v) => [
                 'id' => $v->id, 'name' => $v->product?->name, 'variant_name' => $v->variant_name, 'sku' => $v->sku,
                 'system_qty' => (int) ($onHand[$v->id] ?? 0),
             ]),

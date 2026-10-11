@@ -82,5 +82,8 @@
         "quoted": "Mark as quoted",
         "rejected": "Reject",
         "expired": "Mark as expired"
-    }
+    },
+    "open": "Open",
+    "showCancelled": "Show cancelled",
+    "hideCancelled": "Hide cancelled"
 }

@@ -56,6 +56,7 @@ class ProductVariantSync
                     }
                 } else {
                     $variant = $product->variants()->create($fields + ['stock' => 0]);
+                    \App\Http\Controllers\ProductController::openingStock($variant, $over['opening_stock'] ?? 0);
                 }
                 $kept[] = $variant->id;
             }

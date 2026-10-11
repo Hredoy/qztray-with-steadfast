@@ -34,7 +34,8 @@ class PromotionPagesTest extends TestCase
         Promotion::create(['name' => 'Soon', 'value' => 5, 'starts_at' => now()->addDay()]);
         Promotion::create(['name' => 'Off', 'value' => 5, 'active' => false]);
 
-        $this->get(route('promotions.index'))->assertInertia(fn (Assert $p) => $p->component('promotions/Index')->has('rows', 3));
+        $this->get(route('promotions.index'))->assertInertia(fn (Assert $p) => $p->component('promotions/Index')->has('rows', 1));
+        $this->get(route('promotions.index', ['status' => 'all']))->assertInertia(fn (Assert $p) => $p->has('rows', 3));
         $this->get(route('promotions.index', ['status' => 'scheduled']))->assertInertia(fn (Assert $p) => $p->has('rows', 1)->where('rows.0.name', 'Soon'));
         $this->get(route('promotions.create'))->assertInertia(fn (Assert $p) => $p->component('promotions/Form')->where('promotion', null)->has('categories')->has('brands'));
     }

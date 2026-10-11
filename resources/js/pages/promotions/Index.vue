@@ -19,7 +19,7 @@ const chip: Record<string, string> = {
     exhausted: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200',
     disabled: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
 };
-const filter = (s: string) => router.get(route('promotions.index'), s ? { status: s } : {}, { preserveState: true });
+const filter = (s: string) => router.get(route('promotions.index'), { status: s }, { preserveState: true });
 const summary = (r: Row) => {
     if (r.kind === 'bxgy') return t('promotions.summary.bxgy', { buy: r.buy_qty, get: r.get_qty, pct: Number(r.value) || 100 });
     if (r.kind === 'free_delivery') return t('promotions.kinds.free_delivery');
@@ -39,7 +39,7 @@ function destroy(r: Row) {
                 <template #actions><Button as-child><Link :href="route('promotions.create')">{{ t('promotions.new') }}</Link></Button></template>
             </PageHeader>
             <div class="flex flex-wrap gap-2" role="group">
-                <Button size="sm" :variant="!filters.status ? 'default' : 'outline'" @click="filter('')">{{ t('promotions.all') }}</Button>
+                <Button size="sm" :variant="filters.status === 'all' ? 'default' : 'outline'" @click="filter('all')">{{ t('promotions.all') }}</Button>
                 <Button v-for="s in statuses" :key="s" size="sm" :variant="filters.status === s ? 'default' : 'outline'" @click="filter(s)">{{ t(`promotions.status.${s}`) }}</Button>
             </div>
             <div class="overflow-x-auto">

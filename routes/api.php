@@ -37,6 +37,11 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/order-notes/{orderNote}/convert', [OrderNoteApiController::class, 'convert']);
 
         Route::post('/sales/preview', \App\Http\Controllers\SalePreviewController::class);
+        Route::get('/sale-quotations', [\App\Http\Controllers\API\Mobile\SaleQuotationApiController::class, 'index']);
+        Route::post('/sale-quotations', [\App\Http\Controllers\API\Mobile\SaleQuotationApiController::class, 'store']);
+        Route::get('/sale-quotations/{saleQuotation}', [\App\Http\Controllers\API\Mobile\SaleQuotationApiController::class, 'show']);
+        Route::post('/sale-quotations/{saleQuotation}/status', [\App\Http\Controllers\API\Mobile\SaleQuotationApiController::class, 'transition']);
+        Route::post('/sale-quotations/{saleQuotation}/convert', [\App\Http\Controllers\API\Mobile\SaleQuotationApiController::class, 'convert']);
         Route::get('/preorders', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'index']);
         Route::post('/preorders/{invoice}/deposit', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'deposit']);
 
@@ -58,6 +63,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::get('/invoices/{invoice}/print/logo-pdf', [InvoiceApiController::class, 'logoPdf']);
 
         Route::get('/products', [ProductApiController::class, 'index']);
+        Route::post('/products', [ProductApiController::class, 'store']);
         Route::get('/products/search', [ProductApiController::class, 'search']);
         Route::get('/products/lookup', ProductLookupController::class);
 

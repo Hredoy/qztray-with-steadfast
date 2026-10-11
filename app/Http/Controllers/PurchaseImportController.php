@@ -17,9 +17,10 @@ use Inertia\Response;
 
 class PurchaseImportController extends Controller
 {
-    public function index(): Response
+    public function index(\Illuminate\Http\Request $request): Response
     {
         $imports = PurchaseImport::latest()
+            ->when(! $request->boolean('all'), fn ($q) => $q->where('status', '!=', 'cancelled'))
             ->withCount('items')
             ->get()
             ->map(fn ($i) => [
@@ -34,7 +35,7 @@ class PurchaseImportController extends Controller
                 'created_at' => $i->created_at->format('Y-m-d H:i'),
             ]);
 
-        return Inertia::render('PurchaseImport/Index', compact('imports'));
+        return Inertia::render('PurchaseImport/Index', ['imports' => $imports, 'showAll' => $request->boolean('all')]);
     }
 
     public function create(): Response

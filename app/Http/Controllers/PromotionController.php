@@ -15,10 +15,10 @@ class PromotionController extends Controller
 {
     public function index(Request $request)
     {
-        $status = $request->query('status');
+        $status = $request->query('status', 'active'); // running promotions first; 'all' shows the rest too
         $rows = Promotion::withCount('redemptions')->orderBy('priority')->orderByDesc('id')->get()
             ->map(fn (Promotion $p) => $this->present($p))
-            ->when($status, fn ($c) => $c->where('status', $status))->values();
+            ->when($status !== 'all', fn ($c) => $c->where('status', $status))->values();
 
         return Inertia::render('promotions/Index', [
             'rows' => $rows,

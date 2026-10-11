@@ -40,8 +40,9 @@ class ProductListTest extends TestCase
         $this->assertSame(['Tee'], $this->names($this->actingAs($u)->get('/products?category_id='.$c->id)));
         $this->assertSame(['Tee'], $this->names($this->actingAs($u)->get('/products?brand_id='.$b->id)));
         $this->assertSame(['Hat'], $this->names($this->actingAs($u)->get('/products?status=inactive')));
-        $this->assertSame(['Hat'], $this->names($this->actingAs($u)->get('/products?search=SKU-Hat')));
-        $this->assertSame(['Hat', 'Tee'], $this->names($this->actingAs($u)->get('/products')));
+        $this->assertSame(['Hat'], $this->names($this->actingAs($u)->get('/products?search=SKU-Hat&status=all')));
+        $this->assertSame(['Tee'], $this->names($this->actingAs($u)->get('/products')));
+        $this->assertSame(['Hat', 'Tee'], $this->names($this->actingAs($u)->get('/products?status=all')));
     }
 
     public function test_filters_by_stock_state(): void

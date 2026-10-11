@@ -117,6 +117,7 @@ const trackingRow = computed(() => props.invoices.data.find((r) => r.id === trac
             </div>
 
             <FilterBar :filters="filters" :chips="chips" date-range />
+            <label class="flex w-fit items-center gap-2 text-sm"><input type="checkbox" class="size-4" :checked="!!filters.all" @change="setParam('all', ($event.target as HTMLInputElement).checked ? '1' : '')" />{{ t('fulfillment.list.showCancelled') }}</label>
 
             <div class="flex flex-wrap gap-2">
                 <select :class="selectClass" :value="filters.courier ?? ''" :aria-label="t('fulfillment.list.courier')" @change="setParam('courier', ($event.target as HTMLSelectElement).value)">

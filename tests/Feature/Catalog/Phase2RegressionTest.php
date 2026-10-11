@@ -22,7 +22,7 @@ class Phase2RegressionTest extends TestCase
         return ProductVariant::create(['product_id' => $p->id, 'sku' => strtoupper($name), 'sale_price' => 100, 'cost_price' => 60, 'stock' => $stock, 'is_active' => $active]);
     }
 
-    public function test_lookup_hides_disabled_variants_unless_stocked(): void
+    public function test_lookup_hides_disabled_variants(): void
     {
         $this->variant('Off', false, 0);
         $this->variant('OffStocked', false, 4);
@@ -30,7 +30,7 @@ class Phase2RegressionTest extends TestCase
         $u = User::factory()->create();
 
         $r = $this->actingAs($u)->getJson(route('products.lookup', ['q' => 'O']))->assertOk();
-        $this->assertEqualsCanonicalizing(['OFFSTOCKED', 'ON'], $r->collect()->pluck('sku')->all());
+        $this->assertEqualsCanonicalizing(['ON'], $r->collect()->pluck('sku')->all());
         $this->actingAs($u)->getJson(route('products.lookup', ['code' => 'OFF']))->assertExactJson([]);
     }
 
