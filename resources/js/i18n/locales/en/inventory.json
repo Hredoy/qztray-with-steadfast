@@ -19,5 +19,9 @@
         "summary": "{counted} counted, {changed} will change",
         "confirmTitle": "Apply this stock count?",
         "confirmBody": "{counted} item(s) counted; stock will be adjusted for {changed} of them. This cannot be undone."
+    },
+    "unverified": {
+        "message": "Stock levels are unverified until a physical stock count is applied.",
+        "action": "Go to Stock Count"
     }
 }

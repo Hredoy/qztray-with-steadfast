@@ -101,7 +101,7 @@ export const navGroups: NavGroupDef[] = [
         items: [
             { labelKey: 'nav.items.stockOverview', href: '/inventory', flag: 'inventory' },
             { labelKey: 'nav.items.movements', href: '/inventory/movements', flag: 'inventory' },
-            { labelKey: 'nav.items.stockCount', href: '/inventory/stock-count', flag: 'inventory' },
+            { labelKey: 'nav.items.stockCount', href: '/inventory/stock-count', flag: 'stock_count' },
             { labelKey: 'nav.items.alerts', href: '/inventory/alerts', flag: 'inventory' },
         ],
     },
@@ -112,7 +112,7 @@ export const navGroups: NavGroupDef[] = [
         collapsible: true,
         items: [
             { labelKey: 'nav.items.capital', href: '/capital', flag: 'finance' },
-            { labelKey: 'nav.items.openingBalances', href: '/opening-balances', flag: 'finance' },
+            { labelKey: 'nav.items.openingBalances', href: '/finance/opening-balances', flag: 'opening_balances' },
         ],
     },
     {

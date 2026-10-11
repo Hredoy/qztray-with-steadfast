@@ -12,6 +12,9 @@ return [
     'purchasing' => $flag('PURCHASING'),
     'inventory' => $flag('INVENTORY'),
     'finance' => $flag('FINANCE'),
+    // Pages that already exist in Phase 1 (the group flags above also gate pages not built yet).
+    'stock_count' => $flag('STOCK_COUNT'),
+    'opening_balances' => $flag('OPENING_BALANCES'),
     'reports' => $flag('REPORTS'),
 
     'sales' => [
