@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockAdjustment;
+use App\Models\Tax;
+use App\Models\Unit;
+use App\Services\ProductVariantSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -107,12 +111,19 @@ class ProductController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('Products/Create', [
-            'categories' => Category::orderBy('name')->get(['id', 'name']),
-        ]);
+        return Inertia::render('Products/Create', ['categories' => Category::orderBy('name')->get(['id', 'name'])] + $this->lookups());
     }
 
-    public function store(Request $request)
+    private function lookups(): array
+    {
+        return [
+            'brands' => Brand::orderBy('name')->get(['id', 'name']),
+            'units' => Unit::orderBy('name')->get(['id', 'name']),
+            'taxes' => Tax::orderBy('name')->get(['id', 'name', 'rate']),
+        ];
+    }
+
+    public function store(Request $request, ProductVariantSync $sync)
     {
         $data = $this->validateProduct($request);
 
@@ -126,7 +137,7 @@ class ProductController extends Controller
             }
         }
 
-        $product = DB::transaction(function () use ($request, $data) {
+        $product = DB::transaction(function () use ($request, $data, $sync) {
             if ($request->hasFile('image')) {
                 $data['image_path'] = $request->file('image')->store('products', 'public');
             }
@@ -137,7 +148,13 @@ class ProductController extends Controller
                 'description' => $data['description'] ?? null,
                 'category_id' => $data['category_id'] ?? null,
                 'image_path' => $data['image_path'] ?? null,
-            ]);
+            ] + $this->productFields($data));
+
+            if (($data['type'] ?? $product->type) === 'variable') {
+                $sync->sync($product, $data['options'], $data['variants'] ?? [], $data['defaults'] ?? []);
+
+                return $product;
+            }
 
             $product->variants()->create([
                 'variant_name' => null,
@@ -156,12 +173,17 @@ class ProductController extends Controller
     public function edit(Product $product): Response
     {
         return Inertia::render('Products/Edit', [
-            'product' => $product->load('variants'),
+            'product' => $product->load(['variants', 'options.values']),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
-        ]);
+            'levels' => DB::table('stock_levels')->join('warehouses', 'warehouses.id', '=', 'stock_levels.warehouse_id')
+                ->whereIn('product_variant_id', $product->variants->pluck('id'))
+                ->get(['product_variant_id', 'warehouses.name as warehouse', 'on_hand', 'reserved', 'damaged']),
+            'movements' => DB::table('stock_movements')->whereIn('product_variant_id', $product->variants->pluck('id'))
+                ->latest('id')->limit(20)->get(['id', 'product_variant_id', 'type', 'qty', 'on_hand_after', 'reason', 'created_at']),
+        ] + $this->lookups());
     }
 
-    public function update(Request $request, Product $product)
+    public function update(Request $request, Product $product, ProductVariantSync $sync)
     {
         $data = $this->validateProduct($request, $product->id);
 
@@ -175,9 +197,18 @@ class ProductController extends Controller
             'description' => $data['description'] ?? null,
             'category_id' => $data['category_id'] ?? null,
             'image_path' => $data['image_path'] ?? $product->image_path,
-        ]);
+        ] + $this->productFields($data));
+
+        if (($data['type'] ?? $product->type) === 'variable') {
+            $sync->sync($product, $data['options'], $data['variants'] ?? [], $data['defaults'] ?? []);
+        }
 
         return redirect()->route('products.index')->with('success', 'Product updated.');
+    }
+
+    private function productFields(array $data): array
+    {
+        return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'type', 'status']));
     }
 
     private function validateProduct(Request $request, ?int $excludeId = null): array
@@ -190,6 +221,28 @@ class ProductController extends Controller
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'sale_price' => ['nullable', 'numeric', 'min:0'],
             'image' => ['nullable', 'image', 'max:4096'],
+            'brand_id' => ['nullable', 'exists:brands,id'],
+            'unit_id' => ['nullable', 'exists:units,id'],
+            'tax_id' => ['nullable', 'exists:taxes,id'],
+            'status' => ['sometimes', 'in:active,inactive'],
+            'type' => ['sometimes', 'in:simple,variable'],
+            'options' => ['required_if:type,variable', 'array', 'max:3'],
+            'options.*.name' => ['required', 'string', 'max:50', 'distinct'],
+            'options.*.values' => ['required', 'array', 'min:1', 'max:30'],
+            'options.*.values.*' => ['required', 'string', 'max:50', 'distinct'],
+            'variants' => ['nullable', 'array'],
+            'variants.*.id' => ['nullable', 'integer'],
+            'variants.*.option_values' => ['nullable', 'array'],
+            'variants.*.is_active' => ['nullable', 'boolean'],
+            'variants.*.sale_price' => ['nullable', 'numeric', 'min:0'],
+            'variants.*.cost_price' => ['nullable', 'numeric', 'min:0'],
+            'variants.*.reorder_level' => ['nullable', 'integer', 'min:0'],
+            'variants.*.sku' => ['nullable', 'string', 'max:255'],
+            'variants.*.barcode' => ['nullable', 'string', 'max:255'],
+            'defaults' => ['nullable', 'array'],
+            'defaults.sale_price' => ['nullable', 'numeric', 'min:0'],
+            'defaults.cost_price' => ['nullable', 'numeric', 'min:0'],
+            'defaults.reorder_level' => ['nullable', 'integer', 'min:0'],
         ]);
     }
 
