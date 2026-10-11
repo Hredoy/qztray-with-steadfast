@@ -12,7 +12,7 @@ class ProductApiController extends Controller
 {
     public function index()
     {
-        $products = Product::with('variants')
+        $products = Product::with(['variants' => fn ($q) => $q->sellable()])
             ->latest()
             ->get();
 
@@ -29,7 +29,7 @@ class ProductApiController extends Controller
             return response()->json(['data' => []]);
         }
 
-        $variants = ProductVariant::with('product')
+        $variants = ProductVariant::with('product')->sellable()
             ->where(function ($query) use ($q) {
                 $query->where('sku', $q)
                     ->orWhere('sku', 'like', "%{$q}%")

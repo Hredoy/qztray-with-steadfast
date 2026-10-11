@@ -86,7 +86,7 @@ class DashboardController extends Controller
                 'totalProducts' => Product::count(),
                 'totalStock' => (int) ProductVariant::sum('stock'),
                 'lowStockCount' => ProductVariant::where('stock', '>', 0)->where('stock', '<=', $lowStockThreshold)->count(),
-                'outOfStockCount' => ProductVariant::where('stock', '<=', 0)->count(),
+                'outOfStockCount' => ProductVariant::where('is_active', true)->where('stock', '<=', 0)->count(),
                 'orderNotesTotal' => OrderNote::count(),
                 'orderNotesWithDueCount' => (clone $collectibleDueNotes)->count(),
                 'orderNotesDue' => (float) (clone $collectibleDueNotes)->sum('due'),

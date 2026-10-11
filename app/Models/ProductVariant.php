@@ -16,6 +16,12 @@ class ProductVariant extends Model
 
     protected $casts = ['option_values' => 'array', 'is_default' => 'boolean', 'is_active' => 'boolean'];
 
+    /** Disabled variants are hidden from pickers/lookups unless they still hold stock. */
+    public function scopeSellable($q)
+    {
+        return $q->where(fn ($w) => $w->where('is_active', true)->orWhere('stock', '>', 0));
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

@@ -111,6 +111,7 @@ const confirmText = computed(() => {
         <div class="flex flex-1 flex-col gap-4 rounded-xl p-4">
             <PageHeader :title="t('products.list.title')">
                 <template #actions>
+                    <Button as-child variant="outline"><Link :href="route('products.import')">{{ t('nav.items.productImport') }}</Link></Button>
                     <Button as-child variant="outline"><Link :href="route('products.barcodes')">{{ t('products.list.barcodes') }}</Link></Button>
                     <Button as-child><Link :href="route('products.create')">{{ t('products.newTitle') }}</Link></Button>
                 </template>

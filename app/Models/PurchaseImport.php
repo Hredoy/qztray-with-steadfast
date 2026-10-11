@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\CostService;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -58,7 +60,10 @@ class PurchaseImport extends Model
             $landedUnitCost = $item->quantity > 0 ? $landedTotal / $item->quantity : (float) $item->unit_cost;
 
             if ($item->product_variant_id) {
-                ProductVariant::where('id', $item->product_variant_id)->update(['cost_price' => round($landedUnitCost, 2)]);
+                $variant = ProductVariant::find($item->product_variant_id);
+                if ($variant && round((float) $variant->last_cost, 2) !== round($landedUnitCost, 2)) {
+                    app(CostService::class)->setLastCost($variant, $landedUnitCost, 'purchase', $this);
+                }
             }
         });
     }

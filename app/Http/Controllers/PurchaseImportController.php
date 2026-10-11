@@ -8,6 +8,7 @@ use App\Models\PurchaseCost;
 use App\Models\PurchaseImport;
 use App\Models\PurchaseImportItem;
 use App\Models\Supplier;
+use App\Services\CostService;
 use App\Services\GeminiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -217,6 +218,9 @@ class PurchaseImportController extends Controller
                     $itemData['sku'] ?? null,
                     (float) $itemData['unit_cost']
                 );
+
+                // Cost history first: avg_cost weights against stock BEFORE this receipt
+                app(CostService::class)->setLastCost($variant, (float) $itemData['unit_cost'], 'purchase', $purchaseImport, $request->user(), (int) $itemData['quantity']);
 
                 // Update stock
                 $variant->increment('stock', (int) $itemData['quantity']);

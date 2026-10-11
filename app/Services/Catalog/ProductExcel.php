@@ -4,6 +4,7 @@ namespace App\Services\Catalog;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\CostService;
 use Illuminate\Support\Facades\DB;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Reader\XLSX\Reader;
@@ -98,19 +99,22 @@ class ProductExcel
         return ['create' => count($rows) - $existing, 'update' => $existing];
     }
 
-    /** One transaction: create or update by SKU. Touches cost_price only, not last_cost/history. */
+    /** One transaction: create or update by SKU. A changed cost goes through CostService (history, source 'import'). */
     public function apply(array $rows): void
     {
         DB::transaction(function () use ($rows) {
             foreach ($rows as $r) {
-                $fields = ['sale_price' => $r['sale_price'], 'cost_price' => $r['cost_price'], 'reorder_level' => $r['reorder_level']];
+                $fields = ['sale_price' => $r['sale_price'], 'reorder_level' => $r['reorder_level']];
                 $v = ProductVariant::firstWhere('sku', $r['sku']);
                 if ($v) {
                     $v->product->update(['name' => $r['name']]);
                     $v->update($fields);
                 } else {
-                    Product::create(['name' => $r['name'], 'sku' => $r['sku']])
-                        ->variants()->create(['sku' => $r['sku'], 'stock' => 0] + $fields);
+                    $v = Product::create(['name' => $r['name'], 'sku' => $r['sku']])
+                        ->variants()->create(['sku' => $r['sku'], 'stock' => 0, 'cost_price' => 0] + $fields);
+                }
+                if (round((float) $v->cost_price, 2) !== round($r['cost_price'], 2)) {
+                    app(CostService::class)->setLastCost($v, $r['cost_price'], 'import');
                 }
             }
         });

@@ -18,7 +18,7 @@ class ProductLookupController extends Controller
             return response()->json([]);
         }
 
-        $query = ProductVariant::with('product');
+        $query = ProductVariant::with('product')->sellable();
 
         if ($code !== '') {
             $query->where(fn ($w) => $w->where('sku', $code)->orWhere('barcode', $code));

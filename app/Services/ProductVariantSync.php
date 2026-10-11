@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ProductVariantSync
 {
-    // shortcut: invoices store no variant lines yet; add the invoice line table here when it exists.
+    // shortcut: invoices keep no variant reference (no line table; product text lives in instruction/notes), so a variant sold in the past is not detected here; add the invoice line table when it exists.
     private const REFERENCING_TABLES = ['purchase_import_items', 'stock_adjustments', 'stock_movements', 'stock_take_items'];
 
     public function sync(Product $product, array $options, array $overrides = [], array $defaults = []): void

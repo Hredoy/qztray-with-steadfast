@@ -14,7 +14,7 @@ class BarcodeController extends Controller
 {
     public function index()
     {
-        $products = Product::with('variants')->latest()->get()->map(fn ($p) => [
+        $products = Product::with(['variants' => fn ($q) => $q->sellable()])->latest()->get()->map(fn ($p) => [
             'id'       => $p->id,
             'name'     => $p->name,
             'variants' => $p->variants->map(fn ($v) => [

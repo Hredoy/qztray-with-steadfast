@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API\Mobile;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\CostService;
 use App\Models\PurchaseImport;
 use App\Models\PurchaseImportItem;
 use App\Services\GeminiService;
@@ -126,6 +127,7 @@ class PurchaseImportApiController extends Controller
                     (float) $itemData['unit_cost']
                 );
 
+                app(CostService::class)->setLastCost($variant, (float) $itemData['unit_cost'], 'purchase', $purchaseImport, $request->user(), (int) $itemData['quantity']);
                 $variant->increment('stock', (int) $itemData['quantity']);
 
                 $importItem->update([
