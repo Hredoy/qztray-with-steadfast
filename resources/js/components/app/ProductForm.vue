@@ -14,6 +14,7 @@ const props = defineProps<{
     taxes: (Named & { rate: string })[];
     levels?: any[];
     movements?: any[];
+    images?: { id: number; url: string; product_variant_id: number | null }[];
 }>();
 
 const { t } = useI18n();
@@ -61,6 +62,16 @@ function applyBulk() {
         }
     }
 }
+
+const upload = reactive({ files: [] as File[], product_variant_id: '' });
+function sendImages() {
+    router.post(route('products.images.store', p.id), { images: upload.files, product_variant_id: upload.product_variant_id || null } as never, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => (upload.files = []),
+    });
+}
+const removeImage = (id: number) => router.delete(route('products.images.destroy', [p.id, id]), { preserveScroll: true });
 
 function onImage(e: Event) {
     form.image = (e.target as HTMLInputElement).files?.[0] ?? null;
@@ -234,6 +245,25 @@ const err = (k: string) => errors.value[k];
             <img v-if="p?.image_path" :src="`/storage/${p.image_path}`" alt="" class="mb-3 h-32 rounded-lg border object-cover" />
             <input type="file" accept="image/*" :class="field" @change="onImage" />
             <div v-if="err('image')" class="mt-1 text-sm text-red-600">{{ err('image') }}</div>
+            <div v-if="p" class="mt-6 space-y-3">
+                <h3 class="font-medium">{{ t('products.gallery.title') }}</h3>
+                <div class="flex flex-wrap gap-3">
+                    <figure v-for="im in images" :key="im.id" class="w-28 text-xs">
+                        <img :src="im.url" alt="" class="h-28 w-28 rounded-lg border object-cover" />
+                        <figcaption>{{ rows.find((r) => r.id === im.product_variant_id)?.label ?? t('products.gallery.allVariants') }}</figcaption>
+                        <button type="button" class="text-red-600 underline" @click="removeImage(im.id)">{{ t('products.gallery.remove') }}</button>
+                    </figure>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="file" multiple accept="image/jpeg,image/png,image/webp" :aria-label="t('products.gallery.add')" :class="field" @change="upload.files = Array.from(($event.target as HTMLInputElement).files ?? [])" />
+                    <select v-model="upload.product_variant_id" :class="field" :aria-label="t('products.gallery.mapTo')">
+                        <option value="">{{ t('products.gallery.allVariants') }}</option>
+                        <option v-for="r in rows" :key="r.id" :value="r.id">{{ r.label }}</option>
+                    </select>
+                    <button type="button" class="rounded-lg border px-3 py-2 text-sm" :disabled="!upload.files.length" @click="sendImages">{{ t('products.gallery.upload') }}</button>
+                </div>
+                <div v-if="err('images.0') || err('product_variant_id')" class="text-sm text-red-600">{{ err('images.0') || err('product_variant_id') }}</div>
+            </div>
         </TabsContent>
     </Tabs>
 
