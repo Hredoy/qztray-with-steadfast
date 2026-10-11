@@ -46,7 +46,17 @@ class ProductVariantSync
                     $fields['is_active'] = (bool) $over['is_active'];
                 }
 
-                $variant = $variant ? tap($variant)->update($fields) : $product->variants()->create($fields + ['stock' => 0]);
+                if ($variant) {
+                    // Existing variant: cost changes go through CostService (history source 'manual', last_cost/avg_cost).
+                    $newCost = $fields['cost_price'] ?? null;
+                    unset($fields['cost_price']);
+                    $variant->update($fields);
+                    if ($newCost !== null && round((float) $newCost, 2) !== round((float) $variant->cost_price, 2)) {
+                        app(CostService::class)->setLastCost($variant, (float) $newCost, 'manual', null, auth()->user());
+                    }
+                } else {
+                    $variant = $product->variants()->create($fields + ['stock' => 0]);
+                }
                 $kept[] = $variant->id;
             }
 

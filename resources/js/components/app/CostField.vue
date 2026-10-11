@@ -1,16 +1,15 @@
 <script setup lang="ts">
 // last_cost is never typed directly: either keep the existing value or explicitly set a new one.
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const props = defineProps<{ lastCost: number | string | null; modelValue: number | string | null }>();
 const emit = defineEmits<{ 'update:modelValue': [value: number | string | null] }>();
 const { t } = useI18n();
-const setNew = ref(false);
+const setNew = computed(() => props.modelValue !== null && props.modelValue !== undefined); // derived so bulk-apply can switch rows to 'set new'
 const value = computed({ get: () => props.modelValue, set: (v) => emit('update:modelValue', v) });
 
 function toggle(on: boolean) {
-    setNew.value = on;
     emit('update:modelValue', on ? '' : null); // null = keep existing
 }
 </script>

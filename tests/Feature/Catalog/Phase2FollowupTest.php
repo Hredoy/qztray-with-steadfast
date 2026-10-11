@@ -117,4 +117,23 @@ class Phase2FollowupTest extends TestCase
         $post(\App\Models\User::factory()->create(['locale' => 'bn']));
         $this->assertStringContainsString("\u{09AC}\u{09BE}\u{09B0}\u{0995}\u{09CB}\u{09A1}", session('errors')->first('variants.0.barcode')); // "barcode" in Bangla
     }
+
+    public function test_editing_existing_variant_cost_goes_through_cost_service(): void
+    {
+        $u = \App\Models\User::factory()->create();
+        $p = $this->twoSizes();
+        $m = ProductVariant::where('sku', 'TEE-M')->firstOrFail();
+        $m->update(['cost_price' => 40]);
+        $put = fn ($cost) => $this->actingAs($u)->put("/products/{$p->id}", ['name' => 'Tee', 'type' => 'variable', 'status' => 'active',
+            'options' => [['name' => 'Size', 'values' => ['S', 'M']]], 'variants' => [['id' => $m->id, 'option_values' => ['Size' => 'M'], 'cost_price' => $cost]]])->assertRedirect();
+
+        $put(40); // unchanged: no history
+        $this->assertCount(0, $m->costHistory);
+        $put(70);
+
+        $m->refresh();
+        $this->assertEquals(70, (float) $m->last_cost);
+        $this->assertSame(['manual'], $m->costHistory()->pluck('source')->all());
+        $this->assertSame($u->id, $m->costHistory()->first()->user_id);
+    }
 }
