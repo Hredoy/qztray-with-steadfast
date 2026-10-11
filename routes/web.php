@@ -96,6 +96,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('purchase-quotations/{purchase_quotation}/pdf', [\App\Http\Controllers\PurchaseQuotationController::class, 'pdf'])->name('purchase-quotations.pdf');
 
     Route::resource('suppliers', SupplierController::class)->except(['destroy']);
+    Route::get('suppliers/{supplier}/statement', [SupplierController::class, 'statement'])->name('suppliers.statement');
+    Route::get('suppliers/{supplier}/statement/pdf', [SupplierController::class, 'statementPdf'])->name('suppliers.statement.pdf');
     Route::post('suppliers/{supplier}/bulk-payment', [SupplierController::class, 'bulkPayment'])->name('suppliers.bulk-payment');
 
     Route::resource('expenses', ExpenseController::class)->except(['show']);

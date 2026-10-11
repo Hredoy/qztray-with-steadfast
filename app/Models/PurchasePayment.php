@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PurchasePayment extends Model
 {
-    protected $fillable = ['supplier_id', 'cash_account_id', 'amount', 'method', 'paid_at', 'notes'];
+    protected $fillable = ['supplier_id', 'cash_account_id', 'amount', 'method', 'reference', 'paid_at', 'notes'];
 
     protected $casts = [
         'paid_at' => 'date',

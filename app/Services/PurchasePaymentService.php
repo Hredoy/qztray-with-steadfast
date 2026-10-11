@@ -19,14 +19,15 @@ class PurchasePaymentService
      * leftover or shortfall against the total actually due is recorded against
      * the last invoice touched rather than silently absorbed.
      */
-    public function recordBulkPayment(Supplier $supplier, array $purchaseImportIds, float $amount, ?string $method, string $paidAt, ?string $notes, ?CashAccount $cashAccount = null): PurchasePayment
+    public function recordBulkPayment(Supplier $supplier, array $purchaseImportIds, float $amount, ?string $method, string $paidAt, ?string $notes, ?CashAccount $cashAccount = null, ?string $reference = null): PurchasePayment
     {
-        return DB::transaction(function () use ($supplier, $purchaseImportIds, $amount, $method, $paidAt, $notes, $cashAccount) {
+        return DB::transaction(function () use ($supplier, $purchaseImportIds, $amount, $method, $paidAt, $notes, $cashAccount, $reference) {
             $payment = PurchasePayment::create([
                 'supplier_id' => $supplier->id,
                 'cash_account_id' => $cashAccount?->id,
                 'amount' => $amount,
                 'method' => $method,
+                'reference' => $reference,
                 'paid_at' => $paidAt,
                 'notes' => $notes,
             ]);
