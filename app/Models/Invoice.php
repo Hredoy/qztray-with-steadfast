@@ -71,6 +71,11 @@ class Invoice extends Model
         return $this->hasMany(InvoicePayment::class);
     }
 
+    public function shipments(): HasMany
+    {
+        return $this->hasMany(Shipment::class);
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(InvoiceEvent::class);

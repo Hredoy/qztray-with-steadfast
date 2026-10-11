@@ -129,6 +129,9 @@ class InvoiceController extends Controller
         return Inertia::render('invoices/Show', [
             'invoice' => $invoice,
             'walink' => $waLink ?? null,
+            'fulfillment' => app(\App\Services\Sales\InvoiceFulfillment::class)->current($invoice),
+            'couriers' => \App\Models\Courier::where('active', true)->orderBy('name')->get(['id', 'code', 'name', 'driver']),
+            'shipments' => $invoice->shipments()->with('courier:id,name,code')->latest('id')->get(),
             'printJobs' => $invoice->printJobs()
                 ->latest()
                 ->limit(10)

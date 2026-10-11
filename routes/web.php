@@ -134,6 +134,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('wholesale-products', [WholesaleController::class, 'index'])->name('wholesale-products.index');
     Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update');
 
+    Route::post('/invoices/{invoice}/fulfillment/{action}', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'transition'])->name('invoices.fulfillment');
+    Route::post('/invoices/{invoice}/ship', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'ship'])->name('invoices.ship');
+    Route::post('/shipments/{shipment}/track', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'track'])->name('shipments.track');
+
     Route::post('/invoices/{invoice}/steadfast', [InvoiceController::class, 'bookSteadfast'])
         ->name('invoices.steadfast');
     Route::post('/invoices/{invoice}/pathao', [InvoiceController::class, 'bookPathao'])
