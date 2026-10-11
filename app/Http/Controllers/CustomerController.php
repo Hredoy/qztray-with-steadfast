@@ -74,6 +74,8 @@ class CustomerController extends Controller
 
         return Inertia::render('customers/Show', [
             'customer' => $customer,
+            'ledgerBalance' => app(\App\Services\CustomerLedgerService::class)->balance($customer),
+            'cashAccounts' => \App\Models\CashAccount::orderBy('name')->get(['id', 'name']),
             'totals' => [
                 'spend' => (float) $customer->invoices()->sum('total'),
                 'paid' => (float) $customer->orderNotes()->sum('paid'),

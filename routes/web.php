@@ -39,6 +39,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::inertia('dev/ui', 'dev/Ui')->name('dev.ui');
     }
     Route::get('dashboard/sales-series', [DashboardController::class, 'salesSeries'])->name('dashboard.sales-series');
+    Route::get('receivables', [\App\Http\Controllers\ReceivableController::class, 'index'])->name('receivables.index');
+    Route::post('customers/{customer}/collect', [\App\Http\Controllers\ReceivableController::class, 'collect'])->name('receivables.collect');
+    Route::get('customers/{customer}/statement', [\App\Http\Controllers\ReceivableController::class, 'statement'])->name('receivables.statement');
+    Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\ReceivableController::class, 'statementPdf'])->name('receivables.statement.pdf');
     Route::resource('customers', CustomerController::class);
     Route::resource('customer-groups', \App\Http\Controllers\CustomerGroupController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('order-notes', OrderNoteController::class);

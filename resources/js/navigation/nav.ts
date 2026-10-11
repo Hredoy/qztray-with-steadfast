@@ -65,6 +65,7 @@ export const navGroups: NavGroupDef[] = [
         collapsible: true,
         items: [
             { labelKey: 'nav.items.customerGroups', href: '/customer-groups', flag: 'customers.groups' },
+            { labelKey: 'nav.items.receivables', href: '/receivables', flag: 'customers.receivables' },
             { labelKey: 'nav.items.loyalty', href: '/loyalty', flag: 'customers.loyalty' },
         ],
     },

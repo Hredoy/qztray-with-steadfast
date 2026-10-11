@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\BusinessSetting;
+use App\Models\CashAccount;
+use App\Models\CashLedgerEntry;
+use App\Models\Customer;
+use App\Models\CustomerLedgerEntry;
+use App\Models\Invoice;
+use App\Models\InvoicePayment;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Day 54: the one writer of customer_ledger. balance = debits - credits (positive = customer owes us, negative = customer credit).
+ * Hooks: postSale/postPayment (SaleCreator, collect), postReturn (called by the sale-returns flow).
+ */
+class CustomerLedgerService
+{
+    public const MODE_KEY = 'customer.credit_limit_mode'; // off|warn|block
+
+    public function __construct(private CashLedgerService $cash) {}
+
+    public function post(Customer $customer, string $type, float $debit, float $credit, ?string $refType = null, ?int $refId = null, ?string $note = null, $at = null): CustomerLedgerEntry
+    {
+        return DB::transaction(function () use ($customer, $type, $debit, $credit, $refType, $refId, $note, $at) {
+            Customer::lockForUpdate()->findOrFail($customer->id); // serialises balance_after per customer
+            $balance = round($this->balance($customer) + $debit - $credit, 2);
+
+            return CustomerLedgerEntry::create([
+                'customer_id' => $customer->id, 'type' => $type, 'ref_type' => $refType, 'ref_id' => $refId,
+                'debit' => $debit, 'credit' => $credit, 'balance_after' => $balance, 'note' => $note,
+                'user_id' => auth()->id(), 'created_at' => $at ?? now(),
+            ]);
+        });
+    }
+
+    public function balance(Customer $customer): float
+    {
+        return round((float) CustomerLedgerEntry::where('customer_id', $customer->id)->sum(DB::raw('debit - credit')), 2);
+    }
+
+    public function postSale(Invoice $invoice, $at = null): ?CustomerLedgerEntry
+    {
+        return $invoice->customer_id && (float) $invoice->grand_total > 0
+            ? $this->post($invoice->customer, 'sale', (float) $invoice->grand_total, 0, 'invoice', $invoice->id, $invoice->invoice_id, $at ?? $invoice->created_at)
+            : null;
+    }
+
+    public function postPayment(Invoice $invoice, InvoicePayment $payment, ?float $amount = null): ?CustomerLedgerEntry
+    {
+        return $invoice->customer_id
+            ? $this->post($invoice->customer, 'payment', 0, $amount ?? (float) $payment->amount, 'invoice_payment', $payment->id, $invoice->invoice_id, $payment->paid_at)
+            : null;
+    }
+
+    /** Hook for the sale-returns flow: reduces what the customer owes. */
+    public function postReturn(Customer $customer, float $amount, string $refType, int $refId, ?string $note = null): CustomerLedgerEntry
+    {
+        return $this->post($customer, 'return', 0, $amount, $refType, $refId, $note);
+    }
+
+    public static function creditLimitMode(): string
+    {
+        $m = BusinessSetting::firstWhere('key', self::MODE_KEY)?->value;
+
+        return in_array($m, ['warn', 'block'], true) ? $m : 'off';
+    }
+
+    /** Message when `$newDue` on top of the current balance would pass the customer's group credit limit (null/0 limit = unlimited). */
+    public function creditLimitBreach(Customer $customer, float $newDue): ?string
+    {
+        $limit = (float) ($customer->group?->credit_limit ?? 0);
+        if ($limit <= 0 || $newDue <= 0) {
+            return null;
+        }
+        $projected = round($this->balance($customer) + $newDue, 2);
+
+        return $projected > $limit ? "Credit limit exceeded for {$customer->name}: balance would be {$projected} (limit {$limit})." : null;
+    }
+
+    /** Open invoices, oldest first. Legacy invoices are excluded: their COD collection is unknown (see erp:backfill-customer-ledger). */
+    public function dueInvoices(Customer $customer): Builder
+    {
+        return Invoice::where('customer_id', $customer->id)->where('due_amount', '>', 0)->where('stock_state', '!=', 'legacy')
+            ->whereNotIn('fulfillment_status', ['cancelled', 'returned'])->orderBy('id');
+    }
+
+    /** Allocates oldest-first; any surplus is kept as customer credit (negative balance). Returns [allocations, overpayment]. */
+    public function collect(Customer $customer, float $amount, CashAccount $account, ?string $method = null, ?string $ref = null): array
+    {
+        return DB::transaction(function () use ($customer, $amount, $account, $method, $ref) {
+            $this->cash->post($account, CashLedgerEntry::SOURCE_CUSTOMER_PAYMENT, $customer->id, $amount);
+            $remaining = round($amount, 2);
+            $allocations = [];
+
+            foreach ($this->dueInvoices($customer)->lockForUpdate()->get() as $invoice) {
+                if ($remaining <= 0) {
+                    break;
+                }
+                $take = min($remaining, (float) $invoice->due_amount);
+                $payment = $invoice->payments()->create(['type' => 'payment', 'amount' => $take, 'cash_account_id' => $account->id,
+                    'method' => $method, 'ref' => $ref, 'paid_at' => now(), 'user_id' => auth()->id()]);
+                $due = round((float) $invoice->due_amount - $take, 2);
+                $invoice->forceFill(['paid_amount' => round((float) $invoice->paid_amount + $take, 2), 'due_amount' => $due,
+                    'payment_status' => $due <= 0 ? 'paid' : 'partial'])->save();
+                $this->postPayment($invoice, $payment);
+                $allocations[$invoice->id] = $take;
+                $remaining = round($remaining - $take, 2);
+            }
+
+            if ($remaining > 0) {
+                $this->post($customer, 'payment', 0, $remaining, null, null, 'Overpayment kept as customer credit');
+            }
+
+            return [$allocations, $remaining];
+        });
+    }
+
+    /** @return array{opening: float, rows: array, closing: float, from: ?string, to: ?string} */
+    public function statement(Customer $customer, ?string $from = null, ?string $to = null): array
+    {
+        $opening = 0.0;
+        $rows = [];
+        foreach (CustomerLedgerEntry::where('customer_id', $customer->id)->orderBy('id')->get() as $e) {
+            $date = $e->created_at->toDateString();
+            if ($from && $date < $from) {
+                $opening = (float) $e->balance_after;
+
+                continue;
+            }
+            if ($to && $date > $to) {
+                continue;
+            }
+            $rows[] = ['date' => $date, 'type' => $e->type, 'ref' => (string) $e->note, 'debit' => (float) $e->debit, 'credit' => (float) $e->credit, 'balance' => (float) $e->balance_after];
+        }
+
+        return ['opening' => $opening, 'rows' => $rows, 'closing' => $rows ? end($rows)['balance'] : $opening, 'from' => $from, 'to' => $to];
+    }
+}
