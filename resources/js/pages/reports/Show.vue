@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Download } from 'lucide-vue-next';
-import { reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PageHeader from '@/components/app/PageHeader.vue';
 import ReportTable, { type ReportColumn } from '@/components/app/ReportTable.vue';
@@ -13,7 +13,7 @@ interface Report {
     key: string; title: string; columns: ReportColumn[]; rows: Record<string, any>[]; totals: Record<string, number> | null; uses_dates: boolean;
     filters: { name: string; type: string; options?: string[] }[]; applied: Record<string, string | null>;
 }
-const props = defineProps<{ report: Report; catalogue: Record<string, { key: string; title: string }[]> }>();
+const props = defineProps<{ report: Report; catalogue: Record<string, { key: string; title: string }[]>; suppliers?: { id: number; name: string }[] }>();
 const { t, te } = useI18n();
 
 const f = reactive<Record<string, string>>({ from: props.report.applied.from ?? '', to: props.report.applied.to ?? '', q: props.report.applied.q ?? '' });
@@ -40,6 +40,17 @@ function preset(p: 'today' | '7d' | '30d' | 'month' | 'lastMonth') {
     run();
 }
 const exportUrl = (fmt: 'csv' | 'pdf') => route('reports.export', { key: props.report.key, format: fmt, ...query() });
+// Low-stock alerts turn into a draft purchase: tick rows, pick a supplier, review the draft.
+const canReorder = computed(() => props.report.key === 'inventory.low_stock');
+const picked = ref<(number | string)[]>([]);
+const supplier = ref<number | ''>('');
+const reordering = ref(false);
+function createPurchase() {
+    if (!supplier.value || !picked.value.length) return;
+    reordering.value = true;
+    const lines = props.report.rows.filter((r) => picked.value.includes(r.variant_id)).map((r) => ({ variant_id: r.variant_id, quantity: r.suggested }));
+    router.post(route('reports.reorder'), { supplier_id: supplier.value, lines }, { onFinish: () => (reordering.value = false) });
+}
 const field = 'bg-background h-11 rounded-md border px-2 text-sm sm:h-9';
 </script>
 
@@ -79,7 +90,17 @@ const field = 'bg-background h-11 rounded-md border px-2 text-sm sm:h-9';
                 <Button v-for="p in (['today', '7d', '30d', 'month', 'lastMonth'] as const)" :key="p" type="button" variant="outline" size="sm" @click="preset(p)">{{ t(`reports.presets.${p}`) }}</Button>
             </div>
 
-            <ReportTable :columns="report.columns" :rows="report.rows" :totals="report.totals" />
+            <div v-if="canReorder" class="flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm">
+                <span>{{ t('reports.reorder.selected', { n: picked.length }) }}</span>
+                <select v-model="supplier" :class="field" :aria-label="t('reports.reorder.supplier')">
+                    <option value="">{{ t('reports.reorder.chooseSupplier') }}</option>
+                    <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+                </select>
+                <Button type="button" size="sm" class="h-11 sm:h-9" :disabled="!picked.length || !supplier || reordering" @click="createPurchase">{{ t('reports.reorder.create') }}</Button>
+                <span class="text-muted-foreground text-xs">{{ t('reports.reorder.hint') }}</span>
+            </div>
+
+            <ReportTable v-model:selected="picked" :columns="report.columns" :rows="report.rows" :totals="report.totals" :select-key="canReorder ? 'variant_id' : undefined" />
         </div>
     </AppLayout>
 </template>

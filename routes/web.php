@@ -47,6 +47,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('customers/{customer}/statement', [\App\Http\Controllers\ReceivableController::class, 'statement'])->name('receivables.statement');
     Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\ReceivableController::class, 'statementPdf'])->name('receivables.statement.pdf');
     Route::get('reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
+    Route::post('reports/reorder', [\App\Http\Controllers\ReorderController::class, 'store'])->name('reports.reorder');
     Route::get('reports/{key}', [\App\Http\Controllers\ReportController::class, 'show'])->where('key', '[a-z_]+\.[a-z_]+')->name('reports.show');
     Route::get('reports/{key}/export/{format}', [\App\Http\Controllers\ReportController::class, 'export'])->where('key', '[a-z_]+\.[a-z_]+')->name('reports.export');
     Route::get('customers/segments', \App\Http\Controllers\CustomerSegmentController::class)->name('customers.segments');

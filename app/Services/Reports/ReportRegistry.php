@@ -2,6 +2,11 @@
 
 namespace App\Services\Reports;
 
+use App\Services\Reports\Inventory\AbcAnalysis;
+use App\Services\Reports\Inventory\DeadStock;
+use App\Services\Reports\Inventory\LowStock;
+use App\Services\Reports\Inventory\StockMovements;
+use App\Services\Reports\Inventory\StockValuation;
 use App\Services\Reports\Profit\ProfitByDay;
 use App\Services\Reports\Profit\ProfitByOrder;
 use App\Services\Reports\Profit\ProfitByProduct;
@@ -26,6 +31,11 @@ class ReportRegistry
         PurchaseBySupplier::class,
         PurchaseByProduct::class,
         SupplierAging::class,
+        StockValuation::class,
+        LowStock::class,
+        DeadStock::class,
+        AbcAnalysis::class,
+        StockMovements::class,
     ];
 
     /** @return array<string, ReportQuery> keyed by report key */

@@ -24,6 +24,7 @@ class ReportController extends Controller
         return Inertia::render('reports/Show', [
             'report' => $report->run($request->query()),
             'catalogue' => $this->registry->catalogue($request->user()),
+            'suppliers' => $report instanceof \App\Services\Reports\Inventory\LowStock ? \App\Models\Supplier::orderBy('name')->get(['id', 'name']) : [],
         ]);
     }
 

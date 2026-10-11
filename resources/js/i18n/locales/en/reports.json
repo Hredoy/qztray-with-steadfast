@@ -38,7 +38,12 @@
         "profit_by_order": "Profit by order",
         "purchase_by_supplier": "Purchases by supplier",
         "purchase_by_product": "Purchases by product",
-        "purchase_supplier_aging": "Supplier aging"
+        "purchase_supplier_aging": "Supplier aging",
+        "inventory_valuation": "Stock valuation",
+        "inventory_low_stock": "Low stock",
+        "inventory_dead_stock": "Dead stock",
+        "inventory_abc": "ABC analysis",
+        "inventory_movements": "Stock movements"
     },
     "hints": {
         "sales_by_day": "Orders, discounts, tax, delivery and totals per day.",
@@ -49,7 +54,12 @@
         "profit_by_order": "Which orders made or lost money.",
         "purchase_by_supplier": "Spend, paid and due per supplier for goods received.",
         "purchase_by_product": "Units bought and average unit cost.",
-        "purchase_supplier_aging": "What we owe each supplier, by age of the invoice."
+        "purchase_supplier_aging": "What we owe each supplier, by age of the invoice.",
+        "inventory_valuation": "What the stock is worth at cost and at retail, right now.",
+        "inventory_low_stock": "Variants at or below their reorder level, with a one-click draft purchase.",
+        "inventory_dead_stock": "Stock that has not sold for a while and the money tied up in it.",
+        "inventory_abc": "Which products make most of your revenue (A), some (B) or little (C).",
+        "inventory_movements": "Every change to stock in the period."
     },
     "cols": {
         "day": "Day",
@@ -79,8 +89,43 @@
         "d30": "0-30 days",
         "d60": "31-60 days",
         "d90": "61-90 days",
-        "d90p": "Over 90 days"
+        "d90p": "Over 90 days",
+        "on_hand": "On hand",
+        "reserved": "Reserved",
+        "available": "Available",
+        "unit_cost": "Unit cost",
+        "value": "Value at cost",
+        "retail": "Value at retail",
+        "reorder_level": "Reorder level",
+        "suggested": "Suggested order",
+        "last_sold": "Last sold",
+        "idle_days": "Days idle",
+        "share": "Share of revenue",
+        "cumulative": "Cumulative",
+        "class": "Class",
+        "at": "When",
+        "type": "Type",
+        "reserved_delta": "Reserved change",
+        "on_hand_after": "On hand after",
+        "ref": "Reference",
+        "reason": "Reason",
+        "user": "By"
     },
-    "filters": {},
-    "options": {}
+    "filters": {
+        "stock": "Stock",
+        "days": "No sale for (days)",
+        "type": "Movement type"
+    },
+    "options": {
+        "in_stock": "In stock",
+        "out": "Out of stock"
+    },
+    "selectAll": "Select all rows",
+    "reorder": {
+        "selected": "{n} selected",
+        "supplier": "Supplier",
+        "chooseSupplier": "Choose supplier",
+        "create": "Create draft purchase",
+        "hint": "Quantities use the suggested order."
+    }
 }
