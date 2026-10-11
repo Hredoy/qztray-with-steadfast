@@ -39,7 +39,7 @@ class CustomerLedgerTest extends TestCase
     {
         $v = $this->variant();
 
-        return $this->actingAs(User::factory()->create())->post(route('invoices.store'), [
+        return $this->actingAs($this->superAdmin())->post(route('invoices.store'), [
             'name' => 'a', 'phone' => '01700000000', 'address' => 'x', 'delivery_type' => 2, 'customer_id' => $c->id,
             'items' => [['product_variant_id' => $v->id, 'qty' => $qty]],
         ] + $extra);

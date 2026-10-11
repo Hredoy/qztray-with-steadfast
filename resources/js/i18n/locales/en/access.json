@@ -33,7 +33,9 @@
         "customers": "Customers",
         "reports": "Reports",
         "settings": "Settings",
-        "access": "Access"
+        "access": "Access",
+        "finance": "Finance",
+        "inventory": "Inventory"
     },
     "perms": {
         "pos_use": "Use the point of sale and open / close a register",
@@ -44,6 +46,8 @@
         "reports_view": "Open reports and the dashboard figures",
         "reports_profit": "See profit, cost, cash and P&L figures",
         "settings_manage": "Change business settings and courier integrations",
-        "roles_manage": "Manage users, roles, departments and permissions"
+        "roles_manage": "Manage users, roles, departments and permissions",
+        "finance_manage": "Cash accounts, expenses, opening balances, receivables and reminders",
+        "inventory_manage": "Count stock and apply stock-count adjustments"
     }
 }

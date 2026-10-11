@@ -22,7 +22,7 @@ class MoneyManagementTest extends TestCase
 
     public function test_walk_in_invoice_requires_payment_method(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
 
         $response = $this->post(route('invoices.store'), [
             'name' => 'Walk-in Customer',
@@ -37,7 +37,7 @@ class MoneyManagementTest extends TestCase
 
     public function test_walk_in_invoice_posts_to_cash_ledger(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $account = CashAccount::create(['name' => 'Cash Box', 'type' => 'cash_in_hand', 'opening_balance' => 0, 'current_balance' => 0]);
 
         $this->post(route('invoices.store'), [
@@ -60,7 +60,7 @@ class MoneyManagementTest extends TestCase
 
     public function test_product_duplicate_warning_before_force_create(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         Product::create(['name' => 'Wireless Mouse']);
 
         $response = $this->post(route('products.store'), ['name' => 'Wireless Mouse ']);
@@ -76,7 +76,7 @@ class MoneyManagementTest extends TestCase
 
     public function test_stock_adjustment_logs_before_after_and_reason(): void
     {
-        $user = User::factory()->create();
+        $user = $this->superAdmin();
         $this->actingAs($user);
 
         $product = Product::create(['name' => 'Bluetooth Speaker']);
@@ -99,7 +99,7 @@ class MoneyManagementTest extends TestCase
 
     public function test_purchase_import_confirm_applies_landed_cost_to_variant(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
 
         $import = PurchaseImport::create([
             'original_filename' => 'invoice.pdf',
@@ -165,7 +165,7 @@ class MoneyManagementTest extends TestCase
 
     public function test_expense_creation_debits_cash_account(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $account = CashAccount::create(['name' => 'Cash Box', 'type' => 'cash_in_hand', 'opening_balance' => 1000, 'current_balance' => 1000]);
 
         $this->post(route('expenses.store'), [
@@ -181,7 +181,7 @@ class MoneyManagementTest extends TestCase
 
     public function test_asset_creation_debits_cash_account(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $account = CashAccount::create(['name' => 'Bank', 'type' => 'bank', 'opening_balance' => 5000, 'current_balance' => 5000]);
 
         $this->post(route('assets.store'), [
@@ -197,7 +197,7 @@ class MoneyManagementTest extends TestCase
 
     public function test_cash_account_opening_balance_posts_capital_transaction(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
 
         $this->post(route('cash-accounts.store'), [
             'name' => 'Cash Box',

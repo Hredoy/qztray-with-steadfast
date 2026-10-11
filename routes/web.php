@@ -42,7 +42,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::inertia('dev/ui', 'dev/Ui')->name('dev.ui');
     }
     Route::get('dashboard/sales-series', [DashboardController::class, 'salesSeries'])->name('dashboard.sales-series');
-    Route::get('receivables', [\App\Http\Controllers\ReceivableController::class, 'index'])->name('receivables.index');
+    Route::get('receivables', [\App\Http\Controllers\ReceivableController::class, 'index'])->name('receivables.index')->middleware('can:finance.manage');
     Route::post('customers/{customer}/collect', [\App\Http\Controllers\ReceivableController::class, 'collect'])->name('receivables.collect');
     Route::get('customers/{customer}/statement', [\App\Http\Controllers\ReceivableController::class, 'statement'])->name('receivables.statement');
     Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\ReceivableController::class, 'statementPdf'])->name('receivables.statement.pdf');
@@ -72,8 +72,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('reports/{key}', [\App\Http\Controllers\ReportController::class, 'show'])->where('key', '[a-z_]+\.[a-z_]+')->name('reports.show');
     Route::get('reports/{key}/export/{format}', [\App\Http\Controllers\ReportController::class, 'export'])->where('key', '[a-z_]+\.[a-z_]+')->name('reports.export');
     Route::get('customers/segments', \App\Http\Controllers\CustomerSegmentController::class)->name('customers.segments');
-    Route::post('receivables/template', [\App\Http\Controllers\ReceivableController::class, 'saveTemplate'])->name('receivables.template');
-    Route::post('receivables/{customer}/remind', [\App\Http\Controllers\ReceivableController::class, 'remind'])->name('receivables.remind');
+    Route::post('receivables/template', [\App\Http\Controllers\ReceivableController::class, 'saveTemplate'])->name('receivables.template')->middleware('can:finance.manage');
+    Route::post('receivables/{customer}/remind', [\App\Http\Controllers\ReceivableController::class, 'remind'])->name('receivables.remind')->middleware('can:finance.manage');
     Route::get('customers/duplicates', [CustomerController::class, 'duplicates'])->name('customers.duplicates');
     Route::post('customers/merge', [CustomerController::class, 'merge'])->name('customers.merge');
     Route::resource('customers', CustomerController::class);
@@ -181,25 +181,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('admin/purchase-line-fix', [\App\Http\Controllers\PurchaseLineFixController::class, 'index'])->name('purchase-line-fix.index');
     Route::post('admin/purchase-line-fix', [\App\Http\Controllers\PurchaseLineFixController::class, 'apply'])->name('purchase-line-fix.apply');
 
-    Route::resource('expenses', ExpenseController::class)->except(['show']);
+    Route::resource('expenses', ExpenseController::class)->except(['show'])->middleware('can:finance.manage');
     Route::resource('assets', AssetController::class)->except(['show', 'edit']);
 
-    Route::get('cash-accounts', [CashAccountController::class, 'index'])->name('cash-accounts.index');
-    Route::get('cash-accounts/create', [CashAccountController::class, 'create'])->name('cash-accounts.create');
-    Route::post('cash-accounts', [CashAccountController::class, 'store'])->name('cash-accounts.store');
-    Route::post('cash-accounts/{cashAccount}/capital-transactions', [CashAccountController::class, 'storeCapitalTransaction'])->name('cash-accounts.capital-transactions.store');
+    Route::get('cash-accounts', [CashAccountController::class, 'index'])->name('cash-accounts.index')->middleware('can:finance.manage');
+    Route::get('cash-accounts/create', [CashAccountController::class, 'create'])->name('cash-accounts.create')->middleware('can:finance.manage');
+    Route::post('cash-accounts', [CashAccountController::class, 'store'])->name('cash-accounts.store')->middleware('can:finance.manage');
+    Route::post('cash-accounts/{cashAccount}/capital-transactions', [CashAccountController::class, 'storeCapitalTransaction'])->name('cash-accounts.capital-transactions.store')->middleware('can:finance.manage');
 
     Route::get('inventory', [\App\Http\Controllers\InventoryOverviewController::class, 'overview'])->name('inventory.overview');
     Route::get('inventory/movements', [\App\Http\Controllers\InventoryOverviewController::class, 'movements'])->name('inventory.movements');
-    Route::get('inventory/stock-count',[StockCountController::class, 'show'])->name('inventory.stock-count.show');
-    Route::get('inventory/stock-count/template', [StockCountController::class, 'template'])->name('inventory.stock-count.template');
-    Route::post('inventory/stock-count/preview', [StockCountController::class, 'preview'])->name('inventory.stock-count.preview');
-    Route::post('inventory/stock-count/apply', [StockCountController::class, 'apply'])->name('inventory.stock-count.apply');
+    Route::get('inventory/stock-count',[StockCountController::class, 'show'])->name('inventory.stock-count.show')->middleware('can:inventory.manage');
+    Route::get('inventory/stock-count/template', [StockCountController::class, 'template'])->name('inventory.stock-count.template')->middleware('can:inventory.manage');
+    Route::post('inventory/stock-count/preview', [StockCountController::class, 'preview'])->name('inventory.stock-count.preview')->middleware('can:inventory.manage');
+    Route::post('inventory/stock-count/apply', [StockCountController::class, 'apply'])->name('inventory.stock-count.apply')->middleware('can:inventory.manage');
 
-    Route::get('finance/opening-balances', [OpeningBalanceController::class, 'show'])->name('finance.opening-balances.show');
-    Route::get('finance/opening-balances/template', [OpeningBalanceController::class, 'template'])->name('finance.opening-balances.template');
-    Route::post('finance/opening-balances/preview', [OpeningBalanceController::class, 'preview'])->name('finance.opening-balances.preview');
-    Route::post('finance/opening-balances/apply', [OpeningBalanceController::class, 'apply'])->name('finance.opening-balances.apply');
+    Route::get('finance/opening-balances', [OpeningBalanceController::class, 'show'])->name('finance.opening-balances.show')->middleware('can:finance.manage');
+    Route::get('finance/opening-balances/template', [OpeningBalanceController::class, 'template'])->name('finance.opening-balances.template')->middleware('can:finance.manage');
+    Route::post('finance/opening-balances/preview', [OpeningBalanceController::class, 'preview'])->name('finance.opening-balances.preview')->middleware('can:finance.manage');
+    Route::post('finance/opening-balances/apply', [OpeningBalanceController::class, 'apply'])->name('finance.opening-balances.apply')->middleware('can:finance.manage');
 
     Route::get('wholesale-products', [WholesaleController::class, 'index'])->name('wholesale-products.index');
     Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);

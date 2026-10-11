@@ -36,14 +36,14 @@ class OpeningBalancesPageTest extends TestCase
 
     public function test_page_and_template_render(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $this->get(route('finance.opening-balances.show'))->assertOk();
         $this->get(route('finance.opening-balances.template'))->assertOk();
     }
 
     public function test_excel_with_bad_row_shows_error_and_writes_nothing(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $res = $this->post(route('finance.opening-balances.preview'), ['file' => $this->xlsx([['Bank', 'bank', 'abc']])]);
 
         $res->assertSessionHas('preview', fn ($p) => count($p['errors']) === 1 && str_contains($p['errors'][0], 'Accounts row 2'));
@@ -53,7 +53,7 @@ class OpeningBalancesPageTest extends TestCase
 
     public function test_excel_preview_then_apply(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $this->post(route('finance.opening-balances.preview'), ['file' => $this->xlsx([['Bank', 'bank', 0]])])
             ->assertSessionHas('preview', fn ($p) => $p['errors'] === []);
         $p = session('preview');

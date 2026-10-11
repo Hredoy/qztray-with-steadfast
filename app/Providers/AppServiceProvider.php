@@ -32,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
 
         // null (not false) lets normal gates/policies decide for everyone else.
         Gate::before(fn ($user) => $user->isSuperAdmin() ? true : null);
-        foreach (['prices.edit', 'prices.view', 'customers.merge', 'loyalty.adjust', 'reports.view', 'reports.profit', 'pos.use', 'settings.manage', 'roles.manage'] as $p) {
+        foreach (['prices.edit', 'prices.view', 'customers.merge', 'loyalty.adjust', 'reports.view', 'reports.profit', 'pos.use', 'settings.manage', 'roles.manage', 'finance.manage', 'inventory.manage'] as $p) {
             Gate::define($p, fn ($user) => $user->hasPermission($p));
         }
     }

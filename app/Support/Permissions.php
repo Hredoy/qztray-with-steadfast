@@ -17,6 +17,8 @@ class Permissions
         'catalog' => ['prices.view' => 'See price lists and price history', 'prices.edit' => 'Change prices (also lets a sale override a price)'],
         'customers' => ['customers.merge' => 'Merge duplicate customers', 'loyalty.adjust' => 'Adjust a customer’s loyalty points by hand'],
         'reports' => ['reports.view' => 'Open sales, purchase, inventory, customer and courier reports and the dashboard figures', 'reports.profit' => 'See profit, cost, cash and P&L figures'],
+        'finance' => ['finance.manage' => 'Cash accounts, expenses, opening balances, receivables and reminders'],
+        'inventory' => ['inventory.manage' => 'Count stock and apply stock-count adjustments'],
         'settings' => ['settings.manage' => 'Change business settings (tax, loyalty, pre-orders, discount limits, WhatsApp, courier integrations)'],
         'access' => ['roles.manage' => 'Manage users, roles, departments and permissions'],
     ];

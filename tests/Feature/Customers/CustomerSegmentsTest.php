@@ -95,7 +95,7 @@ class CustomerSegmentsTest extends TestCase
             $i->forceFill(['grand_total' => $due, 'due_amount' => $due, 'stock_state' => 'none', 'fulfillment_status' => 'confirmed'])->save();
         }
         DueReminders::saveTemplate('Hi {name}: ৳{due} due ({invoices})');
-        $this->actingAs($this->user());
+        $this->actingAs($this->user('super_admin'));
 
         $r = $this->postJson(route('receivables.remind', $c))->assertOk()->json();
 
@@ -109,7 +109,7 @@ class CustomerSegmentsTest extends TestCase
     public function test_reminder_refused_when_nothing_is_due_and_template_is_validated(): void
     {
         $c = Customer::create(['name' => 'Square', 'phone' => '01712345678']);
-        $this->actingAs($this->user());
+        $this->actingAs($this->user('super_admin'));
 
         $this->postJson(route('receivables.remind', $c))->assertStatus(422);
         $this->assertDatabaseCount('customer_reminders', 0);

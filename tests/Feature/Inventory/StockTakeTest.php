@@ -97,7 +97,7 @@ class StockTakeTest extends TestCase
 
     public function test_page_template_and_excel_round_trip(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $a = $this->variant(10);
         $this->get(route('inventory.stock-count.show'))->assertOk();
         $this->get(route('inventory.stock-count.template'))->assertOk();
@@ -115,7 +115,7 @@ class StockTakeTest extends TestCase
 
     public function test_bad_rows_reported_and_nothing_written(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $a = $this->variant(10);
         $this->post(route('inventory.stock-count.preview'), ['file' => $this->xlsx([[$a->id, 3], [999, 1], [$a->id, 2], [$a->id + 0, 'x.5']])])
             ->assertSessionHas('preview', fn ($p) => count($p['errors']) === 3);
@@ -127,7 +127,7 @@ class StockTakeTest extends TestCase
 
     public function test_apply_rejects_bad_payload(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($this->superAdmin());
         $a = $this->variant(2);
         $this->post(route('inventory.stock-count.apply'), ['counts' => [$a->id => -1]])->assertSessionHasErrors('counts.'.$a->id);
         $this->post(route('inventory.stock-count.apply'), ['counts' => [9999 => 1]])->assertStatus(422);
@@ -140,7 +140,7 @@ class StockTakeTest extends TestCase
         $empty = ProductVariant::factory()->create(['is_active' => false]);
         $active = ProductVariant::factory()->create();
 
-        $page = $this->actingAs(User::factory()->create())->get(route('inventory.stock-count.show'));
+        $page = $this->actingAs($this->superAdmin())->get(route('inventory.stock-count.show'));
         $ids = collect($page->viewData('page')['props']['variants'])->pluck('id')->all();
         $this->assertContains($stocked->id, $ids);
         $this->assertContains($active->id, $ids);

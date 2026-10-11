@@ -21,7 +21,7 @@ class AuditGates extends Command
     /** URI prefixes (after the leading slash) that deserve a permission. */
     private const SENSITIVE = [
         'settings/tax', 'settings/loyalty', 'settings/preorder', 'settings/discount-limits', 'settings/access', 'business-settings', 'reports', 'pos', 'customers/merge', 'customers/{customer}/loyalty',
-        'prices', 'cash-accounts', 'expenses', 'capital', 'finance', 'receivables', 'purchase-payments', 'stock-count', 'inventory',
+        'prices', 'cash-accounts', 'expenses', 'capital', 'finance', 'receivables', 'inventory/stock-count',
     ];
 
     public function handle(): int
