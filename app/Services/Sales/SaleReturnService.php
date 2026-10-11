@@ -5,6 +5,7 @@ namespace App\Services\Sales;
 use App\Models\CashAccount;
 use App\Models\CashLedgerEntry;
 use App\Models\Customer;
+use App\Models\CustomerLedgerEntry;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\SaleReturn;
@@ -12,6 +13,7 @@ use App\Models\SaleReturnItem;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\CashLedgerService;
+use App\Services\CustomerLedgerService;
 use App\Services\IdGenerateService;
 use App\Services\InventoryService;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +32,7 @@ class SaleReturnService
         private IdGenerateService $ids,
         private InvoiceFulfillment $fulfillment,
         private SaleCreator $sales,
+        private CustomerLedgerService $customerLedger,
     ) {}
 
     /** Units of this invoice line still returnable (sold - already returned, restocked or damaged). */
@@ -99,6 +102,7 @@ class SaleReturnService
 
             $return->update(['total' => $total, 'refund_amount' => $refund, 'cash_account_id' => $account?->id]);
             $this->payOut($invoice, $return, $method, $refund, $account);
+            $this->postCustomerLedger($invoice, $return, $method, $total, $refund);
             $invoice->events()->create([
                 'type' => 'return', 'to_state' => $invoice->fulfillment_status, 'user_id' => $user?->id ?? auth()->id(),
                 'payload' => ['return' => $return->number, 'total' => $total, 'refund' => $refund, 'method' => $method, 'refund_only' => $refundOnly],
@@ -221,6 +225,23 @@ class SaleReturnService
         }
         if ($return->refund_method === 'exchange') { // surplus of an exchange: remember where it went
             $return->update(['cash_account_id' => $account?->id]);
+        }
+    }
+
+    /**
+     * Mirror the return on the customer ledger: the returned value reduces what they owe, a cash refund pays money out
+     * (customer-credit refunds just leave the negative balance). Skipped when the invoice was never posted to the ledger
+     * (legacy invoices), otherwise the return would create credit out of nothing.
+     */
+    private function postCustomerLedger(Invoice $invoice, SaleReturn $return, string $method, float $total, float $refund): void
+    {
+        $customer = $invoice->customer;
+        if (! $customer || $total <= 0 || ! CustomerLedgerEntry::where('customer_id', $customer->id)->where('type', 'sale')->where('ref_type', 'invoice')->where('ref_id', $invoice->id)->exists()) {
+            return;
+        }
+        $this->customerLedger->postReturn($customer, $total, 'sale_return', $return->id, $return->number);
+        if ($method === 'cash_account' && $refund > 0) {
+            $this->customerLedger->post($customer, 'adjustment', $refund, 0, 'sale_return', $return->id, $return->number.' refund');
         }
     }
 }

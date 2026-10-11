@@ -231,4 +231,41 @@ class SaleReturnTest extends TestCase
         $this->get(route('sale-returns.show', $r))->assertOk();
         $this->get(route('sale-returns.pdf', $r))->assertOk()->assertHeader('content-type', 'application/pdf');
     }
+
+    public function test_return_posts_to_customer_ledger_and_cash_refund_pays_out(): void
+    {
+        $c = Customer::create(['name' => 'Rina', 'phone' => '01700000001', 'address' => 'x']);
+        $v = $this->variant();
+        $inv = $this->delivered($v, 4, 400, $c); // owes 0 after paying 400
+        $ledger = app(\App\Services\CustomerLedgerService::class);
+        $this->assertEquals(0.0, $ledger->balance($c));
+
+        $item = $inv->items()->first();
+        $this->svc()->create($inv, [$item->id => ['qty' => 1]], 'wrong size', 'cash_account', null, $this->acc->id);
+
+        // return credit -100, cash refund of 100 paid out (+100) => net 0 again
+        $this->assertEquals(0.0, $ledger->balance($c->fresh()));
+        $this->assertDatabaseHas('customer_ledger', ['customer_id' => $c->id, 'type' => 'return']);
+    }
+
+    public function test_customer_credit_refund_leaves_negative_ledger_balance(): void
+    {
+        $c = Customer::create(['name' => 'Rina', 'phone' => '01700000002', 'address' => 'x']);
+        $v = $this->variant();
+        $inv = $this->delivered($v, 4, 400, $c);
+        $item = $inv->items()->first();
+        $this->svc()->create($inv, [$item->id => ['qty' => 1]], 'wrong size', 'customer_credit');
+
+        $this->assertEquals(-100.0, app(\App\Services\CustomerLedgerService::class)->balance($c->fresh()));
+    }
+
+    public function test_legacy_invoice_return_does_not_touch_customer_ledger(): void
+    {
+        $c = Customer::create(['name' => 'Old', 'phone' => '01700000003', 'address' => 'x']);
+        $inv = Invoice::create(['invoice_id' => 'L2', 'name' => 'A', 'phone' => '017', 'address' => 'D', 'cod' => 0, 'total' => 500, 'customer_id' => $c->id]);
+        $inv->forceFill(['stock_state' => 'legacy', 'fulfillment_status' => 'delivered', 'grand_total' => 500, 'paid_amount' => 500, 'payment_status' => 'paid'])->save();
+        $this->svc()->create($inv, [], 'refund only', 'none', null, null, 100);
+
+        $this->assertDatabaseMissing('customer_ledger', ['customer_id' => $c->id]);
+    }
 }
