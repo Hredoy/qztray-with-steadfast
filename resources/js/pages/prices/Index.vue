@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { computed, h, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -24,6 +24,7 @@ const props = defineProps<{
     categories: Named[]; brands: Named[]; preview: Preview | null; roundings: string[];
 }>();
 const { t } = useI18n();
+const canEdit = computed(() => !!(usePage().props as any).can?.prices_edit);
 
 const chips = computed<FilterChip[]>(() => [
     { key: 'zero', label: t('prices.zero'), options: [{ value: '1', label: t('prices.zeroChip', { n: props.zeroCount }) }] },
@@ -39,12 +40,14 @@ function save(row: Row, list: PList, e: Event) {
 }
 
 const columns = computed<ColumnDef<Row>[]>(() => [
-    { id: 'name', header: t('prices.variant'), cell: ({ row }) => h('div', [h('div', row.original.name), h('div', { class: 'text-muted-foreground text-xs' }, row.original.sku ?? '')]) },
+    { id: 'name', header: t('prices.variant'), cell: ({ row }) => h('div', [h('div', row.original.name), h('div', { class: 'text-muted-foreground text-xs' }, row.original.sku ?? ''),
+        h(Link, { href: route('prices.history', { variant: row.original.id }), class: 'text-xs underline' }, () => t('prices.hist.viewHistory'))]) },
     ...props.lists.map((l): ColumnDef<Row> => ({
         id: `list_${l.id}`, header: l.name,
         cell: ({ row }) => {
             const v = row.original.prices[l.id];
             const bad = !v || v <= 0;
+            if (!canEdit.value) return v ? h(MoneyText, { amount: v }) : h('span', { class: 'text-muted-foreground' }, '—');
             return h('div', { class: 'flex items-center gap-2' }, [
                 h(Input, {
                     type: 'number', step: '0.01', min: 0, defaultValue: v ?? '', placeholder: '—', class: ['h-9 w-28', bad ? 'border-destructive bg-destructive/10' : ''],
@@ -77,14 +80,16 @@ const sel = 'bg-background h-9 rounded-md border px-2 text-sm';
         <div class="flex flex-1 flex-col gap-4 p-4">
             <PageHeader :title="t('prices.title')" :description="t('prices.description')">
                 <template #actions>
+                    <Button as="a" variant="outline" :href="route('prices.history')">{{ t('prices.hist.history') }}</Button>
                     <Button as="a" variant="outline" :href="route('prices.export')">{{ t('prices.export') }}</Button>
-                    <label class="text-sm"><span class="sr-only">{{ t('prices.import') }}</span>
+                    <label v-if="canEdit" class="text-sm"><span class="sr-only">{{ t('prices.import') }}</span>
                         <Input type="file" accept=".xlsx" :aria-label="t('prices.import')" @change="upload" />
                     </label>
                 </template>
             </PageHeader>
 
-            <FormSection v-if="preview" :title="t('prices.importPreview')">
+            <p v-if="!canEdit" class="text-muted-foreground text-sm" role="status">{{ t('prices.hist.readOnly') }}</p>
+            <FormSection v-if="preview && canEdit" :title="t('prices.importPreview')">
                 <ul v-if="preview.errors.length" class="text-destructive list-disc pl-5 text-sm" role="alert">
                     <li v-for="(e, i) in preview.errors" :key="i">{{ e }}</li>
                 </ul>
@@ -92,7 +97,7 @@ const sel = 'bg-background h-9 rounded-md border px-2 text-sm';
                 <div><Button :disabled="!!preview.errors.length || !preview.count" @click="applyImport">{{ t('prices.applyImport') }}</Button></div>
             </FormSection>
 
-            <FormSection :title="t('prices.copyTitle')">
+            <FormSection v-if="canEdit" :title="t('prices.copyTitle')">
                 <div class="flex flex-wrap items-end gap-3">
                     <label class="grid gap-1 text-sm">{{ t('prices.from') }}
                         <select v-model="copy.from" :class="sel"><option v-for="l in lists" :key="l.id" :value="l.id">{{ l.name }}</option></select></label>

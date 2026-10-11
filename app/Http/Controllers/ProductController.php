@@ -12,6 +12,7 @@ use App\Models\Unit;
 use App\Services\ProductVariantSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -50,7 +51,7 @@ class ProductController extends Controller
                 'stock'        => $v->stock,
                 'is_active'    => (bool) $v->is_active,
                 'label'        => $v->variant_name
-                    ? "{$v->product->name} — {$v->variant_name}"
+                    ? "{$v->product->name} â€” {$v->variant_name}"
                     : $v->product->name,
             ]);
 
@@ -196,6 +197,11 @@ class ProductController extends Controller
                 ->get(['product_variant_id', 'warehouses.name as warehouse', 'on_hand', 'reserved', 'damaged']),
             'movements' => DB::table('stock_movements')->whereIn('product_variant_id', $product->variants->pluck('id'))
                 ->latest('id')->limit(20)->get(['id', 'product_variant_id', 'type', 'qty', 'on_hand_after', 'reason', 'created_at']),
+            'priceMatrix' => Gate::allows('prices.view') ? [
+                'lists' => \App\Models\PriceList::orderBy('id')->get(['id', 'name']),
+                'prices' => \App\Models\VariantPrice::whereIn('product_variant_id', $product->variants->pluck('id'))->where('min_qty', 1)
+                    ->get(['product_variant_id', 'price_list_id', 'price']),
+            ] : null,
             'costHistory' => DB::table('variant_cost_history as h')
                 ->join('product_variants as v', 'v.id', '=', 'h.product_variant_id')
                 ->leftJoin('users as u', 'u.id', '=', 'h.user_id')

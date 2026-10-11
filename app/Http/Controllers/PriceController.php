@@ -11,6 +11,8 @@ use App\Services\Pricing\BulkPriceService;
 use App\Services\Pricing\VariantPriceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
 class PriceController extends Controller
@@ -28,6 +30,7 @@ class PriceController extends Controller
 
     public function index(Request $request)
     {
+        Gate::authorize('prices.view');
         $lists = PriceList::orderBy('id')->get(['id', 'code', 'name']);
         $q = ProductVariant::query()->with('product:id,name')->join('products', 'products.id', '=', 'product_variants.product_id')
             ->select('product_variants.*')->orderBy('products.name')->orderBy('product_variants.id');
@@ -63,6 +66,7 @@ class PriceController extends Controller
 
     public function update(Request $request, VariantPriceService $prices)
     {
+        Gate::authorize('prices.edit');
         $d = $request->validate([
             'variant_id' => ['required', 'exists:product_variants,id'], 'list_id' => ['required', 'exists:price_lists,id'],
             'price' => ['required', 'numeric', 'min:0', 'max:999999999999'],
@@ -74,6 +78,7 @@ class PriceController extends Controller
 
     public function copy(Request $request, BulkPriceService $bulk)
     {
+        Gate::authorize('prices.edit');
         $d = $request->validate([
             'from' => ['required', 'exists:price_lists,id', 'different:to'], 'to' => ['required', 'exists:price_lists,id'],
             'percent' => ['required', 'numeric', 'between:-100,1000'], 'rounding' => ['required', 'in:'.implode(',', BulkPriceService::ROUNDINGS)],
@@ -85,6 +90,7 @@ class PriceController extends Controller
 
     public function export(BulkPriceService $bulk)
     {
+        Gate::authorize('prices.view');
         $path = tempnam(sys_get_temp_dir(), 'pr').'.xlsx';
         $bulk->export($path);
 
@@ -94,6 +100,7 @@ class PriceController extends Controller
     /** Never writes. */
     public function importPreview(Request $request, BulkPriceService $bulk)
     {
+        Gate::authorize('prices.edit');
         $request->validate(['file' => ['required', 'file', 'mimes:xlsx', 'max:5120']]);
         try {
             $r = $bulk->parse($request->file('file')->getRealPath());
@@ -106,6 +113,7 @@ class PriceController extends Controller
 
     public function importApply(Request $request, BulkPriceService $bulk)
     {
+        Gate::authorize('prices.edit');
         $d = $request->validate([
             'changes' => ['required', 'array', 'min:1', 'max:20000'],
             'changes.*.variant_id' => ['required', 'exists:product_variants,id'], 'changes.*.list_id' => ['required', 'exists:price_lists,id'],
@@ -114,5 +122,30 @@ class PriceController extends Controller
         $n = $bulk->applyChanges($d['changes']);
 
         return redirect()->route('prices.index')->with('success', __(':n prices imported.', ['n' => $n]));
+    }
+
+    public function history(Request $request)
+    {
+        Gate::authorize('prices.view');
+        $q = DB::table('price_changes as c')
+            ->join('product_variants as v', 'v.id', '=', 'c.product_variant_id')
+            ->join('products as p', 'p.id', '=', 'v.product_id')
+            ->join('price_lists as l', 'l.id', '=', 'c.price_list_id')
+            ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
+            ->when($request->filled('variant'), fn ($w) => $w->where('c.product_variant_id', $request->integer('variant')))
+            ->when($request->filled('list'), fn ($w) => $w->where('c.price_list_id', $request->integer('list')))
+            ->when($request->filled('source'), fn ($w) => $w->where('c.source', $request->query('source')))
+            ->when($request->filled('from'), fn ($w) => $w->where('c.created_at', '>=', $request->date('from')->startOfDay()))
+            ->when($request->filled('to'), fn ($w) => $w->where('c.created_at', '<=', $request->date('to')->endOfDay()))
+            ->orderByDesc('c.id')
+            ->select('c.id', 'c.old_price', 'c.new_price', 'c.source', 'c.created_at', 'l.name as list', 'u.name as user', 'v.id as variant_id', 'v.sku', 'v.variant_name', 'p.name as product');
+
+        return Inertia::render('prices/History', [
+            'changes' => $q->paginate(25)->withQueryString(),
+            'filters' => $request->only('variant', 'list', 'source', 'from', 'to'),
+            'lists' => PriceList::orderBy('id')->get(['id', 'name']),
+            'variants' => ProductVariant::join('products', 'products.id', '=', 'product_variants.product_id')
+                ->orderBy('products.name')->limit(500)->get(['product_variants.id', 'product_variants.sku', 'product_variants.variant_name', 'products.name as product']),
+        ]);
     }
 }

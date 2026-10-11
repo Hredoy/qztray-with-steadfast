@@ -67,6 +67,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('prices', [\App\Http\Controllers\PriceController::class, 'index'])->name('prices.index');
     Route::post('prices', [\App\Http\Controllers\PriceController::class, 'update'])->name('prices.update');
     Route::post('prices/copy', [\App\Http\Controllers\PriceController::class, 'copy'])->name('prices.copy');
+    Route::get('prices/history', [\App\Http\Controllers\PriceController::class, 'history'])->name('prices.history');
     Route::get('prices/export', [\App\Http\Controllers\PriceController::class, 'export'])->name('prices.export');
     Route::post('prices/import/preview', [\App\Http\Controllers\PriceController::class, 'importPreview'])->name('prices.import.preview');
     Route::post('prices/import/apply', [\App\Http\Controllers\PriceController::class, 'importApply'])->name('prices.import.apply');

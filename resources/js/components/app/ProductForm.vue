@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import CostField from '@/components/app/CostField.vue';
@@ -21,6 +21,8 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const pm = computed(() => usePage<any>().props.priceMatrix as { lists: Named[]; prices: { product_variant_id: number; price_list_id: number; price: string }[] } | null);
+const priceOf = (vid: number, lid: number) => pm.value?.prices.find((x) => x.product_variant_id === vid && x.price_list_id === lid)?.price;
 const p = props.product;
 const form = reactive({
     name: p?.name ?? '',
@@ -224,7 +226,25 @@ const err = (k: string) => errors.value[k];
             </template>
         </TabsContent>
 
-        <TabsContent value="pricing" class="mt-4 text-sm text-muted-foreground">{{ t('products.pricingSoon') }}</TabsContent>
+        <TabsContent value="pricing" class="mt-4 space-y-3 text-sm">
+            <p v-if="!pm || !p" class="text-muted-foreground">{{ t('products.pricingSoon') }}</p>
+            <template v-else>
+                <p class="text-muted-foreground">{{ t('prices.hist.productPricing') }}</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead><tr class="text-left"><th class="p-1.5">{{ t('prices.variant') }}</th><th v-for="l in pm.lists" :key="l.id" class="p-1.5">{{ l.name }}</th><th /></tr></thead>
+                        <tbody>
+                            <tr v-for="v in p.variants" :key="v.id" class="border-t">
+                                <td class="p-1.5">{{ v.variant_name ?? t('products.defaultVariant') }}</td>
+                                <td v-for="l in pm.lists" :key="l.id" class="p-1.5">{{ priceOf(v.id, l.id) ?? '—' }}</td>
+                                <td class="p-1.5"><Link :href="route('prices.history', { variant: v.id })" class="underline">{{ t('prices.hist.viewHistory') }}</Link></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <Link :href="route('prices.index', { search: p.name })" class="underline">{{ t('prices.hist.openPrices') }}</Link>
+            </template>
+        </TabsContent>
 
         <TabsContent v-if="p" value="inventory" class="mt-4 space-y-4">
             <table class="w-full text-sm">

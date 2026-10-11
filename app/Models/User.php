@@ -45,6 +45,19 @@ class User extends Authenticatable
         return $this->belongsToMany(Role::class);
     }
 
+    private ?array $permissionNames = null;
+
+    /** One query per request per user; '*' (super_admin) grants everything. */
+    public function hasPermission(string $name): bool
+    {
+        $this->permissionNames ??= \Illuminate\Support\Facades\DB::table('permissions')
+            ->join('permission_role', 'permission_role.permission_id', '=', 'permissions.id')
+            ->join('role_user', 'role_user.role_id', '=', 'permission_role.role_id')
+            ->where('role_user.user_id', $this->id)->pluck('permissions.name')->all();
+
+        return in_array('*', $this->permissionNames, true) || in_array($name, $this->permissionNames, true);
+    }
+
     public function isSuperAdmin(): bool
     {
         return $this->roles()->where('name', 'super_admin')->exists();

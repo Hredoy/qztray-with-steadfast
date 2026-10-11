@@ -29,7 +29,9 @@ class BulkPriceEditorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->actingAs(User::factory()->create());
+        $admin = User::factory()->create();
+        $admin->roles()->attach(\App\Models\Role::where('name', 'super_admin')->first());
+        $this->actingAs($admin);
         $p = Product::create(['name' => 'P']);
         $this->v1 = $p->variants()->create(['sku' => 'A', 'sale_price' => 100, 'stock' => 0, 'cost_price' => 0]);
         $this->v2 = $p->variants()->create(['sku' => 'B', 'sale_price' => 0, 'stock' => 0, 'cost_price' => 0]);

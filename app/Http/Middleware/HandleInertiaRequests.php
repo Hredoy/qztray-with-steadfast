@@ -46,6 +46,10 @@ class HandleInertiaRequests extends Middleware
             'locale' => app()->getLocale(),
             'availableLocales' => ['en' => 'English', 'bn' => 'বাংলা'],
             'flags' => Feature::all(),
+            'can' => [
+                'prices_view' => (bool) $request->user()?->can('prices.view'),
+                'prices_edit' => (bool) $request->user()?->can('prices.edit'),
+            ],
             // Lazy: only queried when the stock-count flag is on; true until a stock take is applied.
             'stockUnverified' => fn () => Feature::on('stock_count') && ! StockTake::where('status', 'applied')->exists(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
