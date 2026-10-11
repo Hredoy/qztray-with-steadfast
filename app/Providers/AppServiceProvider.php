@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -28,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->applyIntegrationCredentials();
+
+        // null (not false) lets normal gates/policies decide for everyone else.
+        Gate::before(fn ($user) => $user->isSuperAdmin() ? true : null);
     }
 
     /**
