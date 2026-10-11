@@ -1,0 +1,59 @@
+{
+    "title": "Reports",
+    "description": "Sales, profit, purchasing, stock, customers, finance and more. Every report exports to CSV and PDF.",
+    "all": "All reports",
+    "empty": "No data for this period",
+    "emptyHint": "Try a wider date range or clear the search.",
+    "noAccess": "No reports are available to your role.",
+    "total": "Total",
+    "from": "From",
+    "to": "To",
+    "search": "Search",
+    "run": "Run",
+    "asOfNow": "As of now",
+    "presets": {
+        "label": "Quick ranges",
+        "today": "Today",
+        "7d": "Last 7 days",
+        "30d": "Last 30 days",
+        "month": "This month",
+        "lastMonth": "Last month"
+    },
+    "groups": {
+        "sales": "Sales",
+        "profit": "Profit",
+        "purchase": "Purchasing",
+        "inventory": "Inventory",
+        "customer": "Customers",
+        "finance": "Finance",
+        "courier": "Couriers",
+        "preorder": "Pre-orders"
+    },
+    "titles": {
+        "sales_by_day": "Sales by day",
+        "sales_by_product": "Sales by product",
+        "sales_by_customer": "Sales by customer"
+    },
+    "hints": {
+        "sales_by_day": "Orders, discounts, tax, delivery and totals per day.",
+        "sales_by_product": "Units and revenue per product from invoice lines.",
+        "sales_by_customer": "Who bought the most in the period."
+    },
+    "cols": {
+        "day": "Day",
+        "orders": "Orders",
+        "discount": "Discounts",
+        "tax": "Tax",
+        "delivery": "Delivery",
+        "total": "Total",
+        "average": "Average order",
+        "name": "Name",
+        "sku": "SKU",
+        "qty": "Units",
+        "revenue": "Revenue",
+        "phone": "Phone",
+        "last_order": "Last order"
+    },
+    "filters": {},
+    "options": {}
+}
