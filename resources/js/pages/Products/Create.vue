@@ -3,6 +3,7 @@ import { Head, Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
 import { ref } from "vue";
+import BarcodeInput from "@/components/BarcodeInput.vue";
 import axios from "axios";
 
 const props = defineProps<{ categories: { id: number; name: string }[] }>();
@@ -84,7 +85,7 @@ function submit(force = false) {
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium">SKU</label>
-                        <input v-model="form.sku" class="w-full rounded-lg border p-2" />
+                        <BarcodeInput v-model="form.sku" />
                         <div v-if="form.errors.sku" class="mt-1 text-sm text-red-600">{{ form.errors.sku }}</div>
                     </div>
 

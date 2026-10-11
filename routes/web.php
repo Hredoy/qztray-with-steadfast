@@ -11,6 +11,7 @@ use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderNoteController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\PurchaseImportController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\WholesaleController;
@@ -39,6 +40,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('order-notes.convert');
     Route::resource('invoices', InvoiceController::class);
     Route::get('products', [ProductController::class, 'index'])->name('products.index');
+    Route::get('products/lookup', ProductLookupController::class)->name('products.lookup');
     Route::get('products/search', [ProductController::class, 'search'])->name('products.search');
     Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
     Route::post('products', [ProductController::class, 'store'])->name('products.store');

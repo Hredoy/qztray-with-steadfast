@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
-import BarcodeScanner from '@/components/BarcodeScanner.vue';
+import BarcodeInput from '@/components/BarcodeInput.vue';
 import type { BreadcrumbItem } from '@/types';
 import { ref, computed } from 'vue';
 
@@ -95,21 +95,6 @@ function recalcTotal(item: ImportItem) {
 
 const confirming = ref(false);
 const error = ref('');
-
-// Barcode scanner state
-const scannerOpen = ref(false);
-let scanTarget: ImportItem | null = null;
-
-function openScanner(item: ImportItem) {
-    scanTarget = item;
-    scannerOpen.value = true;
-}
-
-function onScanned(value: string) {
-    if (scanTarget) scanTarget.sku = value;
-    scannerOpen.value = false;
-    scanTarget = null;
-}
 
 function confirm() {
     confirming.value = true;
@@ -254,26 +239,12 @@ function confirm() {
                                 />
                             </td>
                             <td class="p-2">
-                                <div class="flex items-center gap-1">
-                                    <input
-                                        v-model="item.sku"
-                                        :disabled="purchaseImport.status === 'confirmed'"
-                                        placeholder="SKU"
-                                        class="w-24 rounded border px-2 py-1 text-sm disabled:bg-transparent disabled:border-transparent"
-                                    />
-                                    <button
-                                        v-if="purchaseImport.status !== 'confirmed'"
-                                        type="button"
-                                        title="Scan barcode"
-                                        class="flex items-center justify-center rounded border p-1 hover:bg-gray-100 dark:hover:bg-gray-700 active:scale-95"
-                                        @click="openScanner(item)"
-                                    >
-                                        <svg class="h-4 w-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M10 8v8M13 8v5M16 8v8"/>
-                                        </svg>
-                                    </button>
-                                </div>
+                                <BarcodeInput
+                                    v-model="item.sku"
+                                    :disabled="purchaseImport.status === 'confirmed'"
+                                    placeholder="SKU"
+                                    class="w-36"
+                                />
                             </td>
                             <td class="p-2 text-right">
                                 <input
@@ -374,10 +345,4 @@ function confirm() {
             </div>
         </div>
     </AppLayout>
-
-    <BarcodeScanner
-        :is-open="scannerOpen"
-        @scanned="onScanned"
-        @close="scannerOpen = false"
-    />
 </template>
