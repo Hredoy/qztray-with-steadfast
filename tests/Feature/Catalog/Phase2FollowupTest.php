@@ -70,4 +70,39 @@ class Phase2FollowupTest extends TestCase
         $this->withToken('tok')->getJson('/api/mobile/products')->assertJsonPath('data.0.variants.0.is_active', false);
         $this->withToken('tok')->getJson('/api/mobile/products/lookup?code=OLD')->assertJsonPath('0.is_active', false);
     }
+
+    private function pendingHat(): array
+    {
+        $v = ProductVariant::create(['product_id' => Product::create(['name' => 'Hat'])->id, 'stock' => 10, 'avg_cost' => 40, 'last_cost' => 40, 'cost_price' => 40]);
+        $pi = \App\Models\PurchaseImport::create(['original_filename' => 'x.pdf', 'status' => 'pending']);
+        $item = $pi->items()->create(['product_name' => 'Hat', 'quantity' => 10, 'unit_cost' => 50, 'total_cost' => 500]);
+        \App\Models\PurchaseCost::create(['purchase_import_id' => $pi->id, 'type' => 'freight', 'amount' => 100]);
+
+        return [$v, $pi, [['id' => $item->id, 'product_name' => 'Hat', 'quantity' => 10, 'unit_cost' => 50, 'total_cost' => 500]]];
+    }
+
+    public function test_web_confirm_one_history_row_with_weighted_landed_avg(): void
+    {
+        [$v, $pi, $items] = $this->pendingHat();
+        $this->actingAs(\App\Models\User::factory()->create())->post(route('purchase-imports.confirm', $pi), ['items' => $items])->assertRedirect();
+
+        $v->refresh();
+        $this->assertCount(1, $v->costHistory);
+        $this->assertEquals(60, (float) $v->last_cost); // 50 + 100/10
+        $this->assertEquals(50, (float) $v->avg_cost); // (40*10 + 60*10) / 20 on pre-receipt stock
+        $this->assertSame(20, (int) $v->stock);
+    }
+
+    public function test_mobile_confirm_ignores_landed_costs_single_row(): void
+    {
+        [$v, $pi, $items] = $this->pendingHat();
+        $u = \App\Models\User::factory()->create();
+        \App\Models\ApiToken::create(['user_id' => $u->id, 'name' => 't', 'token_hash' => hash('sha256', 'tok')]);
+        $this->withToken('tok')->postJson("/api/mobile/purchase-imports/{$pi->id}/confirm", ['items' => $items])->assertOk();
+
+        $v->refresh();
+        $this->assertCount(1, $v->costHistory);
+        $this->assertEquals(50, (float) $v->last_cost); // documented: no landed share on mobile
+        $this->assertEquals(45, (float) $v->avg_cost);
+    }
 }

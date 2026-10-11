@@ -127,6 +127,8 @@ class PurchaseImportApiController extends Controller
                     (float) $itemData['unit_cost']
                 );
 
+                // Behaviour kept: mobile confirm records the plain unit cost (no landed-cost share; extra costs
+                // are only added/applied from the web UI via applyLandedCosts after confirm). One history row.
                 app(CostService::class)->setLastCost($variant, (float) $itemData['unit_cost'], 'purchase', $purchaseImport, $request->user(), (int) $itemData['quantity']);
                 $variant->increment('stock', (int) $itemData['quantity']);
 

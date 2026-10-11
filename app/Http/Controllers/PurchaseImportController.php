@@ -179,6 +179,7 @@ class PurchaseImportController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $purchaseImport) {
+            $received = [];
             foreach ($request->items as $itemData) {
                 // Negative ID = new row added manually in the UI
                 if ($itemData['id'] < 0) {
@@ -219,22 +220,23 @@ class PurchaseImportController extends Controller
                     (float) $itemData['unit_cost']
                 );
 
-                // Cost history first: avg_cost weights against stock BEFORE this receipt
-                app(CostService::class)->setLastCost($variant, (float) $itemData['unit_cost'], 'purchase', $purchaseImport, $request->user(), (int) $itemData['quantity']);
-
-                // Update stock
-                $variant->increment('stock', (int) $itemData['quantity']);
-
                 // Link item to product/variant
                 $importItem->update([
                     'product_id' => $product->id,
                     'product_variant_id' => $variant->id,
                 ]);
+                $received[] = [$importItem, $variant];
             } // end foreach item
 
-            $purchaseImport->update(['status' => 'confirmed']);
+            // ONE cost-history row per item: landed cost (unit + extra-cost share), weighted against
+            // stock BEFORE this receipt, so stock is incremented only after the cost is written.
+            $landed = $purchaseImport->landedUnitCosts();
+            foreach ($received as [$importItem, $variant]) {
+                app(CostService::class)->setLastCost($variant, $landed[$importItem->id], 'purchase', $purchaseImport, $request->user(), (int) $importItem->quantity);
+                $variant->increment('stock', (int) $importItem->quantity);
+            }
 
-            $purchaseImport->applyLandedCosts();
+            $purchaseImport->update(['status' => 'confirmed']);
         });
 
         return redirect()->route('purchase-imports.index')

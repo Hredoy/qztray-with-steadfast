@@ -48,7 +48,8 @@ class Phase2RegressionTest extends TestCase
         $v = ProductVariant::firstOrFail();
         $this->assertSame(10, (int) $v->stock);
         $this->assertEquals(60, (float) $v->last_cost); // 50 + 100 freight / 10
-        $this->assertSame(['purchase', 'purchase'], $v->costHistory()->orderBy('id')->pluck('source')->all());
+        $this->assertSame(['purchase'], $v->costHistory()->pluck('source')->all()); // single row, landed cost
+        $this->assertEquals(60, (float) $v->costHistory()->first()->new_cost);
     }
 
     public function test_excel_apply_writes_import_cost_history_only_when_cost_changes(): void
