@@ -98,6 +98,12 @@ class CustomerController extends Controller
 
         return Inertia::render('customers/Show', [
             'customer' => $customer,
+            'segment' => app(\App\Services\Customers\CustomerSegments::class)->for($customer),
+            'orders' => $customer->invoices()->latest('id')->limit(50)->get(['id', 'invoice_id', 'sale_type', 'fulfillment_status', 'payment_status', 'grand_total', 'paid_amount', 'due_amount', 'created_at']),
+            'ledger' => $customer->ledger()->latest('id')->limit(50)->get(['id', 'type', 'debit', 'credit', 'balance_after', 'note', 'created_at']),
+            'returns' => \App\Models\SaleReturn::where('customer_id', $customer->id)->with('invoice:id,invoice_id')->latest('id')->limit(50)->get()
+                ->map(fn ($r) => ['id' => $r->id, 'number' => $r->number, 'invoice' => $r->invoice ? ['id' => $r->invoice->id, 'number' => $r->invoice->invoice_id] : null,
+                    'total' => (float) $r->total, 'refund_amount' => (float) $r->refund_amount, 'refund_method' => $r->refund_method, 'created_at' => $r->created_at?->toDateTimeString()]),
             'ledgerBalance' => app(\App\Services\CustomerLedgerService::class)->balance($customer),
             'cashAccounts' => \App\Models\CashAccount::orderBy('name')->get(['id', 'name']),
             'totals' => [
