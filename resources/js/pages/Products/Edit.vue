@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
 import { ref } from "vue";
+import BarcodeInput from "@/components/BarcodeInput.vue";
 
 const props = defineProps<{
     product: any;
@@ -71,7 +72,7 @@ function submitAdjustment(variantId: number) {
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium">SKU</label>
-                        <input v-model="form.sku" class="w-full rounded-lg border p-2" />
+                        <BarcodeInput v-model="form.sku" />
                         <div v-if="form.errors.sku" class="mt-1 text-sm text-red-600">{{ form.errors.sku }}</div>
                     </div>
                     <div>

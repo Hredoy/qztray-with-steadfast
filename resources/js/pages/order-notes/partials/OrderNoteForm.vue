@@ -1,11 +1,30 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
-import ProductPicker from "@/components/ProductPicker.vue";
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import ProductSelect, { type LookupVariant } from "@/components/ProductSelect.vue";
 
+const { t } = useI18n();
 const props = defineProps<{
     form: any;
     customers: any[];
 }>();
+
+interface Line extends LookupVariant { qty: number; unit: number }
+const lines = ref<Line[]>([]);
+
+function addLine(v: LookupVariant) {
+    const hit = lines.value.find((l) => l.variant_id === v.variant_id);
+    if (hit) hit.qty++;
+    else lines.value.push({ ...v, qty: 1, unit: v.price });
+}
+
+// cart -> product_list text (the stored field stays free text)
+watch(lines, (ls) => {
+    if (!ls.length) return;
+    const text = ls.map((l) => `${l.variant_name ? `${l.name} (${l.variant_name})` : l.name} × ${l.qty} = ৳${l.qty * l.unit}`);
+    text.push('', `মোট: ৳${ls.reduce((s, l) => s + l.qty * l.unit, 0)}`);
+    props.form.product_list = text.join('\n');
+}, { deep: true });
 
 const total = computed(() => Number(props.form.paid || 0) + Number(props.form.due || 0));
 
@@ -59,7 +78,14 @@ watch(
 
         <div class="md:col-span-2">
             <label class="mb-1 block text-sm font-medium">Product List</label>
-            <ProductPicker v-model="form.product_list" />
+            <ProductSelect mode="sale" allow-preorder @select="addLine" />
+            <div v-for="(l, i) in lines" :key="l.variant_id" class="mt-2 flex items-center gap-2 text-sm">
+                <span class="flex-1 truncate">{{ l.name }}<template v-if="l.variant_name"> ({{ l.variant_name }})</template></span>
+                <input v-model.number="l.unit" type="number" min="0" class="w-20 rounded border p-1 text-right" />
+                <input v-model.number="l.qty" type="number" min="1" class="w-16 rounded border p-1 text-center" />
+                <button type="button" class="text-red-500" :aria-label="t('common.actions.remove')" @click="lines.splice(i, 1)">×</button>
+            </div>
+            <textarea v-model="form.product_list" rows="4" class="mt-2 w-full rounded-lg border p-2 text-sm" :placeholder="t('common.productSelect.manual')" />
             <div v-if="form.errors.product_list" class="mt-1 text-sm text-red-600">{{ form.errors.product_list }}</div>
         </div>
 

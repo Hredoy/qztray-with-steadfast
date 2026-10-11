@@ -7,6 +7,7 @@ use App\Http\Controllers\API\FraudCheckController;
 use App\Http\Controllers\API\Mobile\InvoiceApiController;
 use App\Http\Controllers\API\Mobile\OrderNoteApiController;
 use App\Http\Controllers\API\Mobile\ProductApiController;
+use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\API\Mobile\PurchaseImportApiController;
 use App\Http\Controllers\API\Mobile\SettingsApiController;
 use App\Http\Controllers\API\CarrybeeWebhookController;
@@ -54,6 +55,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
         Route::get('/products', [ProductApiController::class, 'index']);
         Route::get('/products/search', [ProductApiController::class, 'search']);
+        Route::get('/products/lookup', ProductLookupController::class);
 
         Route::get('/purchase-imports', [PurchaseImportApiController::class, 'index']);
         Route::post('/purchase-imports/extract', [PurchaseImportApiController::class, 'extract']);
