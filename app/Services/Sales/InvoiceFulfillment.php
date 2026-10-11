@@ -6,6 +6,7 @@ use App\Exceptions\IllegalFulfillmentTransition;
 use App\Models\Invoice;
 use App\Models\InvoiceEvent;
 use App\Models\Warehouse;
+use App\Services\CustomerLedgerService;
 use App\Services\InventoryService;
 use Illuminate\Support\Facades\DB;
 
@@ -38,7 +39,7 @@ class InvoiceFulfillment
         'shipped' => self::SHIPPED, 'completed' => self::DELIVERED, 'canceled' => self::CANCELLED,
     ];
 
-    public function __construct(private InventoryService $inventory) {}
+    public function __construct(private InventoryService $inventory, private CustomerLedgerService $customerLedger) {}
 
     public function current(Invoice $invoice): string
     {
@@ -101,6 +102,8 @@ class InvoiceFulfillment
                 };
             }
 
+            $name === 'cancel' && $this->reverseLedger($invoice);
+
             $invoice->fulfillment_status = $to;
             $invoice->save();
             InvoiceEvent::create([
@@ -130,5 +133,12 @@ class InvoiceFulfillment
                 default => null,
             };
         }
+    }
+
+    /** A cancelled sale must stop counting as a debt: reverse its ledger debit (payments already made stay as customer credit). */
+    private function reverseLedger(Invoice $invoice): void
+    {
+        $posted = \App\Models\CustomerLedgerEntry::where(['type' => 'sale', 'ref_type' => 'invoice', 'ref_id' => $invoice->id])->exists();
+        $posted && $this->customerLedger->postReturn($invoice->customer, (float) $invoice->grand_total, 'invoice_cancel', $invoice->id, $invoice->invoice_id.' cancelled');
     }
 }

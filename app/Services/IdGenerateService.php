@@ -15,9 +15,10 @@ class IdGenerateService
 
     public function generateNextPurchaseReturnNo(): string
     {
-        $count = \App\Models\PurchaseReturn::where('created_at', 'like', date('Y-m-d').'%')->count();
+        $prefix = 'PR-'.date('ymd');
+        $count = \App\Models\PurchaseReturn::where('number', 'like', $prefix.'%')->count();
 
-        return 'PR-'.date('ymd').sprintf('%04d', $count + 1);
+        return $prefix.sprintf('%04d', $count + 1);
     }
 
     /** Counts by number prefix (not created_at) so backdated migrated rows cannot collide. */
@@ -31,15 +32,17 @@ class IdGenerateService
 
     public function generateNextSaleReturnNo(): string
     {
-        $count = \App\Models\SaleReturn::where('created_at', 'like', date('Y-m-d').'%')->count();
+        $prefix = 'SR-'.date('ymd');
+        $count = \App\Models\SaleReturn::where('number', 'like', $prefix.'%')->count();
 
-        return 'SR-'.date('ymd').sprintf('%04d', $count + 1);
+        return $prefix.sprintf('%04d', $count + 1);
     }
 
     public function generateNextPurchaseQuotationNo(): string
     {
-        $count = \App\Models\PurchaseQuotation::where('created_at', 'like', date('Y-m-d').'%')->count();
+        $prefix = 'PQ-'.date('ymd');
+        $count = \App\Models\PurchaseQuotation::where('number', 'like', $prefix.'%')->count();
 
-        return 'PQ-'.date('ymd').sprintf('%04d', $count + 1);
+        return $prefix.sprintf('%04d', $count + 1);
     }
 }
