@@ -64,6 +64,7 @@ class PurchaseReceivingService
             }
 
             $import->update(['status' => 'received', 'received_at' => now()]);
+            app(\App\Services\Reports\DailySummaryService::class)->touch($import->invoice_date ?? $import->created_at);
         });
     }
 
@@ -130,6 +131,7 @@ class PurchaseReceivingService
 
             $done = $items->every(fn ($i) => (int) ($received[$i->id] ?? 0) >= $i->quantity);
             $locked->update($done ? ['status' => 'received', 'received_at' => now()] : ['status' => 'partial']);
+            app(\App\Services\Reports\DailySummaryService::class)->touch($locked->invoice_date ?? $locked->created_at);
 
             return $receipt;
         });

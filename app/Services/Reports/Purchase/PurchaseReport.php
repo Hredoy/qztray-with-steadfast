@@ -14,6 +14,9 @@ abstract class PurchaseReport extends ReportQuery
 {
     public const COUNTED = ['received', 'partial'];
 
+    /** The purchase's day: the supplier's invoice date, else when it was entered. DATE() works on SQLite and MySQL alike and also normalises a stored 'Y-m-d 00:00:00'. */
+    public const DATE = 'COALESCE(DATE(purchase_imports.invoice_date), DATE(purchase_imports.created_at))';
+
     public function group(): string
     {
         return 'purchase';
@@ -22,7 +25,7 @@ abstract class PurchaseReport extends ReportQuery
     /** @return Builder<PurchaseImport> */
     protected function purchases(array $f): Builder
     {
-        $date = 'COALESCE(purchase_imports.invoice_date, '.$this->dayExpr('purchase_imports.created_at').')';
+        $date = self::DATE;
 
         return PurchaseImport::query()->whereIn('purchase_imports.status', self::COUNTED)
             ->whereRaw("{$date} BETWEEN ? AND ?", [$f['from'], $f['to']]);

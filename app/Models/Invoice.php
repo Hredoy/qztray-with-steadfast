@@ -120,6 +120,15 @@ class Invoice extends Model
 
     protected static function booted(): void
     {
+        // Day 77: keep the day's summary current when an invoice that counts changes (or goes away).
+        static::saved(function (Invoice $invoice) {
+            if ($invoice->wasRecentlyCreated || $invoice->wasChanged(['grand_total', 'discount_total', 'tax_total', 'delivery_charge', 'fulfillment_status', 'delivery_status', 'sale_type', 'created_at'])) {
+                $svc = app(\App\Services\Reports\DailySummaryService::class);
+                $svc->touch($invoice->created_at);
+                $invoice->wasChanged('created_at') && $svc->touch($invoice->getOriginal('created_at'));
+            }
+        });
+        static::deleted(fn (Invoice $invoice) => app(\App\Services\Reports\DailySummaryService::class)->touch($invoice->created_at));
         // Day 69: keep the customer's cached stats in step with their invoices.
         static::saved(function (Invoice $invoice) {
             if ($invoice->customer_id && ($invoice->wasRecentlyCreated || $invoice->wasChanged(['grand_total', 'fulfillment_status', 'delivery_status', 'customer_id']))) {

@@ -31,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withSchedule(function (Schedule $schedule): void {
+        // Day 77: repair/refresh the last two days every night (event hooks keep the current day fresh during it).
+        $schedule->command('erp:build-summaries --days=2')->dailyAt('00:30')->withoutOverlapping();
         $schedule->command('invoices:sync-delivery-status')
             ->daily()
             ->withoutOverlapping();

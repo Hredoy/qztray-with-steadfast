@@ -30,7 +30,7 @@ class PurchaseByProduct extends PurchaseReport
 
     protected function rows(array $f): Collection
     {
-        $date = 'COALESCE(purchase_imports.invoice_date, '.$this->dayExpr('purchase_imports.created_at').')';
+        $date = self::DATE;
 
         return PurchaseImportItem::query()->join('purchase_imports', 'purchase_imports.id', '=', 'purchase_import_items.purchase_import_id')
             ->whereIn('purchase_imports.status', self::COUNTED)->whereRaw("{$date} BETWEEN ? AND ?", [$f['from'], $f['to']])
