@@ -8,7 +8,9 @@ use App\Models\CashAccount;
 use App\Models\CashLedgerEntry;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Models\PreorderDemand;
 use App\Models\PriceList;
+use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockLevel;
 use App\Models\Warehouse;
@@ -16,6 +18,7 @@ use App\Services\CashLedgerService;
 use App\Services\CustomerLedgerService;
 use App\Services\InventoryService;
 use App\Services\PriceResolver;
+use App\Support\Erp\PreorderSettings;
 use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -54,6 +57,12 @@ class SaleCreator
             'order_discount_type' => ['nullable', 'in:fixed,percent'],
             'delivery_charge' => ['nullable', 'numeric', 'min:0'],
             'sale_type' => ['nullable', 'in:normal,preorder'],
+            'items.*.new_product' => ['nullable', 'array'],
+            'items.*.new_product.name' => ['required_with:items.*.new_product', 'string', 'max:255'],
+            'items.*.new_product.variant_name' => ['nullable', 'string', 'max:255'],
+            'items.*.new_product.options' => ['nullable', 'array'],
+            'items.*.new_product.expected_cost' => ['nullable', 'numeric', 'min:0'],
+            'items.*.new_product.price' => ['required_with:items.*.new_product', 'numeric', 'min:0'],
             'payments' => ['nullable', 'array'],
             'payments.*.amount' => ['required', 'numeric', 'min:0'],
             'payments.*.method' => ['nullable', 'in:cash,bkash,nagad,bank'],
@@ -67,16 +76,18 @@ class SaleCreator
      */
     public function create(array $invoiceData, array $in): Invoice
     {
-        if (($in['sale_type'] ?? 'normal') === 'preorder') {
-            throw ValidationException::withMessages(['sale_type' => 'Pre-orders are not available yet.']);
+        $preorder = ($in['sale_type'] ?? 'normal') === 'preorder';
+        if ($preorder && ! PreorderSettings::enabled()) {
+            throw ValidationException::withMessages(['sale_type' => 'Pre-orders are not enabled.']);
         }
 
         $customer = ! empty($invoiceData['customer_id']) ? Customer::with('group.priceList')->find($invoiceData['customer_id']) : null;
         $isWalkIn = (int) ($invoiceData['delivery_type'] ?? 2) === 1;
         $enforce = Feature::on('inventory_enforce');
 
-        return DB::transaction(function () use ($invoiceData, $in, $customer, $isWalkIn, $enforce) {
-            [$variants, $lines] = $this->lines($in['items'], $customer);
+        return DB::transaction(function () use ($invoiceData, $in, $customer, $isWalkIn, $enforce, $preorder) {
+            $preorder && $in['items'] = $this->materializeNewProducts($in['items']);
+            [$variants, $lines] = $this->lines($in['items'], $customer, $preorder);
             $totals = $this->calc->calculate([
                 'lines' => $lines,
                 'order_discount' => ! empty($in['order_discount']) ? ['type' => $in['order_discount_type'] ?? 'fixed', 'value' => $in['order_discount']] : null,
@@ -84,8 +95,9 @@ class SaleCreator
             ], $customer);
             $grand = (float) $totals['grand_total'];
 
-            $payments = $this->payments($in['payments'] ?? [], $invoiceData, $isWalkIn, $grand);
+            $payments = $this->payments($in['payments'] ?? [], $invoiceData, $isWalkIn && ! $preorder, $grand);
             $paid = round(array_sum(array_column($payments, 'amount')), 2);
+            $preorder && $this->assertMinimumDeposit($paid, $grand);
             if ($paid > $grand + 0.001) {
                 throw ValidationException::withMessages(['payments' => 'Payments exceed the invoice total.']);
             }
@@ -114,9 +126,9 @@ class SaleCreator
                 'paid_amount' => $paid,
                 'due_amount' => $due,
                 'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid'),
-                'sale_type' => 'normal',
-                'stock_state' => 'reserved',
-                'fulfillment_status' => 'confirmed',
+                'sale_type' => $preorder ? 'preorder' : 'normal',
+                'stock_state' => $preorder ? 'none' : 'reserved',
+                'fulfillment_status' => $preorder ? 'pre_ordered' : 'confirmed',
                 'price_list_id' => ($customer?->group?->priceList ?? PriceList::default())->id,
                 'warehouse_id' => $wh->id,
             ])->save();
@@ -126,7 +138,7 @@ class SaleCreator
             foreach (array_values($in['items']) as $i => $it) {
                 $v = $variants[$it['product_variant_id']];
                 $out = $totals['lines'][$i];
-                $invoice->items()->create([
+                $item = $invoice->items()->create([
                     'product_variant_id' => $v->id,
                     'name' => $this->label($v),
                     'sku' => $v->sku,
@@ -139,6 +151,15 @@ class SaleCreator
                     'cost_snapshot' => $v->last_cost ?? 0,
                 ]);
 
+                if ($preorder) {
+                    // No stock check or reservation: the line becomes demand, allocated when the goods arrive (Day 61).
+                    PreorderDemand::create([
+                        'invoice_id' => $invoice->id, 'invoice_item_id' => $item->id, 'variant_id' => $v->id,
+                        'customer_id' => $customer?->id, 'qty' => $out['qty'], 'deposit_at' => $paid > 0 ? now() : null,
+                    ]);
+
+                    continue;
+                }
                 try {
                     $events[] = $this->reserveLine($v, $out['qty'], $invoice, $wh, $enforce);
                 } catch (InsufficientStock $e) {
@@ -152,7 +173,7 @@ class SaleCreator
             $customer && $this->customerLedger->postSale($invoice);
             foreach ($payments as $p) {
                 $payment = $invoice->payments()->create([
-                    'type' => 'payment', 'amount' => $p['amount'], 'cash_account_id' => $p['cash_account_id'],
+                    'type' => $preorder ? 'deposit' : 'payment', 'amount' => $p['amount'], 'cash_account_id' => $p['cash_account_id'],
                     'method' => $p['method'], 'paid_at' => now(), 'user_id' => auth()->id(),
                 ]);
                 $customer && $this->customerLedger->postPayment($invoice, $payment);
@@ -161,7 +182,7 @@ class SaleCreator
                 }
             }
 
-            $invoice->events()->create(['type' => 'created', 'to_state' => 'confirmed', 'user_id' => auth()->id(),
+            $invoice->events()->create(['type' => 'created', 'to_state' => $preorder ? 'pre_ordered' : 'confirmed', 'user_id' => auth()->id(),
                 'payload' => ['grand_total' => $totals['grand_total'], 'lines' => count($lines), 'enforce' => $enforce]]);
             $creditWarning && $invoice->events()->create(['type' => 'credit_limit_warning', 'user_id' => auth()->id(), 'payload' => ['message' => $creditWarning]]);
             foreach (array_filter($events) as $e) {
@@ -188,7 +209,40 @@ class SaleCreator
         return $take < $qty ? ['product_variant_id' => $v->id, 'requested' => $qty, 'reserved' => $take, 'shortfall' => $qty - $take] : null;
     }
 
-    private function lines(array $items, ?Customer $customer): array
+    /** Minimum deposit (settings, % of grand total) a pre-order must carry. */
+    private function assertMinimumDeposit(float $paid, float $grand): void
+    {
+        $min = round($grand * PreorderSettings::get()['deposit_min_percent'] / 100, 2);
+        if ($paid + 0.001 < $min) {
+            throw ValidationException::withMessages(['payments' => "A deposit of at least {$min} is required for a pre-order."]);
+        }
+    }
+
+    /** Inline new products: a preorder_only product + variant with zero stock; the line then points at the new variant. */
+    private function materializeNewProducts(array $items): array
+    {
+        return array_map(function ($it) {
+            $np = $it['new_product'] ?? null;
+            if (! $np) {
+                return $it;
+            }
+            $product = Product::create(['name' => $np['name'], 'status' => Product::STATUS_PREORDER_ONLY]);
+            $variant = $product->variants()->create([
+                'variant_name' => $np['variant_name'] ?? null,
+                'sku' => 'PRE-'.strtoupper(substr(uniqid(), -8)),
+                'option_values' => $np['options'] ?? null,
+                'cost_price' => $np['expected_cost'] ?? 0,
+                'last_cost' => $np['expected_cost'] ?? null,
+                'sale_price' => $np['price'],
+                'stock' => 0,
+            ]);
+            unset($it['new_product']);
+
+            return $it + ['product_variant_id' => $variant->id];
+        }, array_values($items));
+    }
+
+    private function lines(array $items, ?Customer $customer, bool $preorder = false): array
     {
         $variants = ProductVariant::with('product')->findMany(collect($items)->pluck('product_variant_id'))->keyBy('id');
         $canOverride = Gate::allows('prices.edit');
@@ -200,9 +254,12 @@ class SaleCreator
             try {
                 $resolved = $this->prices->resolve($v, $qty, $customer)['unit_price'];
             } catch (NoPriceDefined) {
-                $errors["items.$i.product_variant_id"] = "No price defined for {$this->label($v)}.";
+                if (! ($preorder && isset($it['unit_price']))) {
+                    $errors["items.$i.product_variant_id"] = "No price defined for {$this->label($v)}.";
 
-                continue;
+                    continue;
+                }
+                $resolved = $it['unit_price']; // a pre-order for a variant with no list price takes the quoted price
             }
             $unit = $it['unit_price'] ?? $resolved;
             if (abs((float) $unit - (float) $resolved) > 0.001 && ! $canOverride) {

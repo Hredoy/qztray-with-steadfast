@@ -704,7 +704,7 @@ class InvoiceController extends Controller
             'instruction' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'items' => ['nullable', 'array'],
-            'items.*.product_variant_id' => ['required', 'exists:product_variants,id'],
+            'items.*.product_variant_id' => ['required_without:items.*.new_product', 'nullable', 'exists:product_variants,id'],
             'allow_disabled' => ['nullable', 'boolean'],
         ] + ($lines ? SaleCreator::rules() : []));
         ProductVariant::assertSellable($data);
