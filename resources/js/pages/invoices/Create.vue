@@ -24,6 +24,7 @@ const form = useForm({
     cod: "",
     customer_id: null as number | null,
     sale_type: "normal",
+    coupons: [] as string[],
     items: [] as any[],
     payments: [] as any[],
     order_discount: "",

@@ -6,6 +6,7 @@ use App\Http\Controllers\CashAccountController;
 use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\LookupController;
+use App\Http\Controllers\Settings\DiscountLimitsController;
 use App\Http\Controllers\Settings\PreorderSettingsController;
 use App\Http\Controllers\Settings\TaxSettingsController;
 use App\Http\Controllers\CustomerController;
@@ -96,6 +97,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     }
     Route::get('settings/tax', [TaxSettingsController::class, 'edit'])->name('settings.tax');
     Route::put('settings/tax', [TaxSettingsController::class, 'update'])->name('settings.tax.update');
+    Route::get('settings/discount-limits', [DiscountLimitsController::class, 'edit'])->name('settings.discount-limits');
+    Route::put('settings/discount-limits', [DiscountLimitsController::class, 'update'])->name('settings.discount-limits.update');
+    Route::post('sales/preview', \App\Http\Controllers\SalePreviewController::class)->name('sales.preview');
     Route::get('settings/preorder', [PreorderSettingsController::class, 'edit'])->name('settings.preorder');
     Route::put('settings/preorder', [PreorderSettingsController::class, 'update'])->name('settings.preorder.update');
 

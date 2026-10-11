@@ -54,6 +54,7 @@
         "preorderPolicy": "Pre-order & Refund Policy",
         "numbering": "Numbering",
         "warehouses": "Warehouses / Stores",
-        "roles": "Users & Roles"
+        "roles": "Users & Roles",
+        "discountLimits": "Discount Limits"
     }
 }

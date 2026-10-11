@@ -729,7 +729,7 @@ class InvoiceController extends Controller
         ProductVariant::assertSellable($data);
 
         // legacy path: items are only a sale guard; line path: SaleCreator reads items/payments from the request
-        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled', 'payments', 'order_discount', 'order_discount_type', 'delivery_charge', 'sale_type']);
+        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled', 'payments', 'order_discount', 'order_discount_type', 'delivery_charge', 'sale_type', 'coupons']);
 
     }
 }

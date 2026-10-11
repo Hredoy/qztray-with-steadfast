@@ -76,5 +76,29 @@
     "invoice": "Invoice",
     "customer": "Customer",
     "discount": "Discount",
-    "noRedemptions": "Not used yet."
+    "noRedemptions": "Not used yet.",
+    "limits": {
+        "title": "Discount Limits",
+        "description": "How much manual discount each role can give on a sale.",
+        "default": "Default limit",
+        "defaultLabel": "Maximum manual discount (%)",
+        "hint": "100 means no limit. Promotions are not counted: only the discount typed by hand. Super admins are never limited.",
+        "perRole": "Per role (blank = use the default)"
+    },
+    "sale": {
+        "coupon": "Coupon code",
+        "apply": "Apply",
+        "applied": "Promotions applied",
+        "promoOnLine": "Promo -{n}",
+        "freeDelivery": "Free delivery applied",
+        "reasons": {
+            "unknown": "No such coupon",
+            "expired": "Expired",
+            "not_started": "Not started yet",
+            "usage_limit": "Fully used",
+            "customer_limit": "Already used by this customer",
+            "min_order": "Order is below the minimum",
+            "not_applicable": "Does not apply to these items"
+        }
+    }
 }

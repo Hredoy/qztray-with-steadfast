@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import axios from 'axios';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ProductSelect, { type LookupVariant } from '@/components/ProductSelect.vue';
@@ -77,7 +78,7 @@ const stockNote = (l: any) => {
     return props.enforce ? t('sales.insufficient', { n: l.available }) : t('sales.oversell', { n: l.available });
 };
 
-const totals = computed<Totals | null>(() => {
+const localTotals = computed<Totals | null>(() => {
     if (!props.form.items.length) return null;
     try {
         return saleTotals(
@@ -97,6 +98,54 @@ const totals = computed<Totals | null>(() => {
         return null;
     }
 });
+
+// Day 68: promotions and the authoritative totals come from the server (same code that stores the sale).
+// The local preview above stays as the instant fallback, and covers inline new pre-order products the server cannot price yet.
+interface Preview { totals: Totals; lines: { discount: number; applied: { name: string; amount: number }[] }[]; order_discount: number; free_delivery: boolean; applied: { promotion_id: number; name: string; amount: number }[]; coupons: { code: string; valid: boolean; reason: string | null }[] }
+const server = ref<Preview | null>(null);
+const previewError = ref<string | null>(null);
+const couponInput = ref('');
+let previewTimer: ReturnType<typeof setTimeout> | null = null;
+let previewSeq = 0;
+const hasNewProduct = computed(() => props.form.items.some((l: any) => l.new_product));
+
+function previewPayload() {
+    return {
+        items: props.form.items.map((l: any) => ({
+            product_variant_id: l.product_variant_id, qty: Number(l.qty) || 1, unit_price: l.unit_price, discount: l.discount === '' ? null : l.discount,
+            discount_type: l.discount_type, tax_rate: l.tax_rate === '' ? null : l.tax_rate,
+        })),
+        order_discount: props.form.order_discount === '' ? null : props.form.order_discount, order_discount_type: props.form.order_discount_type,
+        delivery_charge: props.form.delivery_charge === '' ? null : props.form.delivery_charge, customer_id: props.form.customer_id,
+        coupons: props.form.coupons, sale_type: props.form.sale_type,
+    };
+}
+function schedulePreview() {
+    if (previewTimer) clearTimeout(previewTimer);
+    if (!props.form.items.length || hasNewProduct.value) { server.value = null; previewError.value = null; return; }
+    previewTimer = setTimeout(async () => {
+        const seq = ++previewSeq;
+        try {
+            const { data } = await axios.post(route('sales.preview'), previewPayload());
+            if (seq === previewSeq) { server.value = data; previewError.value = null; }
+        } catch (e: any) {
+            if (seq !== previewSeq) return;
+            server.value = null; // fall back to the local preview
+            const errs = e?.response?.data?.errors;
+            previewError.value = errs ? (Object.values(errs).flat()[0] as string) : null;
+        }
+    }, 300);
+}
+watch(() => JSON.stringify(previewPayload()), schedulePreview, { immediate: true });
+
+const totals = computed<Totals | null>(() => server.value?.totals ?? localTotals.value);
+const couponStatus = (code: string) => server.value?.coupons.find((c) => c.code === code.toUpperCase());
+function addCoupon() {
+    const code = couponInput.value.trim().toUpperCase();
+    if (code && !props.form.coupons.includes(code)) props.form.coupons.push(code);
+    couponInput.value = '';
+}
+const linePromo = (i: number) => server.value?.lines[i];
 
 const paid = computed(() => props.form.payments.reduce((a: number, p: any) => a + (Number(p.amount) || 0), 0));
 const due = computed(() => (totals.value ? Number(totals.value.grand_total) - paid.value : 0));
@@ -168,6 +217,7 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
                             <p class="mt-2 text-sm font-semibold">{{ totals ? money(totals.lines[i].total) : '-' }}</p>
                         </div>
                     </div>
+                    <p v-if="linePromo(i)?.discount" class="mt-1 text-xs text-green-700">{{ t('promotions.sale.promoOnLine', { n: money(linePromo(i)!.discount) }) }} · {{ linePromo(i)!.applied.map((a) => a.name).join(', ') }}</p>
                     <p v-if="l.new_product && margin(l) !== null" class="mt-1 text-xs" :class="margin(l)! < 0 ? 'text-red-600' : 'text-green-700'">{{ t('sales.preorder.margin', { n: margin(l) }) }}</p>
                     <p v-if="enforce && !isPre && l.available <= 0" class="mt-1 text-xs text-red-600">{{ t('sales.outOfStock') }}</p>
                     <p v-else-if="stockNote(l)" class="mt-1 text-xs" :class="enforce ? 'text-red-600' : 'text-amber-600'">{{ stockNote(l) }}</p>
@@ -207,6 +257,21 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
                     <select v-model="form.order_discount_type" class="rounded-lg border bg-background p-1 text-sm"><option value="fixed">৳</option><option value="percent">%</option></select>
                 </span>
             </label>
+            <div v-if="form.coupons" class="mb-3 text-xs">
+                <label class="block">{{ t('promotions.sale.coupon') }}
+                    <span class="mt-1 flex gap-1">
+                        <input v-model="couponInput" class="w-full rounded-lg border p-1.5 font-mono text-sm uppercase" @keydown.enter.prevent="addCoupon" />
+                        <button type="button" class="rounded-lg border px-2 text-sm" @click="addCoupon">{{ t('promotions.sale.apply') }}</button>
+                    </span>
+                </label>
+                <ul v-if="form.coupons.length" class="mt-1 flex flex-wrap gap-1">
+                    <li v-for="c in form.coupons" :key="c" class="flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono" :class="couponStatus(c) ? (couponStatus(c)!.valid ? 'border-green-600 text-green-700' : 'border-red-600 text-red-700') : ''">
+                        {{ c }}<span v-if="couponStatus(c) && !couponStatus(c)!.valid" class="font-sans">· {{ t(`promotions.sale.reasons.${couponStatus(c)!.reason}`) }}</span>
+                        <button type="button" :aria-label="t('promotions.remove')" @click="form.coupons.splice(form.coupons.indexOf(c), 1)">✕</button>
+                    </li>
+                </ul>
+                <p v-if="form.errors.coupons" class="mt-1 text-red-600">{{ form.errors.coupons }}</p>
+            </div>
             <label class="mb-3 block text-xs">{{ t('sales.deliveryCharge') }}
                 <input v-model="form.delivery_charge" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border p-1.5 text-sm" />
             </label>
@@ -222,7 +287,13 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
                 </dl>
                 <p v-if="Number(form.delivery_type) !== 1" class="mt-2 text-xs text-gray-500">{{ t('sales.codNote', { n: money(Math.max(0, due)) }) }}</p>
             </template>
-            <p v-else-if="form.items.length" class="text-xs text-red-600">{{ t('sales.totalsError') }}</p>
+            <ul v-if="server?.applied.length" class="mt-3 grid gap-0.5 text-xs text-green-700">
+                <li class="font-semibold">{{ t('promotions.sale.applied') }}</li>
+                <li v-for="a in server.applied" :key="a.promotion_id" class="flex justify-between"><span>{{ a.name }}</span><span>-{{ money(a.amount) }}</span></li>
+            </ul>
+            <p v-if="server?.free_delivery" class="mt-1 text-xs text-green-700">{{ t('promotions.sale.freeDelivery') }}</p>
+            <p v-if="previewError" class="mt-2 text-xs text-red-600">{{ previewError }}</p>
+            <p v-else-if="!totals && form.items.length" class="text-xs text-red-600">{{ t('sales.totalsError') }}</p>
         </aside>
     </div>
 </template>

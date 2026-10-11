@@ -43,6 +43,7 @@ return [
         'tax' => $flag('SETTINGS_TAX'),
         'loyalty' => $flag('SETTINGS_LOYALTY'),
         'preorder' => $flag('SETTINGS_PREORDER'),
+        'discount_limits' => $flag('SETTINGS_DISCOUNT_LIMITS'),
         'numbering' => $flag('SETTINGS_NUMBERING'),
         'warehouses' => $flag('SETTINGS_WAREHOUSES'),
         'roles' => $flag('SETTINGS_ROLES'),

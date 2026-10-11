@@ -54,6 +54,7 @@
         "preorderPolicy": "প্রি-অর্ডার ও রিফান্ড নীতি",
         "numbering": "নম্বরিং",
         "warehouses": "গুদাম / স্টোর",
-        "roles": "ইউজার ও রোল"
+        "roles": "ইউজার ও রোল",
+        "discountLimits": "ডিসকাউন্ট সীমা"
     }
 }

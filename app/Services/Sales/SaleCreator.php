@@ -9,6 +9,7 @@ use App\Models\CashLedgerEntry;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\PreorderDemand;
+use App\Models\PromotionRedemption;
 use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -18,6 +19,7 @@ use App\Services\CashLedgerService;
 use App\Services\CustomerLedgerService;
 use App\Services\InventoryService;
 use App\Services\PriceResolver;
+use App\Support\Erp\DiscountLimits;
 use App\Support\Erp\PreorderSettings;
 use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +33,7 @@ use Illuminate\Validation\ValidationException;
 class SaleCreator
 {
     public function __construct(
-        private SaleTotalsCalculator $calc,
+        private SalePricing $pricing,
         private InventoryService $inventory,
         private PriceResolver $prices,
         private CashLedgerService $ledger,
@@ -56,6 +58,8 @@ class SaleCreator
             'order_discount' => ['nullable', 'numeric', 'min:0'],
             'order_discount_type' => ['nullable', 'in:fixed,percent'],
             'delivery_charge' => ['nullable', 'numeric', 'min:0'],
+            'coupons' => ['nullable', 'array', 'max:5'],
+            'coupons.*' => ['string', 'max:40'],
             'sale_type' => ['nullable', 'in:normal,preorder'],
             'items.*.new_product' => ['nullable', 'array'],
             'items.*.new_product.name' => ['required_with:items.*.new_product', 'string', 'max:255'],
@@ -88,11 +92,8 @@ class SaleCreator
         return DB::transaction(function () use ($invoiceData, $in, $customer, $isWalkIn, $enforce, $preorder) {
             $preorder && $in['items'] = $this->materializeNewProducts($in['items']);
             [$variants, $lines] = $this->lines($in['items'], $customer, $preorder);
-            $totals = $this->calc->calculate([
-                'lines' => $lines,
-                'order_discount' => ! empty($in['order_discount']) ? ['type' => $in['order_discount_type'] ?? 'fixed', 'value' => $in['order_discount']] : null,
-                'delivery_charge' => $in['delivery_charge'] ?? 0,
-            ], $customer);
+            $priced = $this->priceSale($lines, $in, $customer, strict: true);
+            $totals = $priced['totals'];
             $grand = (float) $totals['grand_total'];
 
             $payments = $this->payments($in['payments'] ?? [], $invoiceData, $isWalkIn && ! $preorder, $grand);
@@ -182,6 +183,9 @@ class SaleCreator
                 }
             }
 
+            foreach ($priced['promotions']['applied'] as $a) {
+                PromotionRedemption::create(['promotion_id' => $a['promotion_id'], 'invoice_id' => $invoice->id, 'customer_id' => $customer?->id, 'amount' => $a['amount']]);
+            }
             $invoice->events()->create(['type' => 'created', 'to_state' => $preorder ? 'pre_ordered' : 'confirmed', 'user_id' => auth()->id(),
                 'payload' => ['grand_total' => $totals['grand_total'], 'lines' => count($lines), 'enforce' => $enforce]]);
             $creditWarning && $invoice->events()->create(['type' => 'credit_limit_warning', 'user_id' => auth()->id(), 'payload' => ['message' => $creditWarning]]);
@@ -207,6 +211,64 @@ class SaleCreator
         $take > 0 && $this->inventory->reserve($v, $take, $ref, $wh);
 
         return $take < $qty ? ['product_variant_id' => $v->id, 'requested' => $qty, 'reserved' => $take, 'shortfall' => $qty - $take] : null;
+    }
+
+    /**
+     * Day 68: the form's live preview. Same lines(), same pricing, no writes, so what staff see is what gets stored.
+     * Lines without a variant yet (inline new pre-order products) are left out; the caller keeps its own total for them.
+     *
+     * @return array{totals: array, promotions: array, manual: array}
+     */
+    public function preview(array $in, ?Customer $customer): array
+    {
+        $items = array_values(array_filter($in['items'] ?? [], fn ($i) => ! empty($i['product_variant_id']) && ! empty($i['qty'])));
+        if (! $items) {
+            throw ValidationException::withMessages(['items' => 'Add at least one line.']);
+        }
+        [, $lines] = $this->lines($items, $customer, (($in['sale_type'] ?? 'normal') === 'preorder'));
+
+        return $this->priceSale($lines, $in, $customer, strict: false);
+    }
+
+    /** Promotions + totals for resolved lines; enforces the role's manual-discount limit; strict mode refuses unusable coupons. */
+    private function priceSale(array $lines, array $in, ?Customer $customer, bool $strict): array
+    {
+        $orderManual = ! empty($in['order_discount']) ? ['type' => $in['order_discount_type'] ?? 'fixed', 'value' => $in['order_discount']] : null;
+        $priced = $this->pricing->price($lines, $orderManual, $in['delivery_charge'] ?? 0, $customer, $in['coupons'] ?? []);
+        $this->assertDiscountLimit($lines, $priced, $orderManual);
+        if ($strict) {
+            $bad = collect($priced['promotions']['coupons'])->where('valid', false);
+            if ($bad->isNotEmpty()) {
+                throw ValidationException::withMessages(['coupons' => $bad->map(fn ($c) => "Coupon {$c['code']}: ".str_replace('_', ' ', $c['reason']))->implode('; ')]);
+            }
+        }
+
+        return $priced;
+    }
+
+    /** Manual discounts (not promotions) may not exceed the user's role limit: per line as % of the line, order as % of what the lines leave. */
+    private function assertDiscountLimit(array $lines, array $priced, ?array $orderManual): void
+    {
+        $max = DiscountLimits::maxPercentFor(auth()->user());
+        if ($max >= 100) {
+            return;
+        }
+        $errors = [];
+        $net = 0.0;
+        foreach ($lines as $i => $l) {
+            $gross = (float) $l['unit_price'] * (int) $l['qty'];
+            $disc = (float) $priced['manual']['lines'][$i];
+            $net += $gross - $disc;
+            if ($gross > 0 && $disc / $gross * 100 > $max + 0.005) {
+                $errors["items.$i.discount"] = "Your role may give at most {$max}% discount on a line.";
+            }
+        }
+        if ($orderManual && $net > 0 && $this->pricing->orderMoney($orderManual, $net) / $net * 100 > $max + 0.005) {
+            $errors['order_discount'] = "Your role may give at most {$max}% order discount.";
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /** Minimum deposit (settings, % of grand total) a pre-order must carry. */
@@ -268,7 +330,7 @@ class SaleCreator
                 continue;
             }
             $disc = isset($it['discount']) && (float) $it['discount'] > 0 ? ['type' => $it['discount_type'] ?? 'fixed', 'value' => $it['discount']] : null;
-            $lines[] = ['unit_price' => $unit, 'qty' => $qty, 'discount' => $disc, 'tax_rate' => $it['tax_rate'] ?? null];
+            $lines[] = ['variant_id' => $v->id, 'unit_price' => $unit, 'qty' => $qty, 'discount' => $disc, 'tax_rate' => $it['tax_rate'] ?? null];
         }
         if ($errors) {
             throw ValidationException::withMessages($errors);
