@@ -5,6 +5,8 @@ use App\Http\Controllers\BarcodeController;
 use App\Http\Controllers\CashAccountController;
 use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\LookupController;
+use App\Http\Controllers\Settings\TaxSettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
@@ -53,6 +55,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('products/barcodes/generate-all', [BarcodeController::class, 'generateAll'])->name('products.barcodes.generate-all');
     Route::post('products/barcodes/print-pdf', [BarcodeController::class, 'printPdf'])->name('products.barcodes.print-pdf');
     Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');
+    foreach (['brands', 'units', 'taxes'] as $kind) {
+        Route::get($kind, [LookupController::class, 'index'])->defaults('kind', $kind)->name("$kind.index");
+        Route::post($kind, [LookupController::class, 'store'])->defaults('kind', $kind)->name("$kind.store");
+        Route::put("$kind/{id}", [LookupController::class, 'update'])->defaults('kind', $kind)->name("$kind.update");
+        Route::delete("$kind/{id}", [LookupController::class, 'destroy'])->defaults('kind', $kind)->name("$kind.destroy");
+    }
+    Route::get('settings/tax', [TaxSettingsController::class, 'edit'])->name('settings.tax');
+    Route::put('settings/tax', [TaxSettingsController::class, 'update'])->name('settings.tax.update');
 
     Route::get('purchase-imports', [PurchaseImportController::class, 'index'])->name('purchase-imports.index');
     Route::get('purchase-imports/create', [PurchaseImportController::class, 'create'])->name('purchase-imports.create');

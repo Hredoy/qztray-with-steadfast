@@ -1,0 +1,19 @@
+{
+    "name": "Name",
+    "rate": "Rate (%)",
+    "edit": "Edit",
+    "delete": "Delete",
+    "addTitle": "Add new",
+    "editTitle": "Edit",
+    "deleteTitle": "Delete this record?",
+    "brands": { "title": "Brands", "description": "Product brands." },
+    "units": { "title": "Units", "description": "Units of measure such as pcs, box, set." },
+    "taxes": { "title": "Taxes", "description": "Named tax rates that can be assigned to products." },
+    "taxSettings": {
+        "title": "Tax Management",
+        "description": "Default tax applied to new lines.",
+        "defaultRate": "Default tax rate (%)",
+        "inclusive": "Prices include tax",
+        "exclusive": "Prices exclude tax (added on top)"
+    }
+}
