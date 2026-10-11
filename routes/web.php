@@ -46,6 +46,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('customers/{customer}/collect', [\App\Http\Controllers\ReceivableController::class, 'collect'])->name('receivables.collect');
     Route::get('customers/{customer}/statement', [\App\Http\Controllers\ReceivableController::class, 'statement'])->name('receivables.statement');
     Route::get('customers/{customer}/statement/pdf', [\App\Http\Controllers\ReceivableController::class, 'statementPdf'])->name('receivables.statement.pdf');
+    Route::get('pos', [\App\Http\Controllers\PosController::class, 'index'])->name('pos.index');
+    Route::get('pos/register', [\App\Http\Controllers\PosController::class, 'summary'])->name('pos.register.summary');
+    Route::post('pos/register/open', [\App\Http\Controllers\PosController::class, 'open'])->name('pos.register.open');
+    Route::post('pos/register/close', [\App\Http\Controllers\PosController::class, 'close'])->name('pos.register.close');
+    Route::post('pos/checkout', [\App\Http\Controllers\PosController::class, 'checkout'])->name('pos.checkout');
+    Route::post('pos/hold', [\App\Http\Controllers\PosController::class, 'hold'])->name('pos.hold');
+    Route::get('pos/held', [\App\Http\Controllers\PosController::class, 'held'])->name('pos.held');
+    Route::post('pos/held/{held}/resume', [\App\Http\Controllers\PosController::class, 'resume'])->name('pos.held.resume');
+    Route::delete('pos/held/{held}', [\App\Http\Controllers\PosController::class, 'discard'])->name('pos.held.discard');
+    Route::get('pos/customers', [\App\Http\Controllers\PosController::class, 'customers'])->name('pos.customers');
     Route::get('reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
     Route::post('reports/reorder', [\App\Http\Controllers\ReorderController::class, 'store'])->name('reports.reorder');
     Route::get('reports/{key}', [\App\Http\Controllers\ReportController::class, 'show'])->where('key', '[a-z_]+\.[a-z_]+')->name('reports.show');

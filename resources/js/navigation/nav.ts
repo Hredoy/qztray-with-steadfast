@@ -53,6 +53,7 @@ export const navGroups: NavGroupDef[] = [
         icon: ShoppingCart,
         collapsible: true,
         items: [
+            { labelKey: 'nav.items.pos', href: '/pos', flag: 'sales.pos' },
             { labelKey: 'nav.items.saleQuotations', href: '/sale-quotations', flag: 'sales.quotations' },
             { labelKey: 'nav.items.preorders', href: '/preorders', flag: 'sales.preorders' },
             { labelKey: 'nav.items.fulfillment', href: '/fulfillment', flag: 'sales.fulfillment' },

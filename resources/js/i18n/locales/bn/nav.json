@@ -55,6 +55,7 @@
         "numbering": "নম্বরিং",
         "warehouses": "গুদাম / স্টোর",
         "roles": "ইউজার ও রোল",
-        "discountLimits": "ডিসকাউন্ট সীমা"
+        "discountLimits": "ডিসকাউন্ট সীমা",
+        "pos": "পয়েন্ট অফ সেল"
     }
 }

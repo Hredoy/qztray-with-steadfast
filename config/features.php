@@ -26,6 +26,7 @@ return [
 
     'sales' => [
         'quotations' => $flag('SALES_QUOTATIONS'),
+        'pos' => $flag('SALES_POS'),
         'preorders' => $flag('SALES_PREORDERS'),
         'fulfillment' => $flag('SALES_FULFILLMENT'),
         'returns' => $flag('SALES_RETURNS'),

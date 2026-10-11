@@ -55,6 +55,7 @@
         "numbering": "Numbering",
         "warehouses": "Warehouses / Stores",
         "roles": "Users & Roles",
-        "discountLimits": "Discount Limits"
+        "discountLimits": "Discount Limits",
+        "pos": "Point of Sale"
     }
 }

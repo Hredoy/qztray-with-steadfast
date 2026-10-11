@@ -125,7 +125,7 @@ class PromotionSaleTest extends TestCase
     {
         $v = $this->variant();
         Promotion::create(['name' => 'Half', 'value' => 50]); // a promotion may exceed the limit: it is not a manual discount
-        $role = Role::create(['name' => 'cashier', 'label' => 'Cashier']);
+        $role = Role::firstOrCreate(['name' => 'cashier'], ['label' => 'Cashier']);
         $this->user->roles()->attach($role);
         DiscountLimits::save(100, ['cashier' => 10]);
         $items = fn (array $d) => [['product_variant_id' => $v->id, 'qty' => 1] + $d];
@@ -155,7 +155,7 @@ class PromotionSaleTest extends TestCase
 
     public function test_discount_limits_settings_page(): void
     {
-        Role::create(['name' => 'cashier', 'label' => 'Cashier']);
+        Role::firstOrCreate(['name' => 'cashier'], ['label' => 'Cashier']);
         $this->get('/settings/discount-limits')->assertInertia(fn ($p) => $p->component('settings/DiscountLimits')->where('limits.default_max_percent', 100)->where('roles', fn ($roles) => collect($roles)->pluck('name')->contains('cashier') && ! collect($roles)->pluck('name')->contains('super_admin')));
         $this->put('/settings/discount-limits', ['default_max_percent' => 15, 'roles' => ['cashier' => 5, 'other' => '']])->assertRedirect();
         $this->assertSame(['default_max_percent' => 15.0, 'roles' => ['cashier' => 5.0]], DiscountLimits::get());
