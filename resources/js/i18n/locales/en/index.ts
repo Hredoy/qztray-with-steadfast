@@ -4,4 +4,6 @@ import auth from './auth.json';
 import ui from './ui.json';
 import finance from './finance.json';
 
-export default { common, nav, auth, ui, finance };
+import inventory from './inventory.json';
+
+export default { common, nav, auth, ui, finance, inventory };

@@ -1,0 +1,23 @@
+{
+    "count": {
+        "title": "Stock Count",
+        "description": "Enter or scan the physical count. Items you leave blank are not changed. Nothing is saved until you apply.",
+        "hideSystem": "Hide system qty in template (blind count)",
+        "template": "Download Excel template",
+        "upload": "Upload filled template",
+        "scanned": "Counted +1: {name}",
+        "errorsTitle": "The file has errors. Nothing was loaded.",
+        "previewOk": "File is valid: {n} item(s) counted.",
+        "load": "Load into count",
+        "product": "Product",
+        "sku": "SKU",
+        "system": "System qty",
+        "counted": "Counted",
+        "countedFor": "Counted qty for {name}",
+        "diff": "Difference",
+        "apply": "Apply count",
+        "summary": "{counted} counted, {changed} will change",
+        "confirmTitle": "Apply this stock count?",
+        "confirmBody": "{counted} item(s) counted; stock will be adjusted for {changed} of them. This cannot be undone."
+    }
+}
