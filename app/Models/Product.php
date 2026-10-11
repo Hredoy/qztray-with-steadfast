@@ -8,11 +8,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    protected $fillable = ['name', 'sku', 'description', 'category_id', 'image_path'];
+    protected $fillable = ['name', 'sku', 'description', 'category_id', 'image_path', 'type', 'status'];
 
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function options(): HasMany
+    {
+        return $this->hasMany(ProductOption::class)->orderBy('position');
     }
 
     public function variants(): HasMany
@@ -56,3 +61,4 @@ class Product extends Model
         return $this->variants()->sum('stock');
     }
 }
+

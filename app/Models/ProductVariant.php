@@ -11,11 +11,19 @@ class ProductVariant extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['product_id', 'variant_name', 'sku', 'cost_price', 'sale_price', 'stock'];
+    protected $fillable = ['product_id', 'variant_name', 'sku', 'cost_price', 'sale_price', 'stock',
+        'barcode', 'option_values', 'legacy_variant_name', 'reorder_level', 'last_cost', 'avg_cost', 'is_default'];
+
+    protected $casts = ['option_values' => 'array', 'is_default' => 'boolean'];
 
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function costHistory(): HasMany
+    {
+        return $this->hasMany(VariantCostHistory::class);
     }
 
     public function purchaseImportItems(): HasMany
@@ -23,3 +31,4 @@ class ProductVariant extends Model
         return $this->hasMany(PurchaseImportItem::class, 'product_variant_id');
     }
 }
+
