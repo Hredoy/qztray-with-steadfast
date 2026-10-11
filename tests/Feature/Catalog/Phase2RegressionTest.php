@@ -63,3 +63,4 @@ class Phase2RegressionTest extends TestCase
         $this->assertSame(['import'], $v->costHistory()->pluck('source')->all());
     }
 }
+
