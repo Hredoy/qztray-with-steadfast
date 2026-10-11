@@ -41,9 +41,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard/sales-series', [DashboardController::class, 'salesSeries'])->name('dashboard.sales-series');
     Route::resource('customers', CustomerController::class);
     Route::resource('customer-groups', \App\Http\Controllers\CustomerGroupController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::resource('order-notes', OrderNoteController::class);
-    Route::post('/order-notes/{orderNote}/convert', [OrderNoteController::class, 'convert'])
-        ->name('order-notes.convert');
+    Route::middleware(\App\Http\Middleware\RedirectOrderNotes::class)->group(function () {
+        Route::resource('order-notes', OrderNoteController::class);
+        Route::post('/order-notes/{orderNote}/convert', [OrderNoteController::class, 'convert'])
+            ->name('order-notes.convert');
+    });
+    Route::resource('sale-quotations', \App\Http\Controllers\SaleQuotationController::class)->except(['destroy']);
+    Route::post('sale-quotations/{sale_quotation}/status', [\App\Http\Controllers\SaleQuotationController::class, 'transition'])->name('sale-quotations.status');
+    Route::post('sale-quotations/{sale_quotation}/convert', [\App\Http\Controllers\SaleQuotationController::class, 'convert'])->name('sale-quotations.convert');
+    Route::get('sale-quotations/{sale_quotation}/pdf', [\App\Http\Controllers\SaleQuotationController::class, 'pdf'])->name('sale-quotations.pdf');
     Route::resource('invoices', InvoiceController::class);
     Route::get('products', [ProductController::class, 'index'])->name('products.index');
     Route::get('products/lookup', ProductLookupController::class)->name('products.lookup');

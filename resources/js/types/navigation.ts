@@ -18,6 +18,8 @@ export type NavEntry = {
     href: string;
     /** Feature flag key (dot notation) required for the item to show. */
     flag?: string;
+    /** Item is hidden when this flag is on (e.g. Order Notes once Sale Quotations replaces it). */
+    hideWhenFlag?: string;
     permission?: string;
     icon?: LucideIcon;
 };

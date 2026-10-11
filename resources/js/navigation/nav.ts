@@ -36,7 +36,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.dashboard', href: dashboard().url, icon: LayoutGrid },
             { labelKey: 'nav.invoice', href: '/invoices', icon: ShoppingCart },
             { labelKey: 'nav.customers', href: '/customers', icon: Users },
-            { labelKey: 'nav.orderNotes', href: '/order-notes', icon: NotebookPen },
+            { labelKey: 'nav.orderNotes', href: '/order-notes', icon: NotebookPen, hideWhenFlag: 'sales.quotations' },
             { labelKey: 'nav.products', href: '/products', icon: Package },
             { labelKey: 'nav.wholesaleProducts', href: '/wholesale-products', icon: PackageCheck },
             { labelKey: 'nav.purchaseImports', href: '/purchase-imports', icon: PackageSearch },
@@ -148,7 +148,7 @@ export function visibleNavGroups(
     return navGroups
         .map((g) => ({
             ...g,
-            items: g.items.filter((i) => !i.flag || flags?.[i.flag] === true),
+            items: g.items.filter((i) => (!i.flag || flags?.[i.flag] === true) && !(i.hideWhenFlag && flags?.[i.hideWhenFlag] === true)),
         }))
         .filter((g) => g.items.length > 0);
 }

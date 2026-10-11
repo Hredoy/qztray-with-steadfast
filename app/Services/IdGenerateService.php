@@ -20,6 +20,15 @@ class IdGenerateService
         return 'PR-'.date('ymd').sprintf('%04d', $count + 1);
     }
 
+    /** Counts by number prefix (not created_at) so backdated migrated rows cannot collide. */
+    public function generateNextSaleQuotationNo(?\DateTimeInterface $date = null): string
+    {
+        $prefix = 'SQ-'.($date ?? now())->format('ymd');
+        $count = \App\Models\SaleQuotation::where('number', 'like', $prefix.'%')->count();
+
+        return $prefix.sprintf('%04d', $count + 1);
+    }
+
     public function generateNextPurchaseQuotationNo(): string
     {
         $count = \App\Models\PurchaseQuotation::where('created_at', 'like', date('Y-m-d').'%')->count();
