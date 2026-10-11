@@ -14,6 +14,7 @@ const props = defineProps<{
     fulfillment: string;
     couriers: { id: number; code: string; name: string; driver: string }[];
     shipments: any[];
+    preorder?: { held: number; default: string; cashAccounts: { id: number; name: string }[]; targets: { id: number; invoice_id: string; grand_total: number }[] } | null;
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -34,6 +35,33 @@ const tab = ref<"details" | "shipments">("details");
 const shipOpen = ref(false);
 const reasonAction = ref<"return" | "cancel" | null>(null);
 const reason = ref("");
+// Pre-order cancel (Day 63): staff choose what happens to the deposit; anything but the policy default needs a reason.
+const preCancelOpen = ref(false);
+const preChoice = ref<"refund" | "credit" | "transfer">("refund");
+const preReason = ref("");
+const preAccount = ref<number | null>(null);
+const preTarget = ref<number | null>(null);
+const overridden = computed(() => !!props.preorder && preChoice.value !== props.preorder.default);
+const canPreCancel = computed(() => {
+    if (!props.preorder || busy.value) return false;
+    if (overridden.value && !preReason.value.trim()) return false;
+    if (props.preorder.held <= 0) return true;
+    return preChoice.value === "refund" ? !!preAccount.value : preChoice.value === "transfer" ? !!preTarget.value : true;
+});
+function openPreCancel() {
+    preChoice.value = (props.preorder?.default as "refund" | "credit" | "transfer") ?? "refund";
+    preAccount.value = props.preorder?.cashAccounts[0]?.id ?? null;
+    preTarget.value = props.preorder?.targets[0]?.id ?? null;
+    preReason.value = "";
+    preCancelOpen.value = true;
+}
+function submitPreCancel() {
+    if (!canPreCancel.value) return;
+    post(route("invoices.preorder-cancel", props.invoice.id), {
+        choice: preChoice.value, reason: preReason.value, cash_account_id: preChoice.value === "refund" ? preAccount.value : null,
+        target_invoice_id: preChoice.value === "transfer" ? preTarget.value : null,
+    }, () => (preCancelOpen.value = false));
+}
 const busy = ref(false);
 const shipForm = ref({
     courier_id: null as number | null,
@@ -215,11 +243,12 @@ function doPrint() {
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem v-if="fulfillment === 'confirmed'" @select="transition('start')">{{ t('fulfillment.moveToFulfillment') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="['confirmed', 'ready'].includes(fulfillment)" @select="transition('start')">{{ t('fulfillment.moveToFulfillment') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="fulfillment === 'fulfilling'" @select="shipOpen = true">{{ t('fulfillment.ship') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="fulfillment === 'shipped'" @select="transition('deliver')">{{ t('fulfillment.markDelivered') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="['shipped', 'delivered'].includes(fulfillment)" @select="reasonAction = 'return'">{{ t('fulfillment.return') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="['confirmed', 'fulfilling'].includes(fulfillment)" @select="reasonAction = 'cancel'">{{ t('fulfillment.cancel') }}</DropdownMenuItem>
+                            <DropdownMenuItem v-if="preorder" @select="openPreCancel">{{ t('fulfillment.cancel') }}</DropdownMenuItem>
                             <DropdownMenuItem v-if="['returned', 'cancelled'].includes(fulfillment)" disabled>{{ t('fulfillment.noActions') }}</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -345,6 +374,37 @@ function doPrint() {
                     <DialogFooter>
                         <button class="rounded-lg border px-4 py-2" @click="shipOpen = false">{{ t('fulfillment.close') }}</button>
                         <button :disabled="busy || !shipForm.courier_id" class="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50" @click="submitShip">{{ t('fulfillment.bookAndShip') }}</button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog v-if="preorder" :open="preCancelOpen" @update:open="(o: boolean) => (preCancelOpen = o)">
+                <DialogContent>
+                    <DialogHeader><DialogTitle>{{ t('preorder.cancel.title') }}</DialogTitle></DialogHeader>
+                    <p class="text-sm">{{ t('preorder.cancel.held', { n: Number(preorder.held).toFixed(2) }) }}</p>
+                    <fieldset class="grid gap-1 text-sm">
+                        <label v-for="c in ['refund', 'credit', 'transfer']" :key="c" class="flex items-center gap-2">
+                            <input v-model="preChoice" type="radio" :value="c" /> {{ t(`preorder.policy.rules.${c}`) }}
+                            <span v-if="c === preorder.default" class="bg-muted rounded-full border px-2 text-xs">{{ t('preorder.cancel.default') }}</span>
+                        </label>
+                    </fieldset>
+                    <select v-if="preChoice === 'refund' && preorder.held > 0" v-model="preAccount" class="bg-background rounded border p-2 text-sm" :aria-label="t('preorder.cancel.account')">
+                        <option :value="null">{{ t('preorder.cancel.account') }}</option>
+                        <option v-for="a in preorder.cashAccounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+                    </select>
+                    <template v-if="preChoice === 'transfer' && preorder.held > 0">
+                        <select v-if="preorder.targets.length" v-model="preTarget" class="bg-background rounded border p-2 text-sm" :aria-label="t('preorder.cancel.target')">
+                            <option :value="null">{{ t('preorder.cancel.target') }}</option>
+                            <option v-for="x in preorder.targets" :key="x.id" :value="x.id">{{ x.invoice_id }} · ৳{{ x.grand_total }}</option>
+                        </select>
+                        <p v-else class="text-sm text-red-600">{{ t('preorder.cancel.noTargets') }}</p>
+                    </template>
+                    <label class="grid gap-1 text-sm">{{ overridden ? t('preorder.cancel.reasonRequired') : t('fulfillment.reason') }}
+                        <textarea v-model="preReason" rows="3" class="rounded border px-2 py-1"></textarea>
+                    </label>
+                    <DialogFooter>
+                        <button class="rounded-lg border px-4 py-2" @click="preCancelOpen = false">{{ t('fulfillment.close') }}</button>
+                        <button :disabled="!canPreCancel" class="rounded-lg bg-red-600 px-4 py-2 text-white disabled:opacity-50" @click="submitPreCancel">{{ t('fulfillment.confirm') }}</button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

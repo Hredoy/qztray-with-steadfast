@@ -8,7 +8,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 
 interface Row { id: number; qty: number; status: string; deposit_at: string | null; customer: string | null; invoice: string | null; invoice_id: number }
 interface Group { variant_id: number; name: string; sku: string | null; draft: boolean; demanded: number; quoted: number; ordered: number; to_buy: number; rows: Row[] }
-defineProps<{ groups: Group[]; suppliers: { id: number; name: string }[] }>();
+const props = defineProps<{ groups: Group[]; suppliers: { id: number; name: string }[] }>();
 const { t } = useI18n();
 
 const open = ref<number[]>([]);
@@ -18,13 +18,20 @@ const busy = ref(false);
 
 const toggleOpen = (id: number) => { open.value = open.value.includes(id) ? open.value.filter((x) => x !== id) : [...open.value, id]; };
 const openRows = (g: Group) => g.rows.filter((r) => r.status === 'open');
-const groupSelected = (g: Group) => openRows(g).length > 0 && openRows(g).every((r) => selected.value.includes(r.id));
+const allIds = (g: Group) => g.rows.map((r) => r.id);
+const allSelected = (g: Group) => g.rows.length > 0 && g.rows.every((r) => selected.value.includes(r.id));
 function toggleGroup(g: Group, on: boolean) {
-    const ids = openRows(g).map((r) => r.id);
+    const ids = allIds(g);
     selected.value = on ? [...new Set([...selected.value, ...ids])] : selected.value.filter((id) => !ids.includes(id));
 }
 const toggleRow = (id: number, on: boolean) => { selected.value = on ? [...new Set([...selected.value, id])] : selected.value.filter((x) => x !== id); };
-const canRequest = computed(() => selected.value.length > 0 && supplierId.value !== null && !busy.value);
+const openIds = computed(() => new Set(props.groups.flatMap((g) => openRows(g).map((r) => r.id))));
+const canRequest = computed(() => selected.value.length > 0 && selected.value.every((id) => openIds.value.has(id)) && supplierId.value !== null && !busy.value);
+function supplierFailed() {
+    if (!selected.value.length || busy.value || !confirm(t('demandPool.confirmFailed', { n: selected.value.length }))) return;
+    busy.value = true;
+    router.post(route('demand-pool.supplier-failed'), { demand_ids: selected.value }, { preserveScroll: true, onSuccess: () => (selected.value = []), onFinish: () => (busy.value = false) });
+}
 
 function request() {
     if (!canRequest.value) return;
@@ -46,6 +53,7 @@ function request() {
                     <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
                 </select>
                 <Button :disabled="!canRequest" class="h-11 sm:h-9" @click="request">{{ t('demandPool.request') }}</Button>
+                <Button variant="destructive" :disabled="!selected.length || busy" class="h-11 sm:h-9" @click="supplierFailed">{{ t('demandPool.supplierFailed') }}</Button>
             </div>
 
             <div class="overflow-x-auto">
@@ -58,7 +66,7 @@ function request() {
                     <tbody>
                         <template v-for="g in groups" :key="g.variant_id">
                             <tr class="border-t">
-                                <td class="p-2"><input type="checkbox" class="size-5" :disabled="!openRows(g).length" :checked="groupSelected(g)" :aria-label="g.name" @change="toggleGroup(g, ($event.target as HTMLInputElement).checked)" /></td>
+                                <td class="p-2"><input type="checkbox" class="size-5" :checked="allSelected(g)" :aria-label="g.name" @change="toggleGroup(g, ($event.target as HTMLInputElement).checked)" /></td>
                                 <td class="p-2">
                                     <button type="button" class="text-left font-medium underline-offset-2 hover:underline" @click="toggleOpen(g.variant_id)">{{ g.name }}</button>
                                     <span v-if="g.draft" class="bg-muted ml-2 rounded-full border px-2 py-0.5 text-xs">{{ t('demandPool.newProduct') }}</span>
@@ -68,7 +76,7 @@ function request() {
                                 <td class="p-2 text-right">{{ g.ordered }}</td><td class="p-2 text-right font-semibold">{{ g.to_buy }}</td>
                             </tr>
                             <tr v-for="r in open.includes(g.variant_id) ? g.rows : []" :key="r.id" class="bg-muted/30 border-t text-xs">
-                                <td class="p-2"><input type="checkbox" class="size-5" :disabled="r.status !== 'open'" :checked="selected.includes(r.id)" @change="toggleRow(r.id, ($event.target as HTMLInputElement).checked)" /></td>
+                                <td class="p-2"><input type="checkbox" class="size-5" :checked="selected.includes(r.id)" @change="toggleRow(r.id, ($event.target as HTMLInputElement).checked)" /></td>
                                 <td class="p-2">{{ r.customer ?? '—' }} · {{ r.invoice ?? '#' + r.invoice_id }}</td>
                                 <td class="p-2 text-right" colspan="2">{{ r.deposit_at ?? t('demandPool.noDeposit') }}</td>
                                 <td class="p-2 text-right">{{ t(`demandPool.status.${r.status}`) }}</td><td class="p-2 text-right">{{ r.qty }}</td>

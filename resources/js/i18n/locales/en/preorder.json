@@ -3,8 +3,21 @@
         "title": "Pre-order & Refund Policy",
         "description": "Defaults used when a pre-order is cancelled. Staff can override with a reason.",
         "refundRule": "Default on cancellation",
-        "rules": { "refund": "Refund the deposit to a cash account", "credit": "Keep as customer credit", "transfer": "Transfer to another pre-order" },
+        "rules": {
+            "refund": "Refund the deposit to a cash account",
+            "credit": "Keep as customer credit",
+            "transfer": "Transfer to another pre-order"
+        },
         "depositMin": "Minimum deposit (% of total)",
         "nonRefundable": "Deposit is non-refundable once the supplier quotation is accepted"
+    },
+    "cancel": {
+        "title": "Cancel pre-order",
+        "held": "Deposit held: ৳{n}",
+        "default": "policy default",
+        "account": "Pay refund from account",
+        "target": "Move deposit to pre-order",
+        "noTargets": "This customer has no other open pre-order.",
+        "reasonRequired": "Reason (required: differs from policy default)"
     }
 }

@@ -130,6 +130,7 @@ class InvoiceController extends Controller
             'invoice' => $invoice,
             'walink' => $waLink ?? null,
             'fulfillment' => app(\App\Services\Sales\InvoiceFulfillment::class)->current($invoice),
+            'preorder' => $this->preorderCancelInfo($invoice),
             'couriers' => \App\Models\Courier::where('active', true)->orderBy('name')->get(['id', 'code', 'name', 'driver']),
             'shipments' => $invoice->shipments()->with('courier:id,name,code')->latest('id')->get(),
             'printJobs' => $invoice->printJobs()
@@ -137,6 +138,22 @@ class InvoiceController extends Controller
                 ->limit(10)
                 ->get(),
         ]);
+    }
+
+    /** Data for the pre-order cancel dialog (Day 63); null unless this is an open pre-order. */
+    private function preorderCancelInfo(Invoice $invoice): ?array
+    {
+        if ($invoice->sale_type !== 'preorder' || ! in_array($invoice->fulfillment_status, \App\Services\Sales\InvoiceFulfillment::PREORDER_STATES, true)) {
+            return null;
+        }
+
+        return [
+            'held' => (float) $invoice->paid_amount,
+            'default' => app(\App\Services\Preorder\PreorderCancellation::class)->defaultChoice($invoice),
+            'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name']),
+            'targets' => $invoice->customer_id ? Invoice::where('sale_type', 'preorder')->where('customer_id', $invoice->customer_id)->where('id', '!=', $invoice->id)
+                ->whereIn('fulfillment_status', \App\Services\Sales\InvoiceFulfillment::PREORDER_STATES)->get(['id', 'invoice_id', 'grand_total']) : [],
+        ];
     }
 
     public function edit(Invoice $invoice)
