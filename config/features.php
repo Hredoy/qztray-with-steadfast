@@ -26,6 +26,8 @@ return [
         'preorders' => $flag('SALES_PREORDERS'),
         'fulfillment' => $flag('SALES_FULFILLMENT'),
         'returns' => $flag('SALES_RETURNS'),
+        // Day 56: Wholesale Products is retired: menu hidden, writes refused (GET stays readable). Owner flips it.
+        'wholesale_deprecated' => $flag('SALES_WHOLESALE_DEPRECATED'),
     ],
 
     'customers' => [

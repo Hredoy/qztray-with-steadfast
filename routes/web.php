@@ -28,7 +28,7 @@ Route::inertia('/', 'Welcome', [
 ])->name('home');
 
 Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard'])->name('customer-dashboard');
-Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store');
+Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
@@ -144,7 +144,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('finance/opening-balances/apply', [OpeningBalanceController::class, 'apply'])->name('finance.opening-balances.apply');
 
     Route::get('wholesale-products', [WholesaleController::class, 'index'])->name('wholesale-products.index');
-    Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update');
+    Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
     Route::post('/invoices/{invoice}/fulfillment/{action}', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'transition'])->name('invoices.fulfillment');
     Route::post('/invoices/{invoice}/ship', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'ship'])->name('invoices.ship');

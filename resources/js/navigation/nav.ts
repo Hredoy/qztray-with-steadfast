@@ -38,7 +38,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.customers', href: '/customers', icon: Users },
             { labelKey: 'nav.orderNotes', href: '/order-notes', icon: NotebookPen, hideWhenFlag: 'sales.quotations' },
             { labelKey: 'nav.products', href: '/products', icon: Package },
-            { labelKey: 'nav.wholesaleProducts', href: '/wholesale-products', icon: PackageCheck },
+            { labelKey: 'nav.wholesaleProducts', href: '/wholesale-products', icon: PackageCheck, hideWhenFlag: 'sales.wholesale_deprecated' },
             { labelKey: 'nav.purchaseImports', href: '/purchase-imports', icon: PackageSearch },
             { labelKey: 'nav.suppliers', href: '/suppliers', icon: Truck },
             { labelKey: 'nav.expenses', href: '/expenses', icon: Receipt },

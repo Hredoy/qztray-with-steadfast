@@ -4,7 +4,7 @@ import { Head, Link, router } from "@inertiajs/vue3";
 import axios from "axios";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -43,6 +43,43 @@ const shipForm = ref({
 });
 const selectedCourier = computed(() => props.couriers.find((c) => c.id === shipForm.value.courier_id));
 const needsArea = computed(() => ["pathao", "carrybee"].includes(selectedCourier.value?.driver ?? ""));
+
+type Opt = { id: number; name: string };
+const geo = ref<{ cities: Opt[]; zones: Opt[]; areas: Opt[] }>({ cities: [], zones: [], areas: [] });
+const isPathao = computed(() => selectedCourier.value?.driver === "pathao");
+const norm = (rows: any[], idKey: string, nameKey: string): Opt[] => (rows ?? []).map((r) => ({ id: r[idKey], name: r[nameKey] }));
+async function loadGeo(level: "cities" | "zones" | "areas") {
+    const o = shipForm.value.options;
+    const p = isPathao.value;
+    const url =
+        level === "cities" ? route(p ? "pathao.cities" : "carrybee.cities")
+        : level === "zones" ? route(p ? "pathao.zones" : "carrybee.zones", o.recipient_city)
+        : p ? route("pathao.areas", o.recipient_zone) : route("carrybee.areas", [o.recipient_city, o.recipient_zone]);
+    const key = level === "cities" ? ["city_id", "city_name"] : level === "zones" ? ["zone_id", "zone_name"] : ["area_id", "area_name"];
+    try {
+        const { data } = await axios.get(url);
+        geo.value[level] = p ? norm(data.data, key[0], key[1]) : norm(data.data, "id", "name");
+    } catch {
+        geo.value[level] = []; // dialog falls back to typing the id
+    }
+}
+watch(selectedCourier, () => {
+    geo.value = { cities: [], zones: [], areas: [] };
+    shipForm.value.options = { recipient_city: "", recipient_zone: "", recipient_area: "" };
+    needsArea.value && loadGeo("cities");
+});
+watch(() => shipForm.value.options.recipient_city, (c) => {
+    shipForm.value.options.recipient_zone = "";
+    shipForm.value.options.recipient_area = "";
+    geo.value.zones = [];
+    geo.value.areas = [];
+    c && loadGeo("zones");
+});
+watch(() => shipForm.value.options.recipient_zone, (z) => {
+    shipForm.value.options.recipient_area = "";
+    geo.value.areas = [];
+    z && loadGeo("areas");
+});
 
 function post(url: string, data: Record<string, any> = {}, onSuccess?: () => void) {
     busy.value = true;
@@ -282,9 +319,27 @@ function doPrint() {
                             <input v-model="shipForm.cost" type="number" min="0" step="0.01" class="rounded border px-2 py-1" />
                         </label>
                         <template v-if="needsArea">
-                            <label class="grid gap-1">{{ t('fulfillment.cityId') }}<input v-model="shipForm.options.recipient_city" type="number" class="rounded border px-2 py-1" /></label>
-                            <label class="grid gap-1">{{ t('fulfillment.zoneId') }}<input v-model="shipForm.options.recipient_zone" type="number" class="rounded border px-2 py-1" /></label>
-                            <label class="grid gap-1">{{ t('fulfillment.areaId') }}<input v-model="shipForm.options.recipient_area" type="number" class="rounded border px-2 py-1" /></label>
+                            <label class="grid gap-1">{{ t('fulfillment.cityId') }}
+                                <select v-if="geo.cities.length" v-model="shipForm.options.recipient_city" class="rounded border px-2 py-1">
+                                    <option value="">-</option>
+                                    <option v-for="o in geo.cities" :key="o.id" :value="o.id">{{ o.name }}</option>
+                                </select>
+                                <input v-else v-model="shipForm.options.recipient_city" type="number" class="rounded border px-2 py-1" />
+                            </label>
+                            <label class="grid gap-1">{{ t('fulfillment.zoneId') }}
+                                <select v-if="geo.zones.length" v-model="shipForm.options.recipient_zone" class="rounded border px-2 py-1">
+                                    <option value="">-</option>
+                                    <option v-for="o in geo.zones" :key="o.id" :value="o.id">{{ o.name }}</option>
+                                </select>
+                                <input v-else v-model="shipForm.options.recipient_zone" type="number" class="rounded border px-2 py-1" />
+                            </label>
+                            <label class="grid gap-1">{{ t('fulfillment.areaId') }}
+                                <select v-if="geo.areas.length" v-model="shipForm.options.recipient_area" class="rounded border px-2 py-1">
+                                    <option value="">-</option>
+                                    <option v-for="o in geo.areas" :key="o.id" :value="o.id">{{ o.name }}</option>
+                                </select>
+                                <input v-else v-model="shipForm.options.recipient_area" type="number" class="rounded border px-2 py-1" />
+                            </label>
                         </template>
                     </div>
                     <DialogFooter>
