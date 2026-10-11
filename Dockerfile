@@ -13,7 +13,7 @@ RUN composer install \
 
 FROM node:22-bookworm-slim AS node_runtime
 
-FROM php:8.2-apache
+FROM php:8.4-apache
 
 WORKDIR /var/www/html
 
