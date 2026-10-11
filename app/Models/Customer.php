@@ -10,7 +10,13 @@ class Customer extends Model
     protected $fillable = [
         'name',
         'phone',
+        'customer_group_id',
     ];
+
+    public function group(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(CustomerGroup::class, 'customer_group_id');
+    }
 
     public function addresses(): HasMany
     {

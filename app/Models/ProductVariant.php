@@ -16,6 +16,20 @@ class ProductVariant extends Model
 
     protected $casts = ['option_values' => 'array', 'is_default' => 'boolean', 'is_active' => 'boolean'];
 
+    protected static function booted(): void
+    {
+        // Every sale_price write (controller, sync, excel) lands in the Retail price row.
+        static::saved(function (self $v) {
+            if ($v->wasRecentlyCreated || $v->wasChanged('sale_price')) {
+                $retail = PriceList::where('is_default', true)->value('id');
+                $retail && VariantPrice::updateOrCreate(
+                    ['product_variant_id' => $v->id, 'price_list_id' => $retail, 'min_qty' => 1],
+                    ['price' => $v->sale_price ?? 0],
+                );
+            }
+        });
+    }
+
     /** Disabled variants are hidden from pickers/lookups unless they still hold stock. */
     public function scopeSellable($q)
     {
