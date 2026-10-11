@@ -95,7 +95,7 @@ class PurchaseImportController extends Controller
 
     public function show(PurchaseImport $purchaseImport): Response|\Illuminate\Http\RedirectResponse
     {
-        if ($purchaseImport->source === 'manual') {
+        if (in_array($purchaseImport->source, ['manual', 'quotation'], true)) {
             return redirect()->route('purchases.show', $purchaseImport);
         }
         $purchaseImport->load('items', 'purchaseCosts');

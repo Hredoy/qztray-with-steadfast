@@ -98,6 +98,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('purchase-quotations', \App\Http\Controllers\PurchaseQuotationController::class)->except(['destroy']);
     Route::post('purchase-quotations/{purchase_quotation}/status', [\App\Http\Controllers\PurchaseQuotationController::class, 'transition'])->name('purchase-quotations.status');
+    Route::post('purchase-quotations/{purchase_quotation}/accept', [\App\Http\Controllers\PurchaseQuotationController::class, 'accept'])->name('purchase-quotations.accept');
     Route::get('purchase-quotations/{purchase_quotation}/pdf', [\App\Http\Controllers\PurchaseQuotationController::class, 'pdf'])->name('purchase-quotations.pdf');
 
     Route::resource('purchase-returns', \App\Http\Controllers\PurchaseReturnController::class)->only(['index', 'create', 'store', 'show']);

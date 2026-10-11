@@ -10,6 +10,8 @@ interface Item { variant_id: number | null; name: string; sku: string | null; qt
 const props = defineProps<{
     quotation: { id: number; number: string; status: string; locked: boolean; supplier: { name: string } | null; valid_until: string | null; notes: string | null; items: Item[] };
     transitions: string[];
+    can_accept: boolean;
+    purchase_id: number | null;
     whatsapp_url: string | null;
     share_text: string;
 }>();
@@ -31,7 +33,9 @@ const act = (status: string) => router.post(route('purchase-quotations.status', 
             </PageHeader>
             <p v-if="quotation.locked" class="text-muted-foreground text-sm">{{ t('purchasing.locked') }}</p>
             <p v-if="!whatsapp_url" class="text-muted-foreground text-xs">{{ t('purchasing.noPhone') }}</p>
-            <div v-if="transitions.length" class="flex flex-wrap gap-2">
+            <Button v-if="purchase_id" as-child variant="outline" class="w-fit"><Link :href="route('purchases.show', purchase_id)">{{ t('purchasing.viewPurchase') }}</Link></Button>
+            <div v-if="transitions.length || can_accept" class="flex flex-wrap gap-2">
+                <Button v-if="can_accept" size="sm" @click="router.post(route('purchase-quotations.accept', quotation.id))">{{ t('purchasing.accept') }}</Button>
                 <Button v-for="s in transitions" :key="s" size="sm" :variant="s === 'rejected' ? 'destructive' : 'default'" @click="act(s)">{{ t(`purchasing.action.${s}`) }}</Button>
             </div>
             <dl class="grid gap-1 text-sm">

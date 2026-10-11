@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AcceptQuotation;
+use App\Models\PurchaseImport;
 use App\Models\PurchaseQuotation;
 use App\Models\Supplier;
 use App\Services\IdGenerateService;
@@ -57,7 +59,8 @@ class PurchaseQuotationController extends Controller
 
         return Inertia::render('purchase-quotations/Show', [
             'quotation' => $this->present($q),
-            // accepted is reserved for the Accept->purchase flow (Day 41)
+            'can_accept' => $q->status === 'quoted',
+            'purchase_id' => PurchaseImport::where('quotation_id', $q->id)->value('id'),
             'transitions' => array_values(array_diff(PurchaseQuotationService::TRANSITIONS[$q->status], ['accepted'])),
             'whatsapp_url' => $this->service->whatsappUrl($q),
             'share_text' => $this->service->text($q),
@@ -96,6 +99,13 @@ class PurchaseQuotationController extends Controller
         $this->service->transition($purchaseQuotation, $to);
 
         return back()->with('success', 'Status updated.');
+    }
+
+    public function accept(PurchaseQuotation $purchaseQuotation, AcceptQuotation $accept)
+    {
+        $po = $accept($purchaseQuotation);
+
+        return redirect()->route('purchases.show', $po)->with('success', 'Quotation accepted.');
     }
 
     public function pdf(PurchaseQuotation $purchaseQuotation)

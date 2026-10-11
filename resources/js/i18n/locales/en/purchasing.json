@@ -18,6 +18,8 @@
     "whatsapp": "Share on WhatsApp",
     "noPhone": "Supplier has no phone number, so WhatsApp sharing is unavailable.",
     "locked": "This quotation was accepted and is locked.",
+    "accept": "Accept and create purchase",
+    "viewPurchase": "View purchase",
     "addNewProduct": "Add new product (not in catalog)",
     "draftName": "New product name",
     "draftOptions": "Options (e.g. Color: Red)",
