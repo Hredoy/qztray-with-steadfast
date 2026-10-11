@@ -37,6 +37,7 @@
         "barcodeLabels": "Barcode Labels",
         "productImport": "Import / Export",
         "purchases": "Purchases",
+        "purchaseReturns": "Purchase Returns",
         "purchaseQuotations": "Purchase Quotations",
         "demandPool": "Demand Pool",
         "stockOverview": "Stock Overview",

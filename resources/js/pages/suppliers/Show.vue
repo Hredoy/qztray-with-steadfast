@@ -3,6 +3,7 @@ import { Head, Link, useForm } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 
 interface Import {
     id: number;
@@ -29,7 +30,9 @@ const props = defineProps<{
     payments: Payment[];
     totalDue: number;
     cashAccounts: { id: number; name: string; type: string }[];
+    preselect?: number | null;
 }>();
+const { t } = useI18n();
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: "Dashboard", href: route("dashboard") },
@@ -44,9 +47,10 @@ function money(v: number) {
 const dueImports = computed(() => props.imports.filter((i) => Number(i.due) > 0));
 
 const form = useForm({
-    purchase_import_ids: [] as number[],
+    purchase_import_ids: (props.preselect ? [props.preselect] : []) as number[],
     amount: "",
     method: "cash",
+    reference: "",
     paid_at: new Date().toISOString().slice(0, 10),
     notes: "",
     cash_account_id: null as number | null,
@@ -82,6 +86,7 @@ function submitPayment() {
                     <span class="text-lg font-semibold" :class="totalDue > 0 ? 'text-red-600' : 'text-green-600'">
                         Due: BDT {{ money(totalDue) }}
                     </span>
+                    <Link :href="route('suppliers.statement', supplier.id)" class="underline">{{ t('supplierLedger.statement') }}</Link>
                     <Link :href="route('suppliers.edit', supplier.id)" class="underline">Edit</Link>
                 </div>
             </div>
@@ -96,6 +101,7 @@ function submitPayment() {
                                 <th class="p-2 text-left">Invoice</th>
                                 <th class="p-2 text-left">Date</th>
                                 <th class="p-2 text-right">Total</th>
+                                <th class="p-2"></th>
                                 <th class="p-2 text-right">Due</th>
                             </tr>
                         </thead>
@@ -116,12 +122,13 @@ function submitPayment() {
                                 </td>
                                 <td class="p-2 text-gray-500">{{ imp.invoice_date ?? '—' }}</td>
                                 <td class="p-2 text-right">BDT {{ money(imp.total_amount) }}</td>
+                                <td class="p-2 text-right"><Link :href="route('purchase-returns.create', { purchase: imp.id })" class="text-xs underline">{{ t('purchaseReturns.return') }}</Link></td>
                                 <td class="p-2 text-right" :class="Number(imp.due) > 0 ? 'text-red-600' : 'text-green-600'">
                                     BDT {{ money(imp.due) }}
                                 </td>
                             </tr>
                             <tr v-if="!imports.length">
-                                <td colspan="5" class="p-4 text-center text-gray-500">No purchase invoices yet.</td>
+                                <td colspan="6" class="p-4 text-center text-gray-500">No purchase invoices yet.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -155,6 +162,10 @@ function submitPayment() {
                                 <option :value="null">— Not tracked in cash ledger —</option>
                                 <option v-for="acc in cashAccounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
                             </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-sm font-medium">{{ t('supplierLedger.reference') }}</label>
+                            <input v-model="form.reference" maxlength="100" class="w-full rounded-lg border p-2" />
                         </div>
                         <div>
                             <label class="mb-1 block text-sm font-medium">Date</label>

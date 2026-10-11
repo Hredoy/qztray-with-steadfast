@@ -100,8 +100,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('purchase-quotations/{purchase_quotation}/status', [\App\Http\Controllers\PurchaseQuotationController::class, 'transition'])->name('purchase-quotations.status');
     Route::get('purchase-quotations/{purchase_quotation}/pdf', [\App\Http\Controllers\PurchaseQuotationController::class, 'pdf'])->name('purchase-quotations.pdf');
 
+    Route::resource('purchase-returns', \App\Http\Controllers\PurchaseReturnController::class)->only(['index', 'create', 'store', 'show']);
+
     Route::resource('suppliers', SupplierController::class)->except(['destroy']);
+    Route::get('suppliers/{supplier}/statement', [SupplierController::class, 'statement'])->name('suppliers.statement');
+    Route::get('suppliers/{supplier}/statement/pdf', [SupplierController::class, 'statementPdf'])->name('suppliers.statement.pdf');
     Route::post('suppliers/{supplier}/bulk-payment', [SupplierController::class, 'bulkPayment'])->name('suppliers.bulk-payment');
+
+    Route::get('admin/purchase-line-fix', [\App\Http\Controllers\PurchaseLineFixController::class, 'index'])->name('purchase-line-fix.index');
+    Route::post('admin/purchase-line-fix', [\App\Http\Controllers\PurchaseLineFixController::class, 'apply'])->name('purchase-line-fix.apply');
 
     Route::resource('expenses', ExpenseController::class)->except(['show']);
     Route::resource('assets', AssetController::class)->except(['show', 'edit']);

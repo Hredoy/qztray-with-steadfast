@@ -91,6 +91,7 @@ export const navGroups: NavGroupDef[] = [
         collapsible: true,
         items: [
             { labelKey: 'nav.items.purchases', href: '/purchases', flag: 'purchasing' },
+            { labelKey: 'nav.items.purchaseReturns', href: '/purchase-returns', flag: 'purchasing' },
             { labelKey: 'nav.items.purchaseQuotations', href: '/purchase-quotations', flag: 'purchasing' },
             { labelKey: 'nav.items.demandPool', href: '/demand-pool', flag: 'purchasing' },
         ],

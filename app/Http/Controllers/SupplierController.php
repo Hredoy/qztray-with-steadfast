@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\CashAccount;
 use App\Models\Supplier;
+use App\Services\Purchasing\SupplierStatementService;
 use App\Services\PurchasePaymentService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -62,7 +64,27 @@ class SupplierController extends Controller
             'payments' => $payments,
             'totalDue' => (float) $imports->sum('due'),
             'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
+            'preselect' => request()->integer('purchase') ?: null,
         ]);
+    }
+
+    public function statement(Request $request, Supplier $supplier, SupplierStatementService $service)
+    {
+        $range = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
+
+        return Inertia::render('suppliers/Statement', [
+            'supplier' => $supplier->only('id', 'name', 'phone', 'address'),
+            'statement' => $service->build($supplier, $range['from'] ?? null, $range['to'] ?? null),
+        ]);
+    }
+
+    public function statementPdf(Request $request, Supplier $supplier, SupplierStatementService $service)
+    {
+        $range = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
+
+        return Pdf::loadView('prints.pdf.supplier-statement', [
+            'supplier' => $supplier, 's' => $service->build($supplier, $range['from'] ?? null, $range['to'] ?? null),
+        ])->setPaper('a4')->setOptions(['defaultFont' => 'DejaVu Sans'])->download('statement-supplier-'.$supplier->id.'.pdf');
     }
 
     public function edit(Supplier $supplier)
@@ -93,6 +115,7 @@ class SupplierController extends Controller
             'method' => ['nullable', 'string', 'max:255'],
             'paid_at' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'reference' => ['nullable', 'string', 'max:100'],
             'cash_account_id' => ['nullable', 'exists:cash_accounts,id'],
         ]);
 
@@ -105,7 +128,8 @@ class SupplierController extends Controller
             $data['method'] ?? null,
             $data['paid_at'],
             $data['notes'] ?? null,
-            $cashAccount
+            $cashAccount,
+            $data['reference'] ?? null
         );
 
         return back()->with('success', 'Payment recorded and allocated across selected invoices.');

@@ -1,0 +1,24 @@
+{
+    "statement": "Statement",
+    "reference": "Reference",
+    "title": "Supplier statement",
+    "opening": "Opening balance",
+    "closing": "Closing balance (we owe)",
+    "from": "From",
+    "to": "To",
+    "apply": "Apply",
+    "pdf": "Download PDF",
+    "date": "Date",
+    "type": "Type",
+    "ref": "Ref",
+    "purchases": "Purchases",
+    "credits": "Paid / returned",
+    "balance": "Balance",
+    "empty": "No activity in this range.",
+    "types": {
+        "purchase": "Purchase",
+        "payment": "Payment",
+        "return": "Return",
+        "prior_paid": "Paid at purchase"
+    }
+}
