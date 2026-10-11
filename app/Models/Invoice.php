@@ -86,6 +86,24 @@ class Invoice extends Model
         return $this->hasMany(PrintJob::class);
     }
 
+    /** Shared list filters for web + mobile: search/q, status (delivery), fulfillment, payment, courier, customer_id, from, to. */
+    public function scopeFilter($query, array $f)
+    {
+        $f = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $f);
+        $q = $f['search'] ?? $f['q'] ?? null;
+
+        return $query
+            ->when($q, fn ($qq) => $qq->where(fn ($s) => $s->where('invoice_id', 'like', "%{$q}%")
+                ->orWhere('stead_fast_id', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%")->orWhere('phone', 'like', "%{$q}%")))
+            ->when($f['courier'] ?? null, fn ($qq, $c) => $c === 'none' ? $qq->whereNull('courier') : $qq->where('courier', $c))
+            ->when($f['status'] ?? null, fn ($qq, $s) => $s === 'none' ? $qq->whereNull('delivery_status') : $qq->where('delivery_status', $s))
+            ->when($f['fulfillment'] ?? null, fn ($qq, $s) => $s === 'legacy' ? $qq->whereNull('fulfillment_status') : $qq->where('fulfillment_status', $s))
+            ->when($f['payment'] ?? null, fn ($qq, $s) => $qq->where('payment_status', $s))
+            ->when($f['customer_id'] ?? null, fn ($qq, $c) => $qq->where('customer_id', $c))
+            ->when($f['from'] ?? null, fn ($qq, $d) => $qq->whereDate('created_at', '>=', $d))
+            ->when($f['to'] ?? null, fn ($qq, $d) => $qq->whereDate('created_at', '<=', $d));
+    }
+
     protected static function booted(): void
     {
         static::updated(function (Invoice $invoice) {

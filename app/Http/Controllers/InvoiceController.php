@@ -29,29 +29,11 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        $q = $request->string('q')->toString();
-        $courier = $request->string('courier')->toString();
-        $status = $request->string('status')->toString();
-
-        $query = Invoice::query()
-            ->when($q, function ($query) use ($q) {
-                $query->where(function ($sub) use ($q) {
-                    $sub->where('invoice_id', 'like', "%{$q}%")
-                        ->orWhere('stead_fast_id', 'like', "%{$q}%")
-                        ->orWhere('name', 'like', "%{$q}%")
-                        ->orWhere('phone', 'like', "%{$q}%");
-                });
-            })
-            ->when($courier, function ($query) use ($courier) {
-                $courier === 'none'
-                    ? $query->whereNull('courier')
-                    : $query->where('courier', $courier);
-            })
-            ->when($status, function ($query) use ($status) {
-                $status === 'none'
-                    ? $query->whereNull('delivery_status')
-                    : $query->where('delivery_status', $status);
-            });
+        $filters = array_filter($request->only(['search', 'q', 'courier', 'status', 'fulfillment', 'payment', 'customer_id', 'from', 'to']), 'filled');
+        $filters['search'] ??= $filters['q'] ?? null;
+        unset($filters['q']);
+        $filters = array_filter($filters, 'filled');
+        $query = Invoice::query()->filter($filters);
 
         $invoices = (clone $query)
             ->latest('id')
@@ -62,11 +44,10 @@ class InvoiceController extends Controller
 
         return Inertia::render('invoices/Index', [
             'invoices' => $invoices,
-            'filters' => [
-                'q' => $q,
-                'courier' => $courier,
-                'status' => $status,
-            ],
+            'filters' => $filters,
+            'fulfillmentOptions' => ['confirmed', 'fulfilling', 'shipped', 'delivered', 'returned', 'cancelled'],
+            'paymentOptions' => ['unpaid', 'partial', 'paid'],
+            'customers' => \App\Models\Customer::orderBy('name')->limit(500)->get(['id', 'name']),
             'courierOptions' => ['steadfast', 'pathao', 'carrybee'],
             'statusOptions' => Invoice::query()
                 ->whereNotNull('delivery_status')
@@ -530,6 +511,8 @@ class InvoiceController extends Controller
             'logo' => 'logo',
             'instruction' => 'receipt',
             'combined' => 'full receipt',
+            'a4' => 'A4 invoice',
+            'thermal' => 'thermal invoice',
             default => 'packaging slip',
         };
     }
@@ -537,7 +520,7 @@ class InvoiceController extends Controller
     private function buildCombinedReceiptPdf(Invoice $invoice)
     {
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
-        $items = app(ParseInstructionService::class)->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         return Pdf::loadView('prints.pdf.combined-receipt', [
             'invoice' => $invoice,
@@ -553,7 +536,7 @@ class InvoiceController extends Controller
     private function buildInstructionPdf(Invoice $invoice)
     {
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
-        $items = app(ParseInstructionService::class)->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         return Pdf::loadView('prints.pdf.instruction-receipt', [
             'invoice' => $invoice,
@@ -585,13 +568,13 @@ class InvoiceController extends Controller
         return $this->buildCombinedReceiptPdf($invoice)->stream("combined-{$invoice->id}.pdf");
     }
 
-    public function instructionPdf(Invoice $invoice, ParseInstructionService $parser)
+    public function instructionPdf(Invoice $invoice)
     {
         // Brand logo (Asset 5 = main brand mark)
         $logo = $this->imgToDataUri(public_path('logo/SVG/Asset 5.svg'));
 
         // Parse instruction text into structured item list via OpenAI
-        $items = $parser->parse($invoice->instruction ?? '');
+        $items = app(InvoicePrintPdfService::class)->receiptItems($invoice);
 
         // 80mm × 297mm in points (1pt = 1/72 in, 1in = 25.4mm)
         $pdf = Pdf::loadView('prints.pdf.instruction-receipt', [
@@ -625,6 +608,13 @@ class InvoiceController extends Controller
 
         // stream = open in browser (perfect for iframe)
         return $pdf->stream("logos-{$invoice->id}.pdf");
+    }
+
+    public function invoicePdf(Invoice $invoice, string $type, InvoicePrintPdfService $pdfService)
+    {
+        abort_unless(in_array($type, ['a4', 'thermal'], true), 404);
+
+        return $pdfService->build($invoice, $type)->stream("invoice-{$type}-{$invoice->id}.pdf");
     }
 
     public function packagingSlipPdf(Invoice $invoice, InvoicePrintPdfService $pdfService)
