@@ -24,6 +24,8 @@ class User extends Authenticatable
         'email',
         'locale',
         'password',
+        'department_id',
+        'designation_id',
     ];
 
     /**
@@ -37,6 +39,16 @@ class User extends Authenticatable
         'two_factor_recovery_codes',
         'remember_token',
     ];
+
+    public function roles(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Role::class);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->roles()->where('name', 'super_admin')->exists();
+    }
 
     /**
      * Get the attributes that should be cast.
