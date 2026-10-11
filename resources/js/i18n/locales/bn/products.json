@@ -51,5 +51,24 @@
     "current": "বর্তমান",
     "newCount": "নতুন সংখ্যা",
     "reason": "কারণ (যেমন শারীরিক গণনা ২০২৬-০৯-২৪)",
-    "saveCount": "গণনা সংরক্ষণ"
+    "saveCount": "গণনা সংরক্ষণ",
+    "stock": "স্টক",
+    "list": {
+        "title": "পণ্য ও স্টক",
+        "barcodes": "বারকোড লেবেল",
+        "stockLabel": "স্টক",
+        "stock_in": "স্টকে আছে",
+        "stock_low": "কম স্টক",
+        "stock_out": "স্টক নেই",
+        "selectAll": "সব নির্বাচন",
+        "bulk": "বাল্ক অ্যাকশন",
+        "selected": "{count}টি নির্বাচিত",
+        "setActive": "সক্রিয় করুন",
+        "setInactive": "নিষ্ক্রিয় করুন",
+        "pickCategory": "ক্যাটাগরি বাছুন",
+        "setCategory": "ক্যাটাগরি দিন",
+        "variants": "{count}টি ভ্যারিয়েন্ট",
+        "confirmTitle": "নির্বাচিত পণ্যে প্রয়োগ করবেন?",
+        "confirmBody": "{count}টি নির্বাচিত পণ্যে {what} সেট করা হবে।"
+    }
 }

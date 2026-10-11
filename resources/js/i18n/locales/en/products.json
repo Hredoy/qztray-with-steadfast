@@ -51,5 +51,24 @@
     "current": "Current",
     "newCount": "New count",
     "reason": "Reason (e.g. physical count 2026-09-24)",
-    "saveCount": "Save Count"
+    "saveCount": "Save Count",
+    "stock": "Stock",
+    "list": {
+        "title": "Products & Stock",
+        "barcodes": "Barcode Labels",
+        "stockLabel": "Stock",
+        "stock_in": "In stock",
+        "stock_low": "Low stock",
+        "stock_out": "Out of stock",
+        "selectAll": "Select all",
+        "bulk": "Bulk actions",
+        "selected": "{count} selected",
+        "setActive": "Set active",
+        "setInactive": "Set inactive",
+        "pickCategory": "Choose category",
+        "setCategory": "Set category",
+        "variants": "{count} variants",
+        "confirmTitle": "Apply to selected products?",
+        "confirmBody": "Set {what} on {count} selected products."
+    }
 }
