@@ -1,0 +1,32 @@
+{
+    "opening": {
+        "title": "Opening Balances",
+        "description": "Enter starting cash, investor capital and supplier payments once. Preview first; nothing is saved until you apply.",
+        "downloadTemplate": "Download Excel template",
+        "upload": "Upload filled template",
+        "accounts": "Cash accounts",
+        "capital": "Investor capital",
+        "payments": "Supplier payments",
+        "addRow": "Add row",
+        "name": "Name",
+        "type": "Type",
+        "openingBalance": "Opening balance",
+        "account": "Account",
+        "amount": "Amount",
+        "date": "Date",
+        "investor": "Investor",
+        "supplier": "Supplier",
+        "due": "Due",
+        "preview": "Preview",
+        "apply": "Apply opening balances",
+        "errorsTitle": "Fix these rows before applying. Nothing was saved.",
+        "previewOk": "No problems found. Review and apply.",
+        "types": {
+            "cash_in_hand": "Cash in hand",
+            "bank": "Bank",
+            "mobile_banking": "Mobile banking",
+            "deposit": "Deposit",
+            "withdrawal": "Withdrawal"
+        }
+    }
+}

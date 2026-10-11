@@ -3,6 +3,7 @@
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\BarcodeController;
 use App\Http\Controllers\CashAccountController;
+use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -68,6 +69,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('cash-accounts/create', [CashAccountController::class, 'create'])->name('cash-accounts.create');
     Route::post('cash-accounts', [CashAccountController::class, 'store'])->name('cash-accounts.store');
     Route::post('cash-accounts/{cashAccount}/capital-transactions', [CashAccountController::class, 'storeCapitalTransaction'])->name('cash-accounts.capital-transactions.store');
+
+    Route::get('finance/opening-balances', [OpeningBalanceController::class, 'show'])->name('finance.opening-balances.show');
+    Route::get('finance/opening-balances/template', [OpeningBalanceController::class, 'template'])->name('finance.opening-balances.template');
+    Route::post('finance/opening-balances/preview', [OpeningBalanceController::class, 'preview'])->name('finance.opening-balances.preview');
+    Route::post('finance/opening-balances/apply', [OpeningBalanceController::class, 'apply'])->name('finance.opening-balances.apply');
 
     Route::get('wholesale-products', [WholesaleController::class, 'index'])->name('wholesale-products.index');
     Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update');

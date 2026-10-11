@@ -2,5 +2,6 @@ import common from './common.json';
 import nav from './nav.json';
 import auth from './auth.json';
 import ui from './ui.json';
+import finance from './finance.json';
 
-export default { common, nav, auth, ui };
+export default { common, nav, auth, ui, finance };

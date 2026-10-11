@@ -17,6 +17,8 @@ class CashLedgerEntry extends Model
 
     public const SOURCE_CAPITAL = 'capital';
 
+    public const SOURCE_OPENING = 'opening';
+
     protected $fillable = ['cash_account_id', 'source_type', 'source_id', 'amount', 'balance_after'];
 
     public function cashAccount(): BelongsTo
