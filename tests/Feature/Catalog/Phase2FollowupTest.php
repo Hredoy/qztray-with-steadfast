@@ -38,4 +38,36 @@ class Phase2FollowupTest extends TestCase
 
         $this->assertNull(ProductVariant::where('sku', 'TEE-M')->first());
     }
+
+    private function invoicePayload(array $extra = []): array
+    {
+        return ['name' => 'a', 'phone' => '1', 'address' => 'x', 'delivery_type' => 2, 'cod' => 10, 'total' => '10'] + $extra;
+    }
+
+    public function test_disabled_variant_sale_blocked_web_and_mobile_unless_override(): void
+    {
+        $off = ProductVariant::create(['product_id' => Product::create(['name' => 'Old'])->id, 'sku' => 'OLD', 'stock' => 3, 'is_active' => false]);
+        $items = [['product_variant_id' => $off->id]];
+        $u = \App\Models\User::factory()->create();
+        \App\Models\ApiToken::create(['user_id' => $u->id, 'name' => 't', 'token_hash' => hash('sha256', 'tok')]);
+
+        $this->actingAs($u)->post(route('invoices.store'), $this->invoicePayload(['items' => $items]))->assertSessionHasErrors('items');
+        $this->withToken('tok')->postJson('/api/mobile/invoices', $this->invoicePayload(['items' => $items]))->assertStatus(422)->assertJsonValidationErrors('items');
+        $this->assertSame(0, \App\Models\Invoice::count());
+
+        $this->withToken('tok')->postJson('/api/mobile/invoices', $this->invoicePayload(['items' => $items, 'allow_disabled' => true]))->assertCreated();
+        $inv = \App\Models\Invoice::firstOrFail();
+        $this->withToken('tok')->putJson("/api/mobile/invoices/{$inv->id}", $this->invoicePayload(['items' => $items]))->assertStatus(422);
+        $this->actingAs($u)->put(route('invoices.update', $inv), $this->invoicePayload(['items' => $items]))->assertSessionHasErrors('items');
+    }
+
+    public function test_mobile_payload_marks_disabled_stocked_variant(): void
+    {
+        ProductVariant::create(['product_id' => Product::create(['name' => 'Old'])->id, 'sku' => 'OLD', 'stock' => 3, 'is_active' => false]);
+        $u = \App\Models\User::factory()->create();
+        \App\Models\ApiToken::create(['user_id' => $u->id, 'name' => 't', 'token_hash' => hash('sha256', 'tok')]);
+
+        $this->withToken('tok')->getJson('/api/mobile/products')->assertJsonPath('data.0.variants.0.is_active', false);
+        $this->withToken('tok')->getJson('/api/mobile/products/lookup?code=OLD')->assertJsonPath('0.is_active', false);
+    }
 }

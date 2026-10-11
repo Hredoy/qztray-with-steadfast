@@ -85,6 +85,7 @@ export type ProductVariant = {
   cost_price: number
   sale_price: number
   stock: number
+  is_active?: boolean // false = disabled but still stocked; server rejects selling it
   product_name?: string
   label?: string
 }

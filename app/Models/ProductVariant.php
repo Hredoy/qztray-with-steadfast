@@ -22,6 +22,19 @@ class ProductVariant extends Model
         return $q->where(fn ($w) => $w->where('is_active', true)->orWhere('stock', '>', 0));
     }
 
+    /** Reject selling disabled variants (invoice create/update, web + mobile) unless $override is set. */
+    public static function assertSellable(array $data): void
+    {
+        $ids = collect($data['items'] ?? [])->pluck('product_variant_id')->filter()->unique();
+        if ($ids->isEmpty() || ! empty($data['allow_disabled'])) {
+            return;
+        }
+        $off = static::whereIn('id', $ids)->where('is_active', false)->pluck('sku', 'id');
+        if ($off->isNotEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['items' => 'Disabled variant(s) cannot be sold: '.$off->map(fn ($s, $id) => $s ?: "#$id")->implode(', ')]);
+        }
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

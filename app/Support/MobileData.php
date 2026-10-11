@@ -147,6 +147,7 @@ class MobileData
             'cost_price' => (float) $variant->cost_price,
             'sale_price' => (float) $variant->sale_price,
             'stock' => (int) $variant->stock,
+            'is_active' => (bool) $variant->is_active,
         ];
     }
 

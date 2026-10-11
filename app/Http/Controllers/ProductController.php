@@ -27,7 +27,7 @@ class ProductController extends Controller
         }
 
         // Search variants by SKU (exact first), then product name or variant name
-        $variants = ProductVariant::with('product')
+        $variants = ProductVariant::with('product')->sellable()
             ->where(function ($query) use ($q) {
                 $query->where('sku', $q)                          // exact SKU / barcode match
                       ->orWhere('sku', 'like', "%{$q}%")         // partial SKU
@@ -48,6 +48,7 @@ class ProductController extends Controller
                 'sale_price'   => $v->sale_price,
                 'cost_price'   => $v->cost_price,
                 'stock'        => $v->stock,
+                'is_active'    => (bool) $v->is_active,
                 'label'        => $v->variant_name
                     ? "{$v->product->name} — {$v->variant_name}"
                     : $v->product->name,

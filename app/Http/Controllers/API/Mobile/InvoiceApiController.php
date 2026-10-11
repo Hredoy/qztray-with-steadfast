@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\InvoiceController as WebInvoiceController;
 use App\Models\BusinessSetting;
 use App\Models\Invoice;
+use App\Models\ProductVariant;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
 use App\Services\InvoicePrintPdfService;
@@ -152,6 +153,7 @@ class InvoiceApiController extends Controller
             'item_weight' => ['required', 'numeric', 'min:0.1'],
             'item_description' => ['nullable', 'string', 'max:500'],
         ]);
+
 
         $storeId = $pathao->storeId();
 
@@ -370,7 +372,7 @@ class InvoiceApiController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'customer_id' => ['nullable', 'exists:customers,id'],
             'order_note_id' => ['nullable', 'exists:order_notes,id'],
             'wgt' => ['nullable', 'string', 'max:255'],
@@ -382,6 +384,13 @@ class InvoiceApiController extends Controller
             'total' => ['required', 'numeric', 'min:0'],
             'instruction' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'items' => ['nullable', 'array'],
+            'items.*.product_variant_id' => ['required', 'exists:product_variants,id'],
+            'allow_disabled' => ['nullable', 'boolean'],
         ]);
+        ProductVariant::assertSellable($data);
+
+        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled']); // no invoice line table: items are only a sale guard
+
     }
 }

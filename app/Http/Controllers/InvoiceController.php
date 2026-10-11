@@ -7,6 +7,7 @@ use App\Models\BusinessSetting;
 use App\Models\CashAccount;
 use App\Models\CashLedgerEntry;
 use App\Models\Invoice;
+use App\Models\ProductVariant;
 use App\Models\PrintJob;
 use App\Services\CashLedgerService;
 use App\Services\DirectPrintService;
@@ -231,6 +232,7 @@ class InvoiceController extends Controller
             'item_weight' => ['required', 'numeric', 'min:0.1'],
             'item_description' => ['nullable', 'string', 'max:500'],
         ]);
+
 
         $storeId = $pathao->storeId();
 
@@ -674,7 +676,7 @@ class InvoiceController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'wgt' => ['nullable', 'string', 'max:255'],
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:255'],
@@ -690,7 +692,14 @@ class InvoiceController extends Controller
             'payment_method' => ['required_if:delivery_type,1', 'nullable', 'in:cash,bkash,nagad,bank,cod'],
             'instruction' => ['nullable', 'string', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'items' => ['nullable', 'array'],
+            'items.*.product_variant_id' => ['required', 'exists:product_variants,id'],
+            'allow_disabled' => ['nullable', 'boolean'],
 
         ]);
+        ProductVariant::assertSellable($data);
+
+        return \Illuminate\Support\Arr::except($data, ['items', 'allow_disabled']); // no invoice line table: items are only a sale guard
+
     }
 }
