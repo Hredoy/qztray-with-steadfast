@@ -53,19 +53,33 @@ function createStyles(colors: ThemeColors) {
     buttonDanger: { backgroundColor: colors.danger },
     buttonDisabled: { opacity: 0.5 },
     buttonLabel: { color: colors.onBrand, fontWeight: '700', fontSize: 14 },
-    inputWrap: { gap: 8 },
-    inputLabel: { color: colors.text, fontWeight: '600', fontSize: 13 },
+    inputWrap: { gap: 8, width: '100%' },
+    inputLabel: { color: colors.textStrong, fontWeight: '700', fontSize: 14 },
     input: {
-      backgroundColor: colors.bgMuted,
-      borderRadius: 16,
-      borderWidth: 1,
+      width: '100%',
+      minHeight: 54,
+      backgroundColor: colors.bgElevated,
+      borderRadius: 14,
+      borderWidth: 1.5,
       borderColor: colors.border,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 15,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      fontSize: 16,
       color: colors.textStrong,
     },
-    inputMultiline: { minHeight: 96, textAlignVertical: 'top' },
+    inputFocused: { borderColor: colors.brand },
+    inputMultiline: { minHeight: 110, paddingTop: 14, textAlignVertical: 'top' },
+    inputRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8, width: '100%' },
+    scanButton: {
+      minHeight: 54,
+      paddingHorizontal: 18,
+      borderRadius: 14,
+      backgroundColor: colors.brand,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    selectRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    selectChevron: { color: colors.textMuted, fontSize: 14 },
     keyValue: { gap: 4 },
     keyLabel: { color: colors.textMuted, fontSize: 12, textTransform: 'uppercase' },
     keyValueText: { color: colors.text, fontSize: 15, fontWeight: '600' },
@@ -215,11 +229,12 @@ export function Input({
   const { colors } = useTheme()
   const styles = createStyles(colors)
   const [scanning, setScanning] = useState(false)
+  const [focused, setFocused] = useState(false)
 
   return (
     <View style={styles.inputWrap}>
       <Text style={styles.inputLabel}>{label}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={styles.inputRow}>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -228,10 +243,12 @@ export function Input({
         multiline={multiline}
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
-        style={[styles.input, multiline && styles.inputMultiline, scannable && { flex: 1 }]}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.input, multiline && styles.inputMultiline, focused && styles.inputFocused, scannable && { flex: 1, width: undefined }]}
       />
       {scannable ? (
-        <Pressable onPress={() => setScanning(true)} style={{ paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.brand }}>
+        <Pressable onPress={() => setScanning(true)} style={styles.scanButton}>
           <Text style={{ color: colors.onBrand, fontWeight: '700' }}>Scan</Text>
         </Pressable>
       ) : null}
@@ -298,7 +315,12 @@ export function SelectField({
     <View style={styles.inputWrap}>
       <Text style={styles.inputLabel}>{label}</Text>
       <Pressable style={[styles.input, styles.selectInput, disabled && styles.buttonDisabled]} onPress={open}>
-        <Text style={value ? styles.selectValue : styles.selectPlaceholder}>{value ? value.label : placeholder}</Text>
+        <View style={styles.selectRow}>
+          <Text style={[value ? styles.selectValue : styles.selectPlaceholder, { flex: 1 }]} numberOfLines={1}>
+            {value ? value.label : placeholder}
+          </Text>
+          <Text style={styles.selectChevron}>▼</Text>
+        </View>
       </Pressable>
 
       <Modal visible={visible} animationType="slide" transparent onRequestClose={() => setVisible(false)}>
