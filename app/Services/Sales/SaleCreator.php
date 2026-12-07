@@ -206,14 +206,12 @@ class SaleCreator
         });
     }
 
-    /** Only untouched, line-based, non-preorder sales whose stock is still merely reserved can have their lines edited. */
+    /** Line-based, non-preorder sales that are confirmed, fulfilling or shipped (stock reserved or already deducted) and have no returns can have their lines edited. */
     public static function isLineEditable(Invoice $invoice): bool
     {
         return $invoice->sale_type !== 'preorder'
-            && $invoice->stock_state === 'reserved'
-            && in_array(strtolower((string) $invoice->fulfillment_status), ['confirmed'], true)
-            && ! $invoice->stead_fast_id && ! $invoice->pathao_consignment_id && ! $invoice->carrybee_consignment_id
-            && ! $invoice->shipments()->exists()
+            && in_array($invoice->stock_state, ['reserved', 'deducted'], true)
+            && in_array(strtolower((string) $invoice->fulfillment_status), ['confirmed', 'fulfilling', 'shipped'], true)
             && $invoice->items()->exists()
             && ! \App\Models\SaleReturnItem::whereIn('invoice_item_id', $invoice->items()->pluck('id'))->exists();
     }
@@ -237,9 +235,15 @@ class SaleCreator
             $wh = $invoice->warehouse_id ? Warehouse::find($invoice->warehouse_id) : Warehouse::default();
             $ref = ['invoice', $invoice->id];
 
-            // 1. Give the old reservations back.
+            // 1. Give the old stock back: release reservations, or restock units already shipped out.
+            $deducted = $invoice->stock_state === 'deducted';
             foreach ($invoice->items()->with('variant')->get() as $old) {
-                $old->variant && $this->inventory->release($old->variant, (int) $old->qty, $ref, $wh);
+                if (! $old->variant) {
+                    continue;
+                }
+                $deducted
+                    ? $this->inventory->move($old->variant, 'adjust', (int) $old->qty, $ref, (float) $old->cost_snapshot ?: null, 'invoice edit: line removed/changed', $wh)
+                    : $this->inventory->release($old->variant, (int) $old->qty, $ref, $wh);
             }
             $oldGrand = (float) $invoice->grand_total;
 
@@ -271,7 +275,9 @@ class SaleCreator
                     'tax_amount' => $out['tax'], 'line_total' => $out['total'], 'cost_snapshot' => $v->last_cost ?? 0,
                 ]);
                 try {
-                    $events[] = $this->reserveLine($v, $out['qty'], $invoice, $wh, $enforce);
+                    $events[] = $ev = $this->reserveLine($v, $out['qty'], $invoice, $wh, $enforce);
+                    // Already-shipped invoice: the units go straight out again.
+                    $deducted && ($take = $ev['reserved'] ?? $out['qty']) > 0 && $this->inventory->deduct($v, $take, $ref, (float) $v->last_cost ?: null, $wh);
                 } catch (InsufficientStock $e) {
                     $errors["items.$i.qty"] = "Only {$e->available} in stock for {$this->label($v)} (requested {$e->requested}).";
                 }

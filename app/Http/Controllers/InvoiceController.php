@@ -196,8 +196,11 @@ class InvoiceController extends Controller
         if ($request->has('items') && SaleCreator::isLinePayload($request->all())) {
             $data = $this->validated($request, true);
             $sales->update($invoice, $data, $request->all());
+            $booked = $invoice->stead_fast_id || $invoice->pathao_consignment_id || $invoice->carrybee_consignment_id || $invoice->shipments()->exists();
 
-            return redirect()->route('invoices.show', $invoice->id)->with('success', 'Invoice updated. Stock has been adjusted.');
+            return redirect()->route('invoices.show', $invoice->id)
+                ->with('success', 'Invoice updated. Stock has been adjusted.')
+                ->with('warning', $booked ? 'A courier is already booked: its COD amount was NOT changed. Update it with the courier.' : null);
         }
 
         $data = $this->validated($request, false);

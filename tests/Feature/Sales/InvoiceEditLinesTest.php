@@ -73,11 +73,33 @@ class InvoiceEditLinesTest extends TestCase
         $this->assertEquals(100, app(\App\Services\CustomerLedgerService::class)->balance($c));
     }
 
-    public function test_shipped_invoice_cannot_have_lines_edited(): void
+    public function test_shipped_invoice_edit_restocks_and_rededucts(): void
+    {
+        $a = $this->variant();
+        $b = $this->variant();
+        $inv = $this->sale([['product_variant_id' => $a->id, 'qty' => 3]]);
+        $f = app(InvoiceFulfillment::class);
+        $f->startFulfilling($inv);
+        $f->ship($inv->fresh());
+        $this->assertSame(7, $this->lvl($a)->on_hand);
+
+        $inv = $this->edit($inv->fresh(), [['product_variant_id' => $a->id, 'qty' => 1], ['product_variant_id' => $b->id, 'qty' => 2]]);
+
+        $this->assertSame(9, $this->lvl($a)->on_hand);
+        $this->assertSame(8, $this->lvl($b)->on_hand);
+        $this->assertSame(0, $this->lvl($a)->reserved);
+        $this->assertSame('deducted', $inv->stock_state);
+        $this->assertEquals(300, $inv->grand_total);
+    }
+
+    public function test_delivered_invoice_cannot_have_lines_edited(): void
     {
         $a = $this->variant();
         $inv = $this->sale([['product_variant_id' => $a->id, 'qty' => 1]]);
-        app(InvoiceFulfillment::class)->startFulfilling($inv);
+        $f = app(InvoiceFulfillment::class);
+        $f->startFulfilling($inv);
+        $f->ship($inv->fresh());
+        $f->deliver($inv->fresh());
         $this->expectException(ValidationException::class);
         $this->edit($inv->fresh(), [['product_variant_id' => $a->id, 'qty' => 2]]);
     }
