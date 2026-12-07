@@ -118,7 +118,10 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice, WhatsAppFreeService $whatsAppFreeService)
     {
-        $invoice->load(['customer', 'orderNote']);
+        $invoice->load([
+            'customer', 'orderNote', 'items', 'payments.cashAccount:id,name',
+            'events' => fn ($q) => $q->latest('id')->limit(30),
+        ]);
 
         $whatsappSettings = BusinessSetting::where('key', 'whatsapp')->first();
 
@@ -159,13 +162,44 @@ class InvoiceController extends Controller
 
     public function edit(Invoice $invoice)
     {
-        return Inertia::render('invoices/Edit', [
-            'invoice' => $invoice,
-        ]);
+        $invoice->load('items');
+        $editable = SaleCreator::isLineEditable($invoice);
+        $props = ['invoice' => $invoice, 'lineEdit' => $editable];
+        if ($editable) {
+            $stock = \App\Models\StockLevel::where('warehouse_id', $invoice->warehouse_id)
+                ->whereIn('product_variant_id', $invoice->items->pluck('product_variant_id'))->get()->keyBy('product_variant_id');
+            $props += [
+                'lines' => $invoice->items->map(fn ($i) => [
+                    'product_variant_id' => $i->product_variant_id, 'name' => $i->name, 'sku' => $i->sku, 'qty' => (int) $i->qty,
+                    // what's free to sell = on hand − reserved by others; this invoice's own reservation counts as available
+                    'available' => max(0, (int) (($stock[$i->product_variant_id]->on_hand ?? 0) - ($stock[$i->product_variant_id]->reserved ?? 0))) + (int) $i->qty,
+                    'base_price' => (float) $i->unit_price,
+                    'unit_price' => auth()->user()?->can('prices.edit') ? (float) $i->unit_price : null,
+                    'discount' => (float) $i->discount > 0 ? (float) $i->discount : '', 'discount_type' => 'fixed',
+                    'tax_rate' => $i->tax_rate !== null ? (float) $i->tax_rate : '',
+                ])->values(),
+                'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
+                'deliveryCharge' => (float) $invoice->delivery_charge,
+                'sale' => [
+                    'tax' => \App\Support\Erp\TaxSettings::default(),
+                    'enforce' => \App\Support\Feature::on('inventory_enforce'),
+                    'canEditPrice' => (bool) auth()->user()?->can('prices.edit'),
+                ],
+            ];
+        }
+
+        return Inertia::render('invoices/Edit', $props);
     }
 
-    public function update(Request $request, Invoice $invoice)
+    public function update(Request $request, Invoice $invoice, SaleCreator $sales)
     {
+        if ($request->has('items') && SaleCreator::isLinePayload($request->all())) {
+            $data = $this->validated($request, true);
+            $sales->update($invoice, $data, $request->all());
+
+            return redirect()->route('invoices.show', $invoice->id)->with('success', 'Invoice updated. Stock has been adjusted.');
+        }
+
         $data = $this->validated($request, false);
 
         if ((int) $request->delivery_type === 1) {
@@ -631,11 +665,28 @@ class InvoiceController extends Controller
         return $pdf->stream("logos-{$invoice->id}.pdf");
     }
 
-    public function invoicePdf(Invoice $invoice, string $type, InvoicePrintPdfService $pdfService)
+    public function invoicePdf(Request $request, Invoice $invoice, string $type, InvoicePrintPdfService $pdfService)
     {
         abort_unless(in_array($type, ['a4', 'thermal'], true), 404);
 
-        return $pdfService->build($invoice, $type)->stream("invoice-{$type}-{$invoice->id}.pdf");
+        $pdf = $pdfService->build($invoice, $type);
+        $name = "invoice-{$invoice->invoice_id}.pdf";
+
+        return $request->boolean('download') ? $pdf->download($name) : $pdf->stream($name);
+    }
+
+    public function share(Invoice $invoice, \App\Services\InvoiceShareService $share)
+    {
+        return response()->json($share->bundle($invoice));
+    }
+
+    /** Public, signed link customers open from WhatsApp / Messenger — no login. */
+    public function publicPdf(Request $request, Invoice $invoice, InvoicePrintPdfService $pdfService)
+    {
+        $pdf = $pdfService->invoiceA4($invoice);
+        $name = "invoice-{$invoice->invoice_id}.pdf";
+
+        return $request->boolean('download') ? $pdf->download($name) : $pdf->stream($name);
     }
 
     public function packagingSlipPdf(Invoice $invoice, InvoicePrintPdfService $pdfService)

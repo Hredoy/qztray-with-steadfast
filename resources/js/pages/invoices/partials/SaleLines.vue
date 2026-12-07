@@ -16,6 +16,7 @@ const props = defineProps<{
     loyalty?: { enabled: boolean; redeem_value: number; min_redeem_points: number; max_redeem_percent: number };
     customers?: { id: number; loyalty_points?: number }[];
     cashAccounts?: { id: number; name: string; type: string }[];
+    alreadyPaid?: number; // edit mode: payments already recorded on the invoice
 }>();
 
 const { t } = useI18n();
@@ -160,7 +161,7 @@ const redeemValue = computed(() => (Number(props.form.redeem_points) || 0) * (pr
 const showRedeem = computed(() => !!props.loyalty?.enabled && !!props.form.customer_id && points.value > 0);
 watch(() => props.form.customer_id, () => (props.form.redeem_points = ''));
 
-const paid = computed(() => props.form.payments.reduce((a: number, p: any) => a + (Number(p.amount) || 0), 0) + redeemValue.value);
+const paid = computed(() => (props.alreadyPaid ?? 0) + props.form.payments.reduce((a: number, p: any) => a + (Number(p.amount) || 0), 0) + redeemValue.value);
 const due = computed(() => (totals.value ? Number(totals.value.grand_total) - paid.value : 0));
 
 function addPayment(amount: number | string = '') {

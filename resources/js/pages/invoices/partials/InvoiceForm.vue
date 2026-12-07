@@ -10,6 +10,7 @@ const props = defineProps<{
     cashAccounts?: { id: number; name: string; type: string }[];
     // Present on Create only: switches to the line-based sale form (Day 46). Edit/legacy invoices omit it.
     sale?: { tax: { rate: number; inclusive: boolean }; enforce: boolean; canEditPrice: boolean; preorder?: { enabled: boolean; depositMinPercent: number }; loyalty?: { enabled: boolean; redeem_value: number; min_redeem_points: number; max_redeem_percent: number } };
+    alreadyPaid?: number;
     customers?: { id: number; name: string; phone: string; address?: string | null; loyalty_points?: number }[];
 }>();
 
@@ -263,7 +264,7 @@ const codLocalError = computed(() => {
         </div>
 
         <div v-if="sale" class="md:col-span-2">
-            <SaleLines :form="form" :tax="sale.tax" :enforce="sale.enforce" :can-edit-price="sale.canEditPrice" :preorder="sale.preorder" :loyalty="sale.loyalty" :customers="customers" :cash-accounts="cashAccounts" />
+            <SaleLines :form="form" :tax="sale.tax" :enforce="sale.enforce" :can-edit-price="sale.canEditPrice" :preorder="sale.preorder" :loyalty="sale.loyalty" :customers="customers" :cash-accounts="cashAccounts" :already-paid="alreadyPaid" />
         </div>
     </div>
 </template>

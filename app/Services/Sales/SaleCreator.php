@@ -206,6 +206,119 @@ class SaleCreator
         });
     }
 
+    /** Only untouched, line-based, non-preorder sales whose stock is still merely reserved can have their lines edited. */
+    public static function isLineEditable(Invoice $invoice): bool
+    {
+        return $invoice->sale_type !== 'preorder'
+            && $invoice->stock_state === 'reserved'
+            && in_array(strtolower((string) $invoice->fulfillment_status), ['confirmed'], true)
+            && ! $invoice->stead_fast_id && ! $invoice->pathao_consignment_id && ! $invoice->carrybee_consignment_id
+            && ! $invoice->shipments()->exists()
+            && $invoice->items()->exists()
+            && ! \App\Models\SaleReturnItem::whereIn('invoice_item_id', $invoice->items()->pluck('id'))->exists();
+    }
+
+    /**
+     * Edit an existing line-based sale: reservations of the old lines are released, the new lines are priced and reserved
+     * exactly as on create, totals/payment status are recomputed, and the customer ledger gets the difference.
+     * Existing payments are kept; $in['payments'] are extra payments taken now.
+     */
+    public function update(Invoice $invoice, array $invoiceData, array $in): Invoice
+    {
+        $enforce = Feature::on('inventory_enforce');
+
+        return DB::transaction(function () use ($invoice, $invoiceData, $in, $enforce) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if (! self::isLineEditable($invoice)) {
+                throw ValidationException::withMessages(['items' => 'This invoice can no longer have its products edited.']);
+            }
+            $customer = $invoice->customer_id ? Customer::with('group.priceList')->find($invoice->customer_id) : null;
+            $isWalkIn = (int) ($invoiceData['delivery_type'] ?? $invoice->delivery_type) === 1;
+            $wh = $invoice->warehouse_id ? Warehouse::find($invoice->warehouse_id) : Warehouse::default();
+            $ref = ['invoice', $invoice->id];
+
+            // 1. Give the old reservations back.
+            foreach ($invoice->items()->with('variant')->get() as $old) {
+                $old->variant && $this->inventory->release($old->variant, (int) $old->qty, $ref, $wh);
+            }
+            $oldGrand = (float) $invoice->grand_total;
+
+            // 2. Price the new lines.
+            [$variants, $lines] = $this->lines($in['items'], $customer, false);
+            $priced = $this->priceSale($lines, $in, $customer, strict: true);
+            $totals = $priced['totals'];
+            $grand = (float) $totals['grand_total'];
+
+            $extra = $this->payments($in['payments'] ?? [], $invoiceData, false, $grand);
+            $paid = round((float) $invoice->paid_amount + array_sum(array_column($extra, 'amount')), 2);
+            if ($paid > $grand + 0.001) {
+                throw ValidationException::withMessages(['payments' => "Already paid {$paid} is more than the new total {$grand}. Refund or remove payments first."]);
+            }
+            $due = round($grand - $paid, 2);
+
+            // 3. Replace the lines and reserve the new ones.
+            $invoice->items()->delete();
+            PromotionRedemption::where('invoice_id', $invoice->id)->delete();
+            $events = [];
+            $errors = [];
+            foreach (array_values($in['items']) as $i => $it) {
+                $v = $variants[$it['product_variant_id']];
+                $out = $totals['lines'][$i];
+                $invoice->items()->create([
+                    'product_variant_id' => $v->id, 'name' => $this->label($v), 'sku' => $v->sku, 'qty' => $out['qty'],
+                    'unit_price' => $out['unit_price'], 'discount' => $out['discount'],
+                    'tax_rate' => $lines[$i]['tax_rate'] ?? \App\Support\Erp\TaxSettings::default()['rate'],
+                    'tax_amount' => $out['tax'], 'line_total' => $out['total'], 'cost_snapshot' => $v->last_cost ?? 0,
+                ]);
+                try {
+                    $events[] = $this->reserveLine($v, $out['qty'], $invoice, $wh, $enforce);
+                } catch (InsufficientStock $e) {
+                    $errors["items.$i.qty"] = "Only {$e->available} in stock for {$this->label($v)} (requested {$e->requested}).";
+                }
+            }
+            if ($errors) {
+                throw ValidationException::withMessages($errors); // rolls back the release and every change above
+            }
+
+            // 4. Extra payments + ledgers.
+            foreach ($extra as $p) {
+                $payment = $invoice->payments()->create([
+                    'type' => 'payment', 'amount' => $p['amount'], 'cash_account_id' => $p['cash_account_id'],
+                    'method' => $p['method'], 'paid_at' => now(), 'user_id' => auth()->id(),
+                ]);
+                $customer && $this->customerLedger->postPayment($invoice, $payment);
+                $p['cash_account_id'] && $this->ledger->post(CashAccount::findOrFail($p['cash_account_id']), CashLedgerEntry::SOURCE_SALE, $invoice->id, $p['amount']);
+            }
+            $delta = round($grand - $oldGrand, 2);
+            if ($customer && $delta > 0) {
+                $this->customerLedger->post($customer, 'sale', $delta, 0, 'invoice_edit', $invoice->id, $invoice->invoice_id.' edited');
+            } elseif ($customer && $delta < 0) {
+                $this->customerLedger->postReturn($customer, -$delta, 'invoice_edit', $invoice->id, $invoice->invoice_id.' edited');
+            }
+            foreach ($priced['promotions']['applied'] as $a) {
+                PromotionRedemption::create(['promotion_id' => $a['promotion_id'], 'invoice_id' => $invoice->id, 'customer_id' => $customer?->id, 'amount' => $a['amount']]);
+            }
+
+            // 5. Header.
+            $invoice->fill(\Illuminate\Support\Arr::only($invoiceData, ['name', 'phone', 'address', 'delivery_type', 'notes', 'wgt']));
+            $invoice->forceFill([
+                'total' => $totals['grand_total'],
+                'instruction' => $this->instruction($variants, $lines, $in['items']),
+                'cod' => $isWalkIn ? 0 : ($invoiceData['cod'] ?? $due),
+                'subtotal' => $totals['subtotal'], 'discount_total' => $totals['discount_total'], 'tax_total' => $totals['tax_total'],
+                'delivery_charge' => $totals['delivery_charge'], 'grand_total' => $totals['grand_total'],
+                'paid_amount' => $paid, 'due_amount' => $due,
+                'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid'),
+            ])->save();
+            $invoice->events()->create(['type' => 'edited', 'user_id' => auth()->id(), 'payload' => ['old_total' => $oldGrand, 'grand_total' => $totals['grand_total'], 'lines' => count($lines)]]);
+            foreach (array_filter($events) as $e) {
+                $invoice->events()->create(['type' => 'oversold', 'user_id' => auth()->id(), 'payload' => $e]);
+            }
+
+            return $invoice;
+        });
+    }
+
     /** Reserves what stock allows; with enforcement off the shortfall is returned (logged as 'oversold'), never negative stock. */
     private function reserveLine(ProductVariant $v, int $qty, Invoice $invoice, Warehouse $wh, bool $enforce): ?array
     {

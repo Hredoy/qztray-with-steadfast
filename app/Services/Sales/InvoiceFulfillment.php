@@ -36,6 +36,8 @@ class InvoiceFulfillment
         'startFulfilling' => [[self::CONFIRMED, self::READY], self::FULFILLING],
         'ship' => [[self::FULFILLING], self::SHIPPED],
         'deliver' => [[self::SHIPPED], self::DELIVERED],
+        // Pickup / walk-in sales skip the courier: fulfilling -> delivered in one step, stock deducted.
+        'pickup' => [[self::FULFILLING], self::DELIVERED],
         'return' => [[self::SHIPPED, self::DELIVERED], self::RETURNED],
         'cancel' => [[self::CONFIRMED, self::FULFILLING], self::CANCELLED],
     ];
@@ -79,6 +81,11 @@ class InvoiceFulfillment
         return $this->go($i, 'deliver');
     }
 
+    public function pickup(Invoice $i): Invoice
+    {
+        return $this->go($i, 'pickup');
+    }
+
     public function return(Invoice $i, string $reason = ''): Invoice
     {
         return $this->go($i, 'return', ['reason' => $reason]);
@@ -105,7 +112,7 @@ class InvoiceFulfillment
             if (in_array($invoice->stock_state, ['reserved', 'deducted'], true)) {
                 $this->moveStock($invoice, $name, $payload['reason'] ?? null);
                 $invoice->stock_state = match ($name) {
-                    'ship' => 'deducted',
+                    'ship', 'pickup' => 'deducted',
                     'cancel', 'return' => 'none',
                     default => $invoice->stock_state,
                 };
@@ -143,7 +150,7 @@ class InvoiceFulfillment
             // Units already handled by partial sale returns (restocked or damaged) must not come back twice.
             $left = $item->qty - (int) \App\Models\SaleReturnItem::where('invoice_item_id', $item->id)->sum('qty');
             match ($name) {
-                'ship' => $this->inventory->deduct($item->variant, $item->qty, $ref, $cost, $wh),
+                'ship', 'pickup' => $this->inventory->deduct($item->variant, $item->qty, $ref, $cost, $wh),
                 'cancel' => $this->inventory->release($item->variant, $item->qty, $ref, $wh),
                 'return' => $left > 0 ? $this->inventory->move($item->variant, 'sale_return', $left, $ref, $cost, $reason, $wh) : null,
                 default => null,
