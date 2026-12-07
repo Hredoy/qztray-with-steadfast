@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 170">
+  <path d="M215 0 C230 40 290 60 340 40 C400 18 420 70 470 80 C520 90 560 60 595 70 L595 0 Z" fill="#ece5fb"/>
+  <path d="M200 0 C215 46 280 74 338 52 C396 32 410 88 466 96 C520 104 560 74 595 86" fill="none" stroke="#b9a2f2" stroke-width="3.5"/>
+  <path d="M205 0 C220 36 280 58 336 38" fill="none" stroke="#d6c8f7" stroke-width="2"/>
+  <!-- lipstick -->
+  <g transform="rotate(-18 150 40)">
+    <rect x="132" y="6" width="34" height="46" rx="6" fill="#f25c82"/>
+    <rect x="132" y="48" width="34" height="14" rx="3" fill="#2f3354"/>
+    <path d="M148 22 C142 16 136 24 148 32 C160 24 154 16 148 22 Z" fill="#fff"/>
+  </g>
+  <!-- compact -->
+  <circle cx="262" cy="42" r="22" fill="#2f3354"/>
+  <circle cx="262" cy="42" r="16" fill="#cfe4ff"/>
+  <circle cx="262" cy="42" r="9" fill="#f25c82"/>
+  <!-- brush -->
+  <g transform="rotate(35 340 50)" fill="none" stroke="#e4d7f7" stroke-width="2">
+    <rect x="334" y="12" width="12" height="30" rx="6"/>
+    <rect x="337" y="42" width="6" height="40" rx="3"/>
+  </g>
+  <!-- dots -->
+  <g fill="#2f3354"><circle cx="40" cy="22" r="2.2"/><circle cx="52" cy="22" r="2.2"/><circle cx="64" cy="22" r="2.2"/><circle cx="46" cy="32" r="2.2"/><circle cx="58" cy="32" r="2.2"/></g>
+</svg>

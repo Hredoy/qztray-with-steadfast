@@ -46,6 +46,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/preorders/{invoice}/deposit', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'deposit']);
 
         Route::apiResource('invoices', InvoiceApiController::class);
+        Route::post('/invoices/{invoice}/fulfillment/{action}', [InvoiceApiController::class, 'fulfillment']);
         Route::post('/invoices/{invoice}/steadfast', [InvoiceApiController::class, 'bookSteadfast']);
         Route::post('/invoices/{invoice}/pathao', [InvoiceApiController::class, 'bookPathao']);
         Route::get('/pathao/cities', [InvoiceApiController::class, 'pathaoCities']);
@@ -57,6 +58,9 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::get('/carrybee/cities/{cityId}/zones/{zoneId}/areas', [InvoiceApiController::class, 'carrybeeAreas']);
         Route::post('/invoices/{invoice}/refresh-tracking', [InvoiceApiController::class, 'refreshTracking']);
         Route::post('/invoices/{invoice}/direct-print', [InvoiceApiController::class, 'directPrint']);
+        Route::post('/invoices/{invoice}/print-jobs', [InvoiceApiController::class, 'queuePrint']);
+        Route::get('/invoices/{invoice}/print/a4', [InvoiceApiController::class, 'a4Pdf']);
+        Route::get('/invoices/{invoice}/share', [InvoiceApiController::class, 'share']);
         Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceApiController::class, 'packagingSlipPdf']);
         Route::get('/invoices/{invoice}/print/instruction-pdf', [InvoiceApiController::class, 'instructionPdf']);
         Route::get('/invoices/{invoice}/print/combined-receipt', [InvoiceApiController::class, 'combinedReceiptPdf']);

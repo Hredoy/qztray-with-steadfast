@@ -22,6 +22,10 @@ import {
 import { ThemeColors, useTheme } from '../theme'
 import { useToast } from '../Toast'
 import { APP_LOGO } from '../brand'
+import type { FulfillAction } from '../fulfillment'
+import { fulfillmentState } from '../fulfillment'
+import { InvoiceCard } from '../InvoiceCard'
+import { InvoiceDetail } from '../InvoiceDetail'
 import { NewSaleModal } from './NewSaleModal'
 import { PreordersModule } from './PreordersModule'
 import { QuotationsModule } from './QuotationsModule'
@@ -722,8 +726,8 @@ function InvoicesModule({ token }: { token: string }) {
 
   const directPrint = async (id: number, type: string) => {
     try {
-      await apiRequest(`/invoices/${id}/direct-print?type=${type}`, { token, method: 'POST' })
-      toast.success('Print queued', 'The server-side print command was sent.')
+      await apiRequest(`/invoices/${id}/print-jobs?type=${type}`, { token, method: 'POST' })
+      toast.success('Print queued', 'Sent to the shop printer.')
     } catch (error) {
       toast.error('Print failed', error instanceof Error ? error.message : 'Try again.')
     }
@@ -772,7 +776,58 @@ function InvoicesModule({ token }: { token: string }) {
     setCarrybeeAreas([])
   }
 
+  const [reasonFor, setReasonFor] = useState<{ invoice: Invoice; action: 'return' | 'cancel' } | null>(null)
+  const [reason, setReason] = useState('')
+  const [fulfilling, setFulfilling] = useState(false)
+
+  const runFulfill = async (target: Invoice, action: FulfillAction, why?: string) => {
+    setFulfilling(true)
+    try {
+      const result = await apiRequest<{ data: Invoice }>(`/invoices/${target.id}/fulfillment/${action}`, { token, method: 'POST', body: why ? { reason: why } : {} })
+      if (selectedInvoice?.id === target.id) {
+        setSelectedInvoice(result.data)
+      }
+      await load()
+      const done = { start: 'Processing started', ship: 'Marked as shipped', deliver: 'Marked as delivered', return: 'Marked as returned', cancel: 'Order cancelled' }[action]
+      toast.success(done, target.invoice_id)
+      return true
+    } catch (error) {
+      toast.error('Update failed', error instanceof Error ? error.message : 'Try again.')
+      return false
+    } finally {
+      setFulfilling(false)
+    }
+  }
+
+  const fulfill = (target: Invoice, action: FulfillAction) => {
+    if (action === 'return' || action === 'cancel') {
+      setReason('')
+      setReasonFor({ invoice: target, action })
+      return
+    }
+    void runFulfill(target, action)
+  }
+
+  const submitReason = async () => {
+    if (!reasonFor || !reason.trim()) {
+      toast.error('Reason required', 'Please tell us why.')
+      return
+    }
+    if (await runFulfill(reasonFor.invoice, reasonFor.action, reason.trim())) {
+      setReasonFor(null)
+    }
+  }
+
   const afterCourierBooked = async (updatedInvoice: Invoice) => {
+    // Booking a courier means the parcel is on its way: move confirmed/processing orders to Shipped.
+    if (['confirmed', 'fulfilling', 'ready'].includes(fulfillmentState(updatedInvoice))) {
+      try {
+        const shipped = await apiRequest<{ data: Invoice }>(`/invoices/${updatedInvoice.id}/fulfillment/ship`, { token, method: 'POST', body: {} })
+        updatedInvoice = shipped.data
+      } catch {
+        // Booking succeeded; status can be moved manually from the invoice.
+      }
+    }
     if (selectedInvoice?.id === updatedInvoice.id) {
       setSelectedInvoice(updatedInvoice)
     }
@@ -959,28 +1014,19 @@ function InvoicesModule({ token }: { token: string }) {
         <LoadingCard />
       ) : items.length ? (
         items.map((item) => (
-          <Card key={item.id}>
-            <KeyValue label={item.invoice_id} value={`${item.name} • ${money(item.total)}`} />
-            <KeyValue label="Courier" value={`${courierLabel(item)}${trackingId(item) ? ` • ${trackingId(item)}` : ''}`} />
-            <KeyValue label="Status" value={item.delivery_status ?? 'Pending'} />
-            <View style={stylesShared.rowWrap}>
-              <Button label="View" variant="secondary" onPress={() => openView(item)} />
-              <Button label="Edit" variant="secondary" onPress={() => openEdit(item)} />
-              {isBooked(item) ? (
-                <Button label="Track" onPress={() => refreshTracking(item.id)} />
-              ) : (
-                <Button label="Book" onPress={() => openCourier(item)} />
-              )}
-              <Button label="Slip" variant="secondary" onPress={() => Linking.openURL(item.print_urls.packaging_slip)} />
-              <Button label="Delete" variant="danger" onPress={() => remove(item.id)} />
-            </View>
-            <View style={stylesShared.rowWrap}>
-              <Button label="Instruction" variant="secondary" onPress={() => Linking.openURL(item.print_urls.instruction_pdf)} />
-              <Button label="Combined" variant="secondary" onPress={() => Linking.openURL(item.print_urls.combined_receipt)} />
-              <Button label="Logo" variant="secondary" onPress={() => Linking.openURL(item.print_urls.logo_pdf)} />
-              <Button label="Server Print" variant="secondary" onPress={() => directPrint(item.id, 'packaging-slip')} />
-            </View>
-          </Card>
+          <InvoiceCard
+            key={item.id}
+            invoice={item}
+            token={token}
+            booked={isBooked(item)}
+            courier={courierLabel(item)}
+            onView={() => openView(item)}
+            onEdit={() => openEdit(item)}
+            onBookOrTrack={() => (isBooked(item) ? refreshTracking(item.id) : openCourier(item))}
+            onServerPrint={() => directPrint(item.id, 'packaging-slip')}
+            onDelete={() => remove(item.id)}
+            onFulfill={(action) => fulfill(item, action)}
+          />
         ))
       ) : (
         <EmptyState title="No invoices found" subtitle="Create invoices directly or convert them from order notes." />
@@ -1022,64 +1068,22 @@ function InvoicesModule({ token }: { token: string }) {
         <Button label="Save invoice" onPress={save} />
       </AppModal>
 
-      <AppModal visible={viewVisible} title={selectedInvoice?.invoice_id ?? 'Invoice'} onClose={closeView}>
-        {selectedInvoice ? (
-          <>
-            <Card>
-              <SectionTitle title="Invoice Details" />
-              <KeyValue label="Customer" value={selectedInvoice.name} />
-              <KeyValue label="Phone" value={selectedInvoice.phone} />
-              <KeyValue label="Address" value={selectedInvoice.address} />
-              <KeyValue label="Delivery Type" value={selectedInvoice.delivery_type === 1 ? 'Advance' : 'Delivery'} />
-              <KeyValue label="Weight" value={selectedInvoice.wgt ?? '-'} />
-              <KeyValue label="COD" value={money(selectedInvoice.cod)} />
-              <KeyValue label="Total" value={money(selectedInvoice.total)} />
-              <KeyValue label="Courier" value={courierLabel(selectedInvoice)} />
-              <KeyValue label="Tracking ID" value={trackingId(selectedInvoice) ?? 'Not booked'} />
-              <KeyValue label="Delivery Status" value={selectedInvoice.delivery_status ?? 'Pending'} />
-              {selectedInvoice.delivery_status_checked_at ? (
-                <KeyValue label="Last Checked" value={new Date(selectedInvoice.delivery_status_checked_at).toLocaleString()} />
-              ) : null}
-            </Card>
+      <InvoiceDetail
+        invoice={selectedInvoice}
+        token={token}
+        visible={viewVisible}
+        booked={selectedInvoice ? isBooked(selectedInvoice) : false}
+        onClose={closeView}
+        onEdit={() => selectedInvoice && openEdit(selectedInvoice)}
+        onBookOrTrack={() => selectedInvoice && (isBooked(selectedInvoice) ? refreshTracking(selectedInvoice.id) : openCourier(selectedInvoice))}
+        onServerPrint={() => selectedInvoice && directPrint(selectedInvoice.id, 'packaging-slip')}
+        onDelete={() => selectedInvoice && remove(selectedInvoice.id)}
+        onFulfill={(action) => selectedInvoice && fulfill(selectedInvoice, action)}
+      />
 
-            <Card>
-              <SectionTitle title="Notes" />
-              <KeyValue label="Instruction" value={selectedInvoice.instruction || '-'} />
-              <KeyValue label="Notes" value={selectedInvoice.notes || '-'} />
-            </Card>
-
-            {selectedInvoice.customer ? (
-              <Card>
-                <SectionTitle title="Customer Record" />
-                <KeyValue label={selectedInvoice.customer.name} value={selectedInvoice.customer.phone} />
-                {selectedInvoice.customer.addresses[0] ? <KeyValue label="Primary address" value={selectedInvoice.customer.addresses[0].address} /> : null}
-              </Card>
-            ) : null}
-
-            {selectedInvoice.order_note ? (
-              <Card>
-                <SectionTitle title="Order Note" />
-                <KeyValue label="Products" value={selectedInvoice.order_note.product_list} />
-                <KeyValue label="Paid" value={money(selectedInvoice.order_note.paid)} />
-                <KeyValue label="Due" value={money(selectedInvoice.order_note.due)} />
-              </Card>
-            ) : null}
-
-            <View style={stylesShared.rowWrap}>
-              <Button label="Edit" onPress={() => openEdit(selectedInvoice)} />
-              {isBooked(selectedInvoice) ? (
-                <Button label="Refresh Status" variant="secondary" onPress={() => refreshTracking(selectedInvoice.id)} />
-              ) : (
-                <Button label="Book Courier" variant="secondary" onPress={() => openCourier(selectedInvoice)} />
-              )}
-              <Button label="Slip" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.packaging_slip)} />
-              <Button label="Instruction" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.instruction_pdf)} />
-              <Button label="Combined" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.combined_receipt)} />
-              <Button label="Logo" variant="secondary" onPress={() => Linking.openURL(selectedInvoice.print_urls.logo_pdf)} />
-              <Button label="Server Print" variant="secondary" onPress={() => directPrint(selectedInvoice.id, 'packaging-slip')} />
-            </View>
-          </>
-        ) : null}
+      <AppModal visible={!!reasonFor} title={reasonFor?.action === 'return' ? 'Mark as returned' : 'Cancel order'} onClose={() => setReasonFor(null)}>
+        <Input label="Reason" value={reason} onChangeText={setReason} placeholder="Why is this happening?" multiline />
+        <Button label={fulfilling ? 'Saving…' : 'Confirm'} variant={reasonFor?.action === 'cancel' ? 'danger' : 'primary'} onPress={submitReason} disabled={fulfilling} />
       </AppModal>
 
       <AppModal

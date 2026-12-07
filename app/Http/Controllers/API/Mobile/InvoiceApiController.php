@@ -9,6 +9,8 @@ use App\Models\Invoice;
 use App\Models\ProductVariant;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
+use App\Exceptions\IllegalFulfillmentTransition;
+use App\Services\Sales\InvoiceFulfillment;
 use App\Services\Sales\SaleCreator;
 use App\Services\InvoicePrintPdfService;
 use App\Services\CarrybeeCourierService;
@@ -122,6 +124,35 @@ class InvoiceApiController extends Controller
         return response()->json([
             'message' => 'Steadfast order created: '.$invoice->stead_fast_id,
             'data' => MobileData::invoice($invoice->fresh(), $request->bearerToken()),
+        ]);
+    }
+
+    /** Fulfillment transitions: start | ship | deliver | return | cancel. `ship` starts fulfilling first when still confirmed/ready. */
+    public function fulfillment(Request $request, Invoice $invoice, string $action, InvoiceFulfillment $fulfillment)
+    {
+        abort_unless(in_array($action, ['start', 'ship', 'deliver', 'return', 'cancel'], true), 404);
+        $data = $request->validate(['reason' => [in_array($action, ['return', 'cancel'], true) ? 'required' : 'nullable', 'string', 'max:500']]);
+
+        try {
+            match ($action) {
+                'start' => $fulfillment->startFulfilling($invoice),
+                'ship' => (function () use ($fulfillment, $invoice) {
+                    if (in_array($fulfillment->current($invoice), [InvoiceFulfillment::CONFIRMED, InvoiceFulfillment::READY], true)) {
+                        $fulfillment->startFulfilling($invoice);
+                    }
+                    $fulfillment->ship($invoice, ['courier' => $invoice->courier]);
+                })(),
+                'deliver' => $fulfillment->deliver($invoice),
+                'return' => $fulfillment->return($invoice, $data['reason']),
+                'cancel' => $fulfillment->cancel($invoice, $data['reason']),
+            };
+        } catch (IllegalFulfillmentTransition $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Invoice updated.',
+            'data' => MobileData::invoice($invoice->fresh()->load('items'), $request->bearerToken()),
         ]);
     }
 
@@ -328,6 +359,21 @@ class InvoiceApiController extends Controller
     public function directPrint(Request $request, Invoice $invoice, DirectPrintService $printer, WebInvoiceController $webInvoiceController)
     {
         return $webInvoiceController->directPrint($request, $invoice, $printer);
+    }
+
+    public function queuePrint(Request $request, Invoice $invoice, WebInvoiceController $webInvoiceController)
+    {
+        return $webInvoiceController->queuePrint($request, $invoice);
+    }
+
+    public function a4Pdf(Request $request, Invoice $invoice, WebInvoiceController $webInvoiceController, InvoicePrintPdfService $pdfService)
+    {
+        return $webInvoiceController->invoicePdf($request, $invoice, 'a4', $pdfService);
+    }
+
+    public function share(Invoice $invoice, \App\Services\InvoiceShareService $share)
+    {
+        return response()->json(['data' => $share->bundle($invoice)]);
     }
 
     public function packagingSlipPdf(Invoice $invoice, WebInvoiceController $webInvoiceController, InvoicePrintPdfService $pdfService)

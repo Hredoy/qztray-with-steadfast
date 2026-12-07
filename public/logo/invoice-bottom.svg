@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 130">
+  <path d="M0 40 C60 20 120 70 190 76 C260 82 300 50 360 62 C420 74 470 120 595 100 L595 130 L0 130 Z" fill="#ece5fb"/>
+  <path d="M0 52 C60 34 120 84 190 90 C260 96 300 64 360 76 C420 88 470 130 595 112" fill="none" stroke="#b9a2f2" stroke-width="3.5"/>
+  <!-- lipstick -->
+  <g transform="rotate(8 415 70)">
+    <rect x="400" y="40" width="26" height="46" rx="4" fill="#2f3354"/>
+    <rect x="402" y="14" width="22" height="30" rx="4" fill="#f25c82"/>
+    <path d="M404 14 L424 8 L424 20 Z" fill="#f25c82"/>
+  </g>
+  <!-- nail polish -->
+  <g transform="translate(468 52)">
+    <rect x="0" y="12" width="28" height="30" rx="6" fill="#f25c82"/>
+    <rect x="8" y="2" width="12" height="12" rx="2" fill="#2f3354"/>
+  </g>
+  <!-- dots -->
+  <g fill="#2f3354"><circle cx="520" cy="96" r="2.2"/><circle cx="532" cy="96" r="2.2"/><circle cx="544" cy="96" r="2.2"/><circle cx="526" cy="106" r="2.2"/><circle cx="538" cy="106" r="2.2"/></g>
+</svg>

@@ -115,6 +115,7 @@ class MobileData
             'due' => (float) $invoice->due_amount,
             'payment_status' => $invoice->payment_status,
             'fulfillment_status' => $invoice->fulfillment_status,
+            'fulfillment' => app(\App\Services\Sales\InvoiceFulfillment::class)->current($invoice),
             'stock_state' => $invoice->stock_state,
             'items' => $invoice->relationLoaded('items') ? $invoice->items->map(fn ($i) => [
                 'id' => $i->id, 'product_variant_id' => $i->product_variant_id, 'name' => $i->name, 'sku' => $i->sku,
@@ -137,6 +138,7 @@ class MobileData
                 'packaging_slip' => url("/api/mobile/invoices/{$invoice->id}/print/packaging-slip{$query}"),
                 'instruction_pdf' => url("/api/mobile/invoices/{$invoice->id}/print/instruction-pdf{$query}"),
                 'combined_receipt' => url("/api/mobile/invoices/{$invoice->id}/print/combined-receipt{$query}"),
+                'a4_pdf' => url("/api/mobile/invoices/{$invoice->id}/print/a4{$query}"),
                 'logo_pdf' => url("/api/mobile/invoices/{$invoice->id}/print/logo-pdf{$query}"),
             ],
             'created_at' => $invoice->created_at?->toISOString(),

@@ -66,4 +66,24 @@ class InvoicePrintTest extends TestCase
         }
         $this->get("/invoices/{$i->id}/print/document/xyz")->assertNotFound();
     }
+
+    public function test_signed_public_pdf_and_share_bundle(): void
+    {
+        $i = $this->withLines();
+        $share = app(\App\Services\InvoiceShareService::class);
+
+        $this->get("/i/{$i->id}/pdf")->assertForbidden();
+        $r = $this->get($share->pdfUrl($i))->assertOk();
+        $this->assertStringContainsString('application/pdf', $r->headers->get('content-type'));
+        $this->get($share->pdfUrl($i, true))->assertOk()->assertHeader('content-disposition');
+
+        $bundle = $share->bundle($i);
+        $this->assertStringContainsString('Blue Tee', $bundle['text']);
+        $this->assertStringNotContainsString('http', $bundle['text']);
+        $this->assertStringStartsWith('https://wa.me/', $bundle['whatsapp_url']);
+
+        $this->actingAs(User::factory()->create());
+        $this->getJson("/invoices/{$i->id}/share")->assertOk()->assertJsonStructure(['text', 'pdf_url', 'whatsapp_url']);
+        $this->get("/invoices/{$i->id}/print/document/a4?download=1")->assertOk()->assertHeader('content-disposition');
+    }
 }

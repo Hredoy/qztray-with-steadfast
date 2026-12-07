@@ -33,6 +33,9 @@ Route::inertia('/', 'Welcome', [
 Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard'])->name('customer-dashboard');
 Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
+Route::get('/i/{invoice}/pdf', [InvoiceController::class, 'publicPdf'])
+    ->middleware('signed')->name('invoices.public.pdf');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -255,6 +258,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/invoices/{invoice}/print/document/{type}', [InvoiceController::class, 'invoicePdf'])
         ->whereIn('type', ['a4', 'thermal'])->name('invoices.print.document');
+
+    Route::get('/invoices/{invoice}/share', [InvoiceController::class, 'share'])->name('invoices.share');
 
     Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceController::class, 'packagingSlipPdf'])
         ->name('invoices.print.packagingSlip');

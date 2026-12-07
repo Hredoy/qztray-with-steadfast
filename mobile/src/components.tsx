@@ -428,13 +428,13 @@ export function AppModal({
   const styles = createStyles(colors)
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={styles.modalShell}>
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle}>{title}</Text>
           <Button label="Close" variant="secondary" onPress={onClose} />
         </View>
-        <ScrollView contentContainerStyle={styles.modalContent}>{children}</ScrollView>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>{children}</ScrollView>
       </View>
     </Modal>
   )

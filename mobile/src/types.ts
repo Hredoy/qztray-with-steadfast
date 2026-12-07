@@ -75,16 +75,21 @@ export type Invoice = {
   due?: number
   payment_status?: string | null
   fulfillment_status?: string | null
+  /** Normalised state: confirmed | fulfilling | shipped | delivered | returned | cancelled (+ pre-order states) */
+  fulfillment?: string
   stock_state?: string | null
   instruction?: string | null
   notes?: string | null
   customer?: Customer | null
   order_note?: OrderNote | null
+  created_at?: string | null
+  items?: { id: number; name: string; sku?: string | null; qty: number; unit_price: number; discount: number; line_total: number }[]
   print_urls: {
     packaging_slip: string
     instruction_pdf: string
     combined_receipt: string
     logo_pdf: string
+    a4_pdf: string
   }
 }
 

@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Customer-facing business name (invoices, share messages).
+    'business_name' => env('BUSINESS_NAME', 'Scoopy Sheet'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

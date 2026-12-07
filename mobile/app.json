@@ -15,14 +15,16 @@
       "backgroundColor": "#f2e2ec"
     },
     "plugins": [
-      ["expo-camera", { "cameraPermission": "Allow Scoopy Sheet to use the camera to scan barcodes." }]
+      ["expo-camera", { "cameraPermission": "Allow Scoopy Sheet to use the camera to scan barcodes." }],
+      "expo-notifications"
     ],
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.jpg",
         "backgroundColor": "#f2e2ec"
       },
-      "package": "com.vamiro.mobile"
+      "package": "com.vamiro.mobile",
+      "permissions": ["CAMERA", "POST_NOTIFICATIONS"]
     },
     "extra": {
       "apiBaseUrl": "https://vamiro.shop/api/mobile",

@@ -216,14 +216,18 @@ class InvoicePrintPdfService
 
     public function invoiceA4(Invoice $invoice)
     {
-        return Pdf::loadView('prints.pdf.invoice-a4', $this->documentData($invoice))
+        return Pdf::loadView('prints.pdf.invoice-a4', $this->documentData($invoice) + ['brandLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')), 'signature' => $this->imgToDataUri(public_path('logo/signature.svg')), 'decoTop' => $this->imgToDataUri(public_path('logo/invoice-top.svg')), 'decoBottom' => $this->imgToDataUri(public_path('logo/invoice-bottom.svg'))])
             ->setPaper('a4')->setOptions(['defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
     }
 
     public function invoiceThermal(Invoice $invoice)
     {
-        return Pdf::loadView('prints.pdf.invoice-thermal', $this->documentData($invoice))
-            ->setPaper([0, 0, 226.77, 841.89])->setOptions(['dpi' => 203, 'defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
+        $data = $this->documentData($invoice) + ['brandLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'))];
+        // 80mm roll: size the page to the content so no long blank strip is fed.
+        $height = max(300, 250 + count($data['lines']) * 34 + count($data['payments']) * 14);
+
+        return Pdf::loadView('prints.pdf.invoice-thermal', $data)
+            ->setPaper([0, 0, 226.77, $height])->setOptions(['dpi' => 203, 'defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
     }
 
     public function combined(Invoice $invoice)
