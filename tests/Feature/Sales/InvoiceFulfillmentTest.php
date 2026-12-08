@@ -120,6 +120,19 @@ class InvoiceFulfillmentTest extends TestCase
         $this->assertSame('none', $inv->fresh()->stock_state);
     }
 
+    public function test_deliver_and_pickup_clear_the_due_as_paid(): void
+    {
+        foreach (['shipped' => 'deliver', 'fulfilling' => 'pickup'] as $from => $action) {
+            [$inv] = $this->invoice($from, 'deducted');
+            $inv->forceFill(['grand_total' => 240, 'paid_amount' => 40, 'due_amount' => 200, 'payment_status' => 'partial'])->save();
+            $out = app(F::class)->{$action}($inv);
+            $this->assertSame('paid', $out->payment_status);
+            $this->assertEquals(0, $out->due_amount);
+            $this->assertEquals(240, $out->paid_amount);
+            $this->assertEquals(200, $inv->payments()->sum('amount'));
+        }
+    }
+
     public function test_cancel_releases_reservation(): void
     {
         [$inv, $v] = $this->invoice('confirmed', 'reserved');

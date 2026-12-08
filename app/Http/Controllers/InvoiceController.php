@@ -179,6 +179,7 @@ class InvoiceController extends Controller
                     'tax_rate' => $i->tax_rate !== null ? (float) $i->tax_rate : '',
                 ])->values(),
                 'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
+                'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone', 'loyalty_points']),
                 'deliveryCharge' => (float) $invoice->delivery_charge,
                 'sale' => [
                     'tax' => \App\Support\Erp\TaxSettings::default(),

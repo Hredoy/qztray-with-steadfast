@@ -11,6 +11,7 @@ const props = defineProps<{
     deliveryCharge?: number;
     cashAccounts?: { id: number; name: string; type: string }[];
     sale?: { tax: { rate: number; inclusive: boolean }; enforce: boolean; canEditPrice: boolean };
+    customers?: { id: number; name: string; phone: string; address?: string | null; loyalty_points?: number }[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -63,7 +64,7 @@ function submit() {
                     Add, remove or change products below. Stock reserved for this invoice is released and re-reserved to match, and the
                     totals and customer balance are adjusted. Payments already recorded ({{ Number(invoice.paid_amount || 0).toFixed(2) }}) are kept.
                 </p>
-                <InvoiceForm :form="form" :sale="lineEdit ? sale : undefined" :cash-accounts="cashAccounts" :already-paid="Number(invoice.paid_amount || 0)" />
+                <InvoiceForm :form="form" :sale="lineEdit ? sale : undefined" :customers="lineEdit ? customers : undefined" :invoice-id="invoice.id" :cash-accounts="cashAccounts" :already-paid="Number(invoice.paid_amount || 0)" />
                 <div class="mt-4 flex justify-end">
                     <button
                         class="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-50"

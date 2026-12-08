@@ -136,6 +136,9 @@ class SaleReturnTest extends TestCase
     {
         $v = $this->variant();
         $inv = $this->delivered($v, 4, 0);
+        // Delivery now settles the due, so put the invoice back to unpaid to exercise the unpaid-return path.
+        $inv->payments()->delete();
+        $inv->forceFill(['paid_amount' => 0, 'due_amount' => 400, 'payment_status' => 'unpaid'])->save();
         $item = $inv->items()->first();
         $this->svc()->create($inv, [$item->id => ['qty' => 1]]);
         $this->assertEquals(300, $inv->fresh()->due_amount);

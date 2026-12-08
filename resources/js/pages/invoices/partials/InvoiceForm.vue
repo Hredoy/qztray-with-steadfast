@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import axios from "axios";
 import { useI18n } from "vue-i18n";
 import SaleLines from "./SaleLines.vue";
+import CustomerCombobox from "@/components/app/CustomerCombobox.vue";
 
 const props = defineProps<{
     form: any;
@@ -11,6 +12,7 @@ const props = defineProps<{
     // Present on Create only: switches to the line-based sale form (Day 46). Edit/legacy invoices omit it.
     sale?: { tax: { rate: number; inclusive: boolean }; enforce: boolean; canEditPrice: boolean; preorder?: { enabled: boolean; depositMinPercent: number }; loyalty?: { enabled: boolean; redeem_value: number; min_redeem_points: number; max_redeem_percent: number } };
     alreadyPaid?: number;
+    invoiceId?: number; // set on Edit: the customer of a saved invoice is shown but cannot be switched (ledger entries are tied to it)
     customers?: { id: number; name: string; phone: string; address?: string | null; loyalty_points?: number }[];
 }>();
 
@@ -147,10 +149,7 @@ const codLocalError = computed(() => {
     <div class="grid gap-4 md:grid-cols-2">
         <div v-if="sale && customers" class="md:col-span-2">
             <label class="mb-1 block text-sm font-medium">{{ t('sales.customer') }}</label>
-            <select v-model="form.customer_id" class="w-full rounded-lg border bg-background p-2 text-foreground" @change="pickCustomer">
-                <option :value="null">{{ t('sales.walkInCustomer') }}</option>
-                <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }} - {{ c.phone }}</option>
-            </select>
+            <CustomerCombobox v-model="form.customer_id" :customers="customers"   :walk-in-label="t('sales.walkInCustomer')" :disabled="!!invoiceId" @change="pickCustomer" />
         </div>
 
         <div>

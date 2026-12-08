@@ -119,6 +119,7 @@ class InvoiceFulfillment
             }
 
             $name === 'cancel' && $this->reverseLedger($invoice);
+            in_array($name, ['deliver', 'pickup'], true) && $this->settleDue($invoice);
 
             $invoice->fulfillment_status = $to;
             $invoice->save();
@@ -129,6 +130,24 @@ class InvoiceFulfillment
 
             return $invoice;
         });
+    }
+
+    /** Delivered / picked up means the money is in: record whatever is still due as paid (collected on delivery) so due clears to 0. */
+    private function settleDue(Invoice $invoice): void
+    {
+        $due = round((float) $invoice->due_amount, 2);
+        // POS sales on credit are deliberately left owing: the customer pays the balance later.
+        if ($due <= 0 || $invoice->register_session_id) {
+            return;
+        }
+        $payment = $invoice->payments()->create([
+            'type' => 'payment', 'amount' => $due, 'cash_account_id' => null, 'method' => 'cod',
+            'ref' => 'Collected on delivery', 'paid_at' => now(), 'user_id' => auth()->id(),
+        ]);
+        $this->customerLedger->postPayment($invoice, $payment);
+        $invoice->paid_amount = round((float) $invoice->paid_amount + $due, 2);
+        $invoice->due_amount = 0;
+        $invoice->payment_status = 'paid';
     }
 
     /** A ready pre-order may ship once paid in full, or when the unpaid balance is collected by the courier (COD). */
