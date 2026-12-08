@@ -100,6 +100,26 @@ class InvoiceFulfillmentTest extends TestCase
         $this->assertSame(['courier' => 'x'], $inv->events()->first()->payload);
     }
 
+    public function test_start_fulfilling_deducts_stock_and_ship_does_not_deduct_again(): void
+    {
+        [$inv, $v] = $this->invoice('confirmed', 'reserved');
+        $this->assertSame([10, 2], $this->lvl($v));
+        $out = app(F::class)->startFulfilling($inv);
+        $this->assertSame([8, 0], $this->lvl($v));
+        $this->assertSame('deducted', $out->stock_state);
+        app(F::class)->ship($inv);
+        $this->assertSame([8, 0], $this->lvl($v));
+    }
+
+    public function test_cancel_while_fulfilling_puts_deducted_stock_back(): void
+    {
+        [$inv, $v] = $this->invoice('confirmed', 'reserved');
+        app(F::class)->startFulfilling($inv);
+        app(F::class)->cancel($inv, 'oops');
+        $this->assertSame([10, 0], $this->lvl($v));
+        $this->assertSame('none', $inv->fresh()->stock_state);
+    }
+
     public function test_cancel_releases_reservation(): void
     {
         [$inv, $v] = $this->invoice('confirmed', 'reserved');

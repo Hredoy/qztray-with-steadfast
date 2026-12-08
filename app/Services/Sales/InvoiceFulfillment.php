@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * confirmed -> fulfilling -> shipped -> delivered | returned ; confirmed|fulfilling -> cancelled.
  * Rule: repeating a transition is rejected (the invoice is already past it), so it is never applied twice.
- * stock_state 'legacy' invoices only change status; items-based ones move stock (reserved->deducted at ship,
+ * stock_state 'legacy' invoices only change status; items-based ones move stock (reserved->deducted when fulfilling starts,
  * release on cancel, restock via 'sale_return' on return).
  */
 class InvoiceFulfillment
@@ -112,7 +112,7 @@ class InvoiceFulfillment
             if (in_array($invoice->stock_state, ['reserved', 'deducted'], true)) {
                 $this->moveStock($invoice, $name, $payload['reason'] ?? null);
                 $invoice->stock_state = match ($name) {
-                    'ship', 'pickup' => 'deducted',
+                    'startFulfilling', 'ship', 'pickup' => 'deducted',
                     'cancel', 'return' => 'none',
                     default => $invoice->stock_state,
                 };
@@ -149,9 +149,14 @@ class InvoiceFulfillment
             $cost = (float) $item->cost_snapshot ?: null;
             // Units already handled by partial sale returns (restocked or damaged) must not come back twice.
             $left = $item->qty - (int) \App\Models\SaleReturnItem::where('invoice_item_id', $item->id)->sum('qty');
+            // Stock leaves when fulfilling starts. ship/pickup only deduct for invoices still 'reserved' (started before this rule).
             match ($name) {
-                'ship', 'pickup' => $this->inventory->deduct($item->variant, $item->qty, $ref, $cost, $wh),
-                'cancel' => $this->inventory->release($item->variant, $item->qty, $ref, $wh),
+                'startFulfilling' => $invoice->stock_state === 'reserved' ? $this->inventory->deduct($item->variant, $item->qty, $ref, $cost, $wh) : null,
+                'ship', 'pickup' => $invoice->stock_state === 'reserved' ? $this->inventory->deduct($item->variant, $item->qty, $ref, $cost, $wh) : null,
+                // Cancelled while fulfilling: the units were already taken out, so put them back; otherwise drop the reservation.
+                'cancel' => $invoice->stock_state === 'deducted'
+                    ? $this->inventory->move($item->variant, 'sale_return', $item->qty, $ref, $cost, $reason ?: 'invoice cancelled', $wh)
+                    : $this->inventory->release($item->variant, $item->qty, $ref, $wh),
                 'return' => $left > 0 ? $this->inventory->move($item->variant, 'sale_return', $left, $ref, $cost, $reason, $wh) : null,
                 default => null,
             };
