@@ -23,7 +23,7 @@ function pickCustomer() {
     if (!c) return;
     props.form.name = c.name;
     props.form.phone = c.phone;
-    props.form.address = c.address ?? props.form.address;
+    props.form.address = c.address || props.form.address;
 }
 
 const submitLabel = computed(() => props.submitText ?? "Save");

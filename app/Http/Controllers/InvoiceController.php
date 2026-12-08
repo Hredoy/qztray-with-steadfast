@@ -64,11 +64,23 @@ class InvoiceController extends Controller
         ]);
     }
 
+    /** Customers for the invoice form dropdown, each with their most recent saved address so picking one fills the address. */
+    private function customerOptions()
+    {
+        return \App\Models\Customer::orderBy('name')
+            ->with(['addresses' => fn ($q) => $q->latest('id')])
+            ->get(['id', 'name', 'phone', 'loyalty_points'])
+            ->map(fn ($c) => [
+                'id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'loyalty_points' => $c->loyalty_points,
+                'address' => $c->addresses->first()?->address,
+            ])->values();
+    }
+
     public function create()
     {
         return Inertia::render('invoices/Create', [
             'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
-            'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone', 'loyalty_points']),
+            'customers' => $this->customerOptions(),
             'sale' => [
                 'tax' => \App\Support\Erp\TaxSettings::default(),
                 'enforce' => \App\Support\Feature::on('inventory_enforce'),
@@ -179,7 +191,7 @@ class InvoiceController extends Controller
                     'tax_rate' => $i->tax_rate !== null ? (float) $i->tax_rate : '',
                 ])->values(),
                 'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name', 'type']),
-                'customers' => \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone', 'loyalty_points']),
+                'customers' => $this->customerOptions(),
                 'deliveryCharge' => (float) $invoice->delivery_charge,
                 'sale' => [
                     'tax' => \App\Support\Erp\TaxSettings::default(),
