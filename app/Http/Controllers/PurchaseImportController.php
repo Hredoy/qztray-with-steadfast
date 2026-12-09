@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Funder;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\PurchaseCost;
@@ -113,6 +114,7 @@ class PurchaseImportController extends Controller
                 'amount_paid' => $purchaseImport->amount_paid,
                 'due' => $purchaseImport->due,
                 'status' => $purchaseImport->status,
+                'funder_id' => $purchaseImport->funder_id,
                 'items' => $purchaseImport->items->map(fn ($item) => [
                     'id' => $item->id,
                     'product_name' => $item->product_name,
@@ -130,6 +132,7 @@ class PurchaseImportController extends Controller
                 ]),
             ],
             'costTypes' => PurchaseCost::TYPES,
+            'funders' => Funder::options($purchaseImport->funder_id),
         ]);
     }
 
@@ -180,9 +183,16 @@ class PurchaseImportController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
             'items.*.total_cost' => ['required', 'numeric', 'min:0'],
+            // NULL = not specified: receiving keeps the products' current funder (see FunderTagging::tagFromPurchase)
+            'funder_id' => ['nullable', Funder::rule($purchaseImport->funder_id)],
         ]);
 
-        app(PurchaseReceivingService::class)->receive($purchaseImport, $request->items, $request->user(), landed: true);
+        DB::transaction(function () use ($request, $purchaseImport) {
+            if ($request->has('funder_id')) {
+                $purchaseImport->update(['funder_id' => $request->input('funder_id') ?: null]);
+            }
+            app(PurchaseReceivingService::class)->receive($purchaseImport, $request->items, $request->user(), landed: true);
+        });
 
         return redirect()->route('purchase-imports.index')
             ->with('success', 'Purchase import confirmed. Stock updated.');

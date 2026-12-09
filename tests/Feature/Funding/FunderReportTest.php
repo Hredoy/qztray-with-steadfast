@@ -88,7 +88,7 @@ class FunderReportTest extends TestCase
         $this->assertEquals([1, 100.0, 30.0, 70.0], [$rb['sold_qty'], $rb['revenue'], $rb['cost'], $rb['profit']]);
         $this->assertEquals(0.0, $this->row(Funder::owner())['revenue']);
         $this->assertSame(['funder_id', 'name', 'is_owner', 'invested', 'in_stock_cost', 'sold_qty', 'revenue', 'cost', 'profit',
-            'capital_due', 'profit_due', 'contributed', 'paid', 'owed'], array_keys($ra));
+            'capital_due', 'profit_due', 'contributed', 'paid', 'capital_returned', 'profit_paid', 'adjustments', 'owed'], array_keys($ra));
     }
 
     public function test_cancelled_and_returned_invoices_excluded(): void

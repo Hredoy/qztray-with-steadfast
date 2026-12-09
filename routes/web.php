@@ -202,6 +202,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('funders/assign', [\App\Http\Controllers\FunderController::class, 'assignStore'])->name('funders.assign.store');
         Route::post('funders/{funder}/pay', [\App\Http\Controllers\FunderController::class, 'pay'])->name('funders.pay');
         Route::post('funders/{funder}/capital-in', [\App\Http\Controllers\FunderController::class, 'capitalIn'])->name('funders.capital-in');
+        Route::post('funders/{funder}/adjustments', [\App\Http\Controllers\FunderController::class, 'adjust'])->name('funders.adjust');
         Route::resource('funders', \App\Http\Controllers\FunderController::class)->except(['destroy']);
     });
 

@@ -96,7 +96,21 @@ class FunderTaggingTest extends TestCase
         $this->assertSame($owner->id, $other->product->fresh()->funder_id);
     }
 
-    public function test_receive_lines_retags_and_null_purchase_funder_falls_back_to_owner(): void
+    public function test_receive_lines_retags_to_the_purchase_funder(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $inv = Funder::oldInvestor();
+        $v = $this->variant('P', Funder::owner()->id);
+        $po = PurchaseImport::create(['original_filename' => 'p', 'status' => 'ordered', 'funder_id' => $inv->id]);
+        $item = $po->items()->create(['product_name' => 'P', 'product_variant_id' => $v->id, 'product_id' => $v->product_id, 'quantity' => 3, 'unit_cost' => 5, 'total_cost' => 15]);
+
+        app(PurchaseReceivingService::class)->receiveLines($po, [['item_id' => $item->id, 'quantity' => 3]]);
+
+        $this->assertSame($inv->id, $v->product->fresh()->funder_id);
+    }
+
+    /** NULL purchase funder = "not specified" (AI/mobile import, quotation PO): existing tags stay, new products stay NULL. */
+    public function test_receiving_a_null_funder_purchase_leaves_product_tags_untouched(): void
     {
         $this->actingAs(User::factory()->create());
         $inv = Funder::oldInvestor();
@@ -105,7 +119,30 @@ class FunderTaggingTest extends TestCase
         $item = $po->items()->create(['product_name' => 'P', 'product_variant_id' => $v->id, 'product_id' => $v->product_id, 'quantity' => 3, 'unit_cost' => 5, 'total_cost' => 15]);
 
         app(PurchaseReceivingService::class)->receiveLines($po, [['item_id' => $item->id, 'quantity' => 3]]);
+        $this->assertSame($inv->id, $v->product->fresh()->funder_id);
 
-        $this->assertSame(Funder::owner()->id, $v->product->fresh()->funder_id);
+        $po2 = PurchaseImport::create(['original_filename' => 'p2', 'status' => 'draft']);
+        app(PurchaseReceivingService::class)->receive($po2, [
+            ['id' => -1, 'product_name' => 'P', 'variant_name' => null, 'sku' => 'P-1', 'quantity' => 1, 'unit_cost' => 5, 'total_cost' => 5],
+            ['id' => -2, 'product_name' => 'Brand new', 'variant_name' => null, 'sku' => 'BN-1', 'quantity' => 1, 'unit_cost' => 5, 'total_cost' => 5],
+        ]);
+        $this->assertSame($inv->id, $v->product->fresh()->funder_id);
+        $this->assertNull(Product::where('name', 'Brand new')->first()->funder_id);
+    }
+
+    public function test_hook_falls_back_to_owner_when_the_product_lookup_throws(): void
+    {
+        $owner = Funder::owner();
+        $v = $this->variant('A', Funder::oldInvestor()->id);
+        $inv = Invoice::create(['name' => 'Cust']);
+        \Illuminate\Support\Facades\DB::listen(function ($q) {
+            if (str_contains($q->sql, 'product_variants')) {
+                throw new \RuntimeException('lookup failed');
+            }
+        });
+
+        $item = InvoiceItem::create(['invoice_id' => $inv->id, 'product_variant_id' => $v->id, 'name' => 'x']);
+
+        $this->assertSame($owner->id, $item->fresh()->funder_id);
     }
 }

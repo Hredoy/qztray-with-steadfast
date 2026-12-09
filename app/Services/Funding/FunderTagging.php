@@ -2,7 +2,6 @@
 
 namespace App\Services\Funding;
 
-use App\Models\Funder;
 use App\Models\InvoiceItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -39,9 +38,17 @@ class FunderTagging
         });
     }
 
-    /** Products on a received purchase belong to the purchase's funder (owner when none). */
+    /**
+     * Products on a received purchase belong to the purchase's funder. A purchase with no funder (NULL: AI/mobile
+     * import, quotation PO, or a purchase from before funding existed) means "not specified": nothing is retagged,
+     * so existing tags stay and new products stay NULL (counted as the owner).
+     */
     public function tagFromPurchase(PurchaseImport $purchase): void
     {
+        if ($purchase->funder_id === null) {
+            return;
+        }
+
         $items = $purchase->items()->get(['product_id', 'product_variant_id']);
         $ids = $items->pluck('product_id')->filter()->all();
         $viaVariant = $items->whereNull('product_id')->pluck('product_variant_id')->filter()->all();
@@ -49,6 +56,6 @@ class FunderTagging
             $ids = array_merge($ids, ProductVariant::whereIn('id', $viaVariant)->pluck('product_id')->all());
         }
 
-        $this->assignProducts($ids, $purchase->funder_id ?? Funder::owner()->id, false);
+        $this->assignProducts($ids, (int) $purchase->funder_id, false);
     }
 }

@@ -22,6 +22,11 @@ class InvoiceItem extends Model
                     : null) ?? Funder::owner()->id;
             } catch (\Throwable $e) {
                 report($e);
+                // fall back to the owner when that can be resolved; still never throw
+                try {
+                    $item->funder_id = Funder::owner()->id;
+                } catch (\Throwable) {
+                }
             }
         });
     }

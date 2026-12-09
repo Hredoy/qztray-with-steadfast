@@ -187,6 +187,8 @@ class FunderPagesTest extends TestCase
         [$a, $aItem] = $mk('Alpha', 'A1');
         [$b, $bItem] = $mk('Beta', 'B1');
         $before = $bItem->fresh()->funder_id;
+        $bFunderBefore = $b->fresh()->funder_id;
+        $this->assertNotSame($inv->id, $bFunderBefore);
 
         $this->get(route('funders.assign'))->assertOk()->assertInertia(fn ($page) => $page
             ->component('funders/AssignProducts')->has('products')->has('funders'));
@@ -195,6 +197,8 @@ class FunderPagesTest extends TestCase
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame($inv->id, $a->fresh()->funder_id);
         $this->assertSame($inv->id, $aItem->fresh()->funder_id);
+        $this->assertSame($bFunderBefore, $b->fresh()->funder_id);
+        $this->assertSame($before, $bItem->fresh()->funder_id);
 
         $this->post(route('funders.assign.store'), ['product_ids' => [$b->id], 'funder_id' => $inv->id, 'update_past_sales' => false])
             ->assertRedirect()->assertSessionHasNoErrors();
@@ -203,6 +207,48 @@ class FunderPagesTest extends TestCase
 
         $this->post(route('funders.assign.store'), ['product_ids' => [], 'funder_id' => 99999])
             ->assertSessionHasErrors(['product_ids', 'funder_id']);
+    }
+
+    public function test_adjustment_endpoint_records_without_cash(): void
+    {
+        $f = $this->owedFunder();
+        $acc = $this->account();
+
+        $this->post(route('funders.adjust', $f), ['amount' => -40, 'date' => now()->toDateString(), 'notes' => 'repaid before go-live'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('funder_ledger_entries', ['funder_id' => $f->id, 'type' => FunderLedgerEntry::TYPE_ADJUSTMENT, 'amount' => -40, 'cash_account_id' => null]);
+        $this->assertEquals(1000, $acc->fresh()->current_balance);
+        $this->get(route('funders.show', $f))->assertInertia(fn ($page) => $page->where('owedNow', 60));
+
+        $this->post(route('funders.adjust', $f), ['amount' => 0, 'date' => now()->toDateString()])->assertSessionHasErrors('amount');
+        $this->post(route('funders.adjust', $f), ['amount' => '', 'date' => ''])->assertSessionHasErrors(['amount', 'date']);
+        $this->post(route('funders.adjust', Funder::owner()), ['amount' => 5, 'date' => now()->toDateString()])->assertSessionHasErrors('amount');
+        $this->assertSame(1, FunderLedgerEntry::count());
+
+        $this->actingAs(User::factory()->create());
+        $this->post(route('funders.adjust', $f), ['amount' => 5, 'date' => now()->toDateString()])->assertForbidden();
+    }
+
+    public function test_show_passes_server_today(): void
+    {
+        $this->get(route('funders.show', Funder::oldInvestor()))->assertInertia(fn ($page) => $page
+            ->where('today', \Illuminate\Support\Carbon::today()->toDateString()));
+    }
+
+    public function test_profit_share_required_for_investors_but_not_owner(): void
+    {
+        $this->post(route('funders.store'), ['name' => 'Blank', 'return_capital' => true, 'profit_share_pct' => ''])
+            ->assertSessionHasErrors('profit_share_pct');
+        $this->post(route('funders.store'), ['name' => 'Missing', 'return_capital' => true])
+            ->assertSessionHasErrors('profit_share_pct');
+        $this->assertSame(0, Funder::whereIn('name', ['Blank', 'Missing'])->count());
+
+        $inv = Funder::oldInvestor();
+        $this->put(route('funders.update', $inv), ['name' => 'Investor 1', 'profit_share_pct' => null])
+            ->assertSessionHasErrors('profit_share_pct');
+
+        $this->put(route('funders.update', Funder::owner()), ['name' => 'Me'])->assertSessionHasNoErrors();
+        $this->assertEquals(100, Funder::owner()->profit_share_pct);
     }
 
     public function test_dashboard_shows_free_cash(): void

@@ -56,7 +56,8 @@ class Funder extends Model
     {
         return self::firstOrCreate(
             ['name' => self::OLD_INVESTOR_NAME, 'is_owner' => false],
-            ['return_capital' => true, 'profit_share_pct' => 0, 'is_active' => true],
+            // same safe defaults as FundingBackfill: owes nothing until the owner sets the real terms
+            ['return_capital' => false, 'profit_share_pct' => 0, 'is_active' => true],
         );
     }
 }

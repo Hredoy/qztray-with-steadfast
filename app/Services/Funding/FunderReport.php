@@ -63,6 +63,9 @@ class FunderReport
                 'profit_due' => $profitDue,
                 'contributed' => round((float) $l->get(FunderLedgerEntry::TYPE_CAPITAL_IN, 0), 2),
                 'paid' => $paid,
+                'capital_returned' => round((float) $l->get(FunderLedgerEntry::TYPE_CAPITAL_RETURNED, 0), 2),
+                'profit_paid' => round((float) $l->get(FunderLedgerEntry::TYPE_PROFIT_PAID, 0), 2),
+                'adjustments' => round($adjust, 2),
                 'owed' => $f->is_owner ? 0.0 : round($capitalDue + $profitDue - $paid + $adjust, 2),
             ];
         })->values();

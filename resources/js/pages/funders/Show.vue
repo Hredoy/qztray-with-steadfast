@@ -26,6 +26,7 @@ const props = defineProps<{
     ledger: { id: number; type: string; amount: number; date: string; cash_account: string | null; notes: string | null }[];
     cashAccounts: { id: number; name: string; current_balance: number }[];
     canPay: boolean;
+    today: string;
     filters: { from: string | null; to: string | null };
 }>();
 
@@ -60,14 +61,20 @@ function clearFilter() {
     router.get(route("funders.show", props.funder.id));
 }
 
-const today = new Date().toISOString().slice(0, 10);
+// server date (app timezone), not the browser's UTC date
+const today = props.today;
 const firstAccount = props.cashAccounts[0]?.id ?? "";
 
 const payForm = useForm({ type: "profit_paid", amount: "", cash_account_id: firstAccount, date: today, notes: "" });
 const capitalForm = useForm({ amount: "", cash_account_id: firstAccount, date: today, notes: "" });
+const adjustForm = useForm({ amount: "", date: today, notes: "" });
 
 function submitPay() {
     payForm.post(route("funders.pay", props.funder.id), { preserveScroll: true, onSuccess: () => payForm.reset("amount", "notes") });
+}
+
+function submitAdjust() {
+    adjustForm.post(route("funders.adjust", props.funder.id), { preserveScroll: true, onSuccess: () => adjustForm.reset("amount", "notes") });
 }
 
 function submitCapital() {
@@ -155,7 +162,9 @@ function submitCapital() {
                     </select>
                     <div v-if="payForm.errors.cash_account_id" class="text-sm text-red-600">{{ payForm.errors.cash_account_id }}</div>
                     <input v-model="payForm.date" type="date" class="w-full rounded border p-1.5 text-sm" />
+                    <div v-if="payForm.errors.date" class="text-sm text-red-600">{{ payForm.errors.date }}</div>
                     <input v-model="payForm.notes" placeholder="Notes" class="w-full rounded border p-1.5 text-sm" />
+                    <div v-if="payForm.errors.notes" class="text-sm text-red-600">{{ payForm.errors.notes }}</div>
                     <button class="w-full rounded bg-black px-3 py-1.5 text-sm text-white disabled:opacity-50" :disabled="payForm.processing" @click="submitPay">
                         Record payment
                     </button>
@@ -171,9 +180,28 @@ function submitCapital() {
                     </select>
                     <div v-if="capitalForm.errors.cash_account_id" class="text-sm text-red-600">{{ capitalForm.errors.cash_account_id }}</div>
                     <input v-model="capitalForm.date" type="date" class="w-full rounded border p-1.5 text-sm" />
+                    <div v-if="capitalForm.errors.date" class="text-sm text-red-600">{{ capitalForm.errors.date }}</div>
                     <input v-model="capitalForm.notes" placeholder="Notes" class="w-full rounded border p-1.5 text-sm" />
+                    <div v-if="capitalForm.errors.notes" class="text-sm text-red-600">{{ capitalForm.errors.notes }}</div>
                     <button class="w-full rounded bg-black px-3 py-1.5 text-sm text-white disabled:opacity-50" :disabled="capitalForm.processing" @click="submitCapital">
                         Record capital in
+                    </button>
+                </div>
+
+                <div v-if="canPay" class="space-y-2 rounded-xl border p-4">
+                    <h3 class="font-medium">Opening balance / adjustment</h3>
+                    <p class="text-xs text-gray-500">
+                        Changes what is owed without moving any cash. Positive = extra owed to the investor (e.g. an opening balance).
+                        Negative = already repaid, e.g. money paid back before go-live.
+                    </p>
+                    <input v-model="adjustForm.amount" type="number" step="0.01" placeholder="Amount (e.g. -5000)" class="w-full rounded border p-1.5 text-sm" />
+                    <div v-if="adjustForm.errors.amount" class="text-sm text-red-600">{{ adjustForm.errors.amount }}</div>
+                    <input v-model="adjustForm.date" type="date" class="w-full rounded border p-1.5 text-sm" />
+                    <div v-if="adjustForm.errors.date" class="text-sm text-red-600">{{ adjustForm.errors.date }}</div>
+                    <input v-model="adjustForm.notes" placeholder="Notes" class="w-full rounded border p-1.5 text-sm" />
+                    <div v-if="adjustForm.errors.notes" class="text-sm text-red-600">{{ adjustForm.errors.notes }}</div>
+                    <button class="w-full rounded bg-black px-3 py-1.5 text-sm text-white disabled:opacity-50" :disabled="adjustForm.processing" @click="submitAdjust">
+                        Record adjustment
                     </button>
                 </div>
             </div>

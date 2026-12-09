@@ -81,6 +81,58 @@ class FunderFormsTest extends TestCase
         $this->put(route('purchases.update', $po), $this->payload(['funder_id' => $other->id]))->assertSessionHasErrors('funder_id');
     }
 
+    private function aiImport(): PurchaseImport
+    {
+        $import = PurchaseImport::create(['original_filename' => 'scan.pdf', 'supplier' => 'S', 'total_amount' => 0, 'status' => 'draft']);
+        $import->items()->create(['product_name' => 'Cap', 'sku' => 'CAP-1', 'quantity' => 2, 'unit_cost' => 10, 'total_cost' => 20]);
+
+        return $import->load('items');
+    }
+
+    private function confirmPayload(PurchaseImport $import, array $over = []): array
+    {
+        return ['items' => $import->items->map(fn ($i) => [
+            'id' => $i->id, 'product_name' => $i->product_name, 'variant_name' => $i->variant_name,
+            'sku' => $i->sku, 'quantity' => $i->quantity, 'unit_cost' => $i->unit_cost, 'total_cost' => $i->total_cost,
+        ])->all()] + $over;
+    }
+
+    public function test_import_confirm_saves_chosen_funder_and_retags(): void
+    {
+        $inv = Funder::oldInvestor();
+        $p = Product::create(['name' => 'Cap', 'funder_id' => Funder::owner()->id]);
+        $p->variants()->create(['sku' => 'CAP-1', 'sale_price' => 100, 'stock' => 0, 'cost_price' => 0]);
+        $import = $this->aiImport();
+
+        $this->get(route('purchase-imports.show', $import))->assertInertia(fn ($page) => $page
+            ->component('PurchaseImport/Show')->has('funders', 2)->where('purchaseImport.funder_id', null));
+
+        $this->post(route('purchase-imports.confirm', $import), $this->confirmPayload($import, ['funder_id' => $inv->id]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($inv->id, $import->fresh()->funder_id);
+        $this->assertSame('received', $import->fresh()->status);
+        $this->assertSame($inv->id, $p->fresh()->funder_id);
+    }
+
+    public function test_import_confirm_without_funder_keeps_tags_and_rejects_inactive(): void
+    {
+        $inv = Funder::oldInvestor();
+        $p = Product::create(['name' => 'Cap', 'funder_id' => $inv->id]);
+        $p->variants()->create(['sku' => 'CAP-1', 'sale_price' => 100, 'stock' => 0, 'cost_price' => 0]);
+        $import = $this->aiImport();
+
+        $off = Funder::create(['name' => 'Gone', 'is_owner' => false, 'is_active' => false]);
+        $this->post(route('purchase-imports.confirm', $import), $this->confirmPayload($import, ['funder_id' => $off->id]))
+            ->assertSessionHasErrors('funder_id');
+        $this->assertSame('draft', $import->fresh()->status);
+
+        $this->post(route('purchase-imports.confirm', $import), $this->confirmPayload($import, ['funder_id' => null]))
+            ->assertSessionHasNoErrors();
+        $this->assertNull($import->fresh()->funder_id);
+        $this->assertSame($inv->id, $p->fresh()->funder_id);
+    }
+
     public function test_product_with_deactivated_funder_can_still_be_edited(): void
     {
         $off = Funder::create(['name' => 'Gone', 'is_owner' => false, 'is_active' => true]);
