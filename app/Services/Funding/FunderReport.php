@@ -22,7 +22,15 @@ use Illuminate\Support\Facades\DB;
  */
 class FunderReport
 {
-    /** @return Collection<int, array<string, mixed>> one row per funder, owner first */
+    /**
+     * One row per funder, owner first.
+     *
+     * With a range, sales and ledger figures cover that period only: `capital_due`, `profit_due`, `paid` and `owed` are
+     * PERIOD figures (period dues minus period payments, which can be negative), NOT the outstanding balance. For what
+     * each funder is actually owed (paying out, free cash) use outstanding().
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
     public function summary(?CarbonInterface $from = null, ?CarbonInterface $to = null): Collection
     {
         $ownerId = Funder::owner()->id;
@@ -58,6 +66,12 @@ class FunderReport
                 'owed' => $f->is_owner ? 0.0 : round($capitalDue + $profitDue - $paid + $adjust, 2),
             ];
         })->values();
+    }
+
+    /** @return Collection<int, float> all-time amount owed per funder id (owner 0): summary()'s `owed` with no range */
+    public function outstanding(): Collection
+    {
+        return $this->summary()->mapWithKeys(fn (array $r) => [$r['funder_id'] => (float) $r['owed']]);
     }
 
     /** @return Collection<int, array<string, mixed>> the funder's sales by product, best profit first */
@@ -109,8 +123,9 @@ class FunderReport
     private function ledger(?CarbonInterface $from, ?CarbonInterface $to): Collection
     {
         return FunderLedgerEntry::query()
-            ->when($from, fn ($q) => $q->where('date', '>=', $from->toDateString()))
-            ->when($to, fn ($q) => $q->where('date', '<=', $to->toDateString()))
+            // whereDate: the date cast stores "Y-m-d 00:00:00" on SQLite, so a plain string compare would drop the `to` day
+            ->when($from, fn ($q) => $q->whereDate('date', '>=', $from->toDateString()))
+            ->when($to, fn ($q) => $q->whereDate('date', '<=', $to->toDateString()))
             ->selectRaw('funder_id, type, SUM(amount) as total')->groupBy('funder_id', 'type')->get()
             ->groupBy('funder_id')->map(fn ($rows) => $rows->mapWithKeys(fn ($r) => [$r->type => (float) $r->total]));
     }

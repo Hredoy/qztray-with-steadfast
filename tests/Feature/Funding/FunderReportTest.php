@@ -216,6 +216,48 @@ class FunderReportTest extends TestCase
         $this->assertEquals([70.0, 15.0, 55.0], [$all['cost'], $all['paid'], $all['owed']]);
     }
 
+    public function test_ledger_entry_on_the_to_day_is_included(): void
+    {
+        $a = $this->funder('A', true, 0);
+        $this->ledger($a, FunderLedgerEntry::TYPE_CAPITAL_RETURNED, 7, '2026-11-30');
+        $this->ledger($a, FunderLedgerEntry::TYPE_CAPITAL_IN, 9, '2026-11-01');
+
+        $r = $this->row($a, '2026-11-01', '2026-11-30');
+
+        $this->assertEquals([7.0, 9.0], [$r['paid'], $r['contributed']]);
+    }
+
+    public function test_outstanding_equals_summary_owed_with_no_range(): void
+    {
+        $a = $this->funder('A', true, 50);
+        $b = $this->funder('B', false, 25);
+        $owner = Funder::owner();
+        $inv = $this->invoice();
+        $this->line($inv, $a, 2, 200, 60);
+        $this->line($inv, $b, 1, 100, 20);
+        $this->line($inv, $owner, 1, 100, 20);
+        $this->ledger($a, FunderLedgerEntry::TYPE_PROFIT_PAID, 15);
+        $this->ledger($b, FunderLedgerEntry::TYPE_ADJUSTMENT, 4);
+
+        $out = app(FunderReport::class)->outstanding();
+        $summary = app(FunderReport::class)->summary()->pluck('owed', 'funder_id');
+
+        $this->assertEquals($summary->all(), $out->all());
+        $this->assertEquals([145.0, 24.0, 0.0], [$out[$a->id], $out[$b->id], $out[$owner->id]]);
+    }
+
+    public function test_outstanding_is_the_all_time_balance_not_a_period_figure(): void
+    {
+        $a = $this->funder('A', true, 0);
+        $this->line($this->invoice('2026-01-15'), $a, 1, 200, 100);   // capital due 100 in January
+        $this->ledger($a, FunderLedgerEntry::TYPE_CAPITAL_RETURNED, 60, '2026-02-10');
+
+        $feb = $this->row($a, '2026-02-01', '2026-02-28');
+
+        $this->assertEquals(-60.0, $feb['owed']);                     // period figure: no dues in Feb, 60 paid
+        $this->assertEquals(40.0, app(FunderReport::class)->outstanding()[$a->id]);
+    }
+
     public function test_invested_uses_received_quantity_times_unit_cost(): void
     {
         $a = $this->funder('A', true, 0);
