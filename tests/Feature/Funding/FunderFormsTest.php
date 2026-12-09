@@ -64,4 +64,36 @@ class FunderFormsTest extends TestCase
         $this->get(route('products.edit', $p))->assertInertia(fn ($page) => $page->has('funders', 2));
         $this->get(route('products.create'))->assertInertia(fn ($page) => $page->has('funders', 2));
     }
+
+    public function test_purchase_with_deactivated_funder_can_still_be_edited(): void
+    {
+        $off = Funder::create(['name' => 'Gone', 'is_owner' => false, 'is_active' => true]);
+        $this->post(route('purchases.store'), $this->payload(['funder_id' => $off->id]))->assertSessionHasNoErrors();
+        $po = PurchaseImport::latest('id')->first();
+        $off->update(['is_active' => false]);
+
+        $this->get(route('purchases.edit', $po))->assertInertia(fn ($page) => $page
+            ->has('funders', 3)->where('funders.2.name', 'Gone (inactive)'));
+        $this->put(route('purchases.update', $po), $this->payload(['funder_id' => $off->id, 'notes' => 'x']))->assertSessionHasNoErrors();
+        $this->assertSame($off->id, $po->fresh()->funder_id);
+
+        $other = Funder::create(['name' => 'Other off', 'is_owner' => false, 'is_active' => false]);
+        $this->put(route('purchases.update', $po), $this->payload(['funder_id' => $other->id]))->assertSessionHasErrors('funder_id');
+    }
+
+    public function test_product_with_deactivated_funder_can_still_be_edited(): void
+    {
+        $off = Funder::create(['name' => 'Gone', 'is_owner' => false, 'is_active' => true]);
+        $p = Product::create(['name' => 'Tee', 'funder_id' => $off->id]);
+        $p->variants()->create(['sku' => 'T1', 'sale_price' => 100, 'stock' => 0, 'cost_price' => 0]);
+        $off->update(['is_active' => false]);
+
+        $this->get(route('products.edit', $p))->assertInertia(fn ($page) => $page
+            ->has('funders', 3)->where('funders.2.name', 'Gone (inactive)'));
+        $this->put(route('products.update', $p), ['name' => 'Tee 2', 'funder_id' => $off->id])->assertSessionHasNoErrors();
+        $this->assertSame('Tee 2', $p->fresh()->name);
+
+        $other = Funder::create(['name' => 'Other off', 'is_owner' => false, 'is_active' => false]);
+        $this->put(route('products.update', $p), ['name' => 'Tee', 'funder_id' => $other->id])->assertSessionHasErrors('funder_id');
+    }
 }

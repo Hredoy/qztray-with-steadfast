@@ -37,7 +37,7 @@ function receive() {
     <AppLayout>
         <div class="flex flex-1 flex-col gap-4 p-4">
             <PageHeader :title="`${t('purchasing.purchase')} #${purchase.id}`" />
-            <div class="text-sm">{{ purchase.supplier }} · {{ purchase.funder }} · {{ purchase.invoice_number }} · {{ t(`purchasing.purchaseStatus.${purchase.status}`) }}</div>
+            <div class="text-sm">{{ [purchase.supplier, purchase.funder, purchase.invoice_number].filter(Boolean).join(' · ') }} · {{ t(`purchasing.purchaseStatus.${purchase.status}`) }}</div>
             <table class="text-sm">
                 <thead>
                     <tr>

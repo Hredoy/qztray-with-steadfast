@@ -26,10 +26,22 @@ class Funder extends Model
         return $this->hasMany(FunderLedgerEntry::class);
     }
 
-    /** Active funders for form selects. */
-    public static function options()
+    /** Active funders for form selects, plus the record's current funder (labelled inactive) so it stays editable. */
+    public static function options(?int $currentId = null)
     {
-        return self::where('is_active', true)->orderByDesc('is_owner')->orderBy('name')->get(['id', 'name', 'is_owner']);
+        return self::where('is_active', true)->orWhere('id', $currentId)
+            ->orderByDesc('is_active')->orderByDesc('is_owner')->orderBy('name')
+            ->get(['id', 'name', 'is_owner', 'is_active'])
+            ->map(fn ($f) => [
+                'id' => $f->id, 'name' => $f->is_active ? $f->name : $f->name.' (inactive)', 'is_owner' => $f->is_owner,
+            ])->values();
+    }
+
+    /** Validation rule: an active funder, or the record's unchanged current funder even if since deactivated. */
+    public static function rule(?int $currentId = null): \Illuminate\Validation\Rules\Exists
+    {
+        return \Illuminate\Validation\Rule::exists('funders', 'id')
+            ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $currentId));
     }
 
     public static function owner(): self

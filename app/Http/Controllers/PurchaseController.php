@@ -12,7 +12,6 @@ use App\Services\PurchaseReceivingService;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -49,13 +48,13 @@ class PurchaseController extends Controller
                 'last_cost' => $i->variant?->last_cost,
             ])->values(),
             'costs' => $purchase->purchaseCosts->map->only('type', 'amount')->values(),
-        ]] + $this->lookups());
+        ]] + $this->lookups($purchase->funder_id));
     }
 
     public function update(Request $request, PurchaseImport $purchase)
     {
         abort_unless($this->editable($purchase), 403, 'This purchase can no longer be edited.');
-        $data = $this->validated($request);
+        $data = $this->validated($request, $purchase->funder_id);
         DB::transaction(fn () => $this->save($purchase, $data));
 
         return redirect()->route('purchases.show', $purchase)->with('success', 'Purchase updated.');
@@ -104,24 +103,24 @@ class PurchaseController extends Controller
         return $p->source === 'manual' && in_array($p->status, ['draft', 'ordered'], true) && ! $p->receipts()->exists();
     }
 
-    private function lookups(): array
+    private function lookups(?int $funderId = null): array
     {
         return [
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
             'warehouses' => Warehouse::orderBy('name')->get(['id', 'name', 'is_default']),
-            'funders' => Funder::options(),
+            'funders' => Funder::options($funderId),
             'costTypes' => PurchaseCost::TYPES,
         ];
     }
 
-    public function validated(Request $request): array
+    public function validated(Request $request, ?int $currentFunderId = null): array
     {
         $data = $request->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
             'invoice_date' => ['nullable', 'date'],
             'invoice_number' => ['nullable', 'string', 'max:100'],
             'warehouse_id' => ['nullable', 'exists:warehouses,id'],
-            'funder_id' => ['nullable', Rule::exists('funders', 'id')->where('is_active', true)],
+            'funder_id' => ['nullable', Funder::rule($currentFunderId)],
             'expected_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:draft,ordered'],
