@@ -104,6 +104,7 @@ export const navGroups: NavGroupDef[] = [
         collapsible: true,
         items: [
             { labelKey: 'nav.cashAccounts', href: '/cash-accounts' },
+            { labelKey: 'nav.funders', href: '/funders' },
             { labelKey: 'nav.expenses', href: '/expenses' },
             { labelKey: 'nav.assets', href: '/assets' },
             { labelKey: 'nav.items.openingBalances', href: '/finance/opening-balances', flag: 'opening_balances' },

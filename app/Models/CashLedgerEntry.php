@@ -24,6 +24,9 @@ class CashLedgerEntry extends Model
 
     public const SOURCE_OPENING = 'opening';
 
+    /** Money paid out to an investor (source_id = funder ledger entry id). */
+    public const SOURCE_FUNDER_PAYMENT = 'funder_payment';
+
     protected $fillable = ['cash_account_id', 'source_type', 'source_id', 'amount', 'balance_after'];
 
     public function cashAccount(): BelongsTo

@@ -10,7 +10,7 @@ class Product extends Model
 {
     public const STATUS_PREORDER_ONLY = 'preorder_only';
 
-    protected $fillable = ['name', 'sku', 'description', 'category_id', 'image_path', 'type', 'status', 'brand_id', 'unit_id', 'tax_id'];
+    protected $fillable = ['name', 'sku', 'description', 'category_id', 'image_path', 'type', 'status', 'brand_id', 'unit_id', 'tax_id', 'funder_id'];
 
     public function category(): BelongsTo
     {
@@ -62,5 +62,9 @@ class Product extends Model
     {
         return $this->variants()->sum('stock');
     }
-}
 
+    public function funder(): BelongsTo
+    {
+        return $this->belongsTo(Funder::class);
+    }
+}

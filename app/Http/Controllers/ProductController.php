@@ -132,12 +132,13 @@ class ProductController extends Controller
         return Inertia::render('Products/Create', ['categories' => Category::orderBy('name')->get(['id', 'name'])] + $this->lookups());
     }
 
-    private function lookups(): array
+    private function lookups(?int $funderId = null): array
     {
         return [
             'brands' => Brand::orderBy('name')->get(['id', 'name']),
             'units' => Unit::orderBy('name')->get(['id', 'name']),
             'taxes' => Tax::orderBy('name')->get(['id', 'name', 'rate']),
+            'funders' => \App\Models\Funder::options($funderId),
         ];
     }
 
@@ -211,12 +212,12 @@ class ProductController extends Controller
                 ->whereIn('h.product_variant_id', $product->variants->pluck('id'))
                 ->latest('h.id')->limit(50)
                 ->get(['h.id', 'v.variant_name', 'h.old_cost', 'h.new_cost', 'h.source', 'u.name as user', 'h.created_at']),
-        ] + $this->lookups());
+        ] + $this->lookups($product->funder_id));
     }
 
     public function update(Request $request, Product $product, ProductVariantSync $sync)
     {
-        $data = $this->validateProduct($request, $product->id);
+        $data = $this->validateProduct($request, $product->id, $product->funder_id);
 
         if ($request->hasFile('image')) {
             $data['image_path'] = $request->file('image')->store('products', 'public');
@@ -248,10 +249,10 @@ class ProductController extends Controller
 
     private function productFields(array $data): array
     {
-        return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'type', 'status']));
+        return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'funder_id', 'type', 'status']));
     }
 
-    private function validateProduct(Request $request, ?int $excludeId = null): array
+    private function validateProduct(Request $request, ?int $excludeId = null, ?int $currentFunderId = null): array
     {
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -266,6 +267,7 @@ class ProductController extends Controller
             'brand_id' => ['nullable', 'exists:brands,id'],
             'unit_id' => ['nullable', 'exists:units,id'],
             'tax_id' => ['nullable', 'exists:taxes,id'],
+            'funder_id' => ['nullable', \App\Models\Funder::rule($currentFunderId)],
             'status' => ['sometimes', 'in:active,inactive'],
             'type' => ['sometimes', 'in:simple,variable'],
             'options' => ['required_if:type,variable', 'array', 'max:3'],

@@ -35,11 +35,17 @@ const props = defineProps<{
         amount_paid: number;
         due: number;
         status: 'pending' | 'received';
+        funder_id: number | null;
         items: ImportItem[];
         purchase_costs: PurchaseCost[];
     };
     costTypes: string[];
+    funders: { id: number; name: string; is_owner: boolean }[];
 }>();
+
+// Defaults to the import's own funder, else "Not specified" (keeps each product's current funder on receive), so
+// confirming without looking never retags investor products to the owner.
+const funderId = ref<number | ''>(props.purchaseImport.funder_id ?? '');
 
 const newCost = ref({ type: props.costTypes[0], amount: '', notes: '' });
 
@@ -101,7 +107,7 @@ function confirm() {
     error.value = '';
     router.post(
         route('purchase-imports.confirm', props.purchaseImport.id),
-        { items: items.value },
+        { items: items.value, funder_id: funderId.value || null },
         {
             onError: (errors) => {
                 error.value = errors.error ?? JSON.stringify(errors);
@@ -318,6 +324,15 @@ function confirm() {
                         </tr>
                     </tfoot>
                 </table>
+            </div>
+
+            <div v-if="purchaseImport.status === 'draft'" class="flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm">
+                <label for="import-funder" class="font-medium">Funded by</label>
+                <select id="import-funder" v-model="funderId" class="rounded border bg-background p-1.5 text-sm text-foreground">
+                    <option v-for="f in funders" :key="f.id" :value="f.id">{{ f.name }}</option>
+                    <option value="">Not specified (keep each product's current funder)</option>
+                </select>
+                <p class="text-xs text-gray-500">On confirm, the products on this purchase are tagged to this funder.</p>
             </div>
 
             <p v-if="error" class="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{{ error }}</p>

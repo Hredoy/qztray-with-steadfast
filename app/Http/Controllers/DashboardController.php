@@ -185,6 +185,10 @@ class DashboardController extends Controller
             ->orderBy('period')
             ->get();
 
+        // Free cash = cash pool minus what investors are owed now (all-time outstanding, never a ranged figure).
+        $cashBalance = (float) \App\Models\CashAccount::sum('current_balance');
+        $owedToInvestors = round((float) app(\App\Services\Funding\FunderReport::class)->outstanding()->sum(fn ($owed) => max(0, (float) $owed)), 2);
+
         return [
             'periodStart' => $start->toDateString(),
             'periodEnd' => $end->toDateString(),
@@ -199,7 +203,9 @@ class DashboardController extends Controller
                 'total' => array_sum($agingBuckets),
             ],
             'productMargins' => $productMargins->take(10),
-            'cashAccountsBalance' => (float) \App\Models\CashAccount::sum('current_balance'),
+            'cashAccountsBalance' => $cashBalance,
+            'owed_to_investors' => $owedToInvestors,
+            'free_cash' => round($cashBalance - $owedToInvestors, 2),
             'cashFlow' => $cashFlowRows,
         ];
     }

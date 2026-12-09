@@ -37,6 +37,7 @@
     "invoiceDate": "তারিখ",
     "supplierRef": "সরবরাহকারীর রেফারেন্স",
     "warehouse": "গুদাম",
+    "funder": "অর্থায়নকারী",
     "expectedAt": "প্রত্যাশিত তারিখ",
     "variantName": "ভ্যারিয়েন্ট (ঐচ্ছিক)",
     "barcode": "বারকোড / SKU",

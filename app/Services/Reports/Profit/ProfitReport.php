@@ -30,11 +30,20 @@ abstract class ProfitReport extends ReportQuery
     /** Lines in range with the order rules applied. @return Builder<InvoiceItem> */
     protected function lines(array $f): Builder
     {
-        return InvoiceItem::query()->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+        return self::eligible(InvoiceItem::query()->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id'))
+            ->whereBetween('invoices.created_at', $this->bounds($f));
+    }
+
+    /**
+     * The order rules every profit figure uses, on a query that already joins `invoices`: no cancelled / returned
+     * orders, no cancelled deliveries, pre-orders only once delivered. Shared with the funder report.
+     */
+    public static function eligible(Builder $q): Builder
+    {
+        return $q
             ->where(fn ($w) => $w->whereNull('invoices.fulfillment_status')->orWhereNotIn('invoices.fulfillment_status', ['cancelled', 'returned']))
             ->where(fn ($w) => $w->whereNull('invoices.delivery_status')->orWhere('invoices.delivery_status', '!=', 'cancelled'))
-            ->where(fn ($w) => $w->where('invoices.sale_type', '!=', 'preorder')->orWhere('invoices.fulfillment_status', 'delivered'))
-            ->whereBetween('invoices.created_at', $this->bounds($f));
+            ->where(fn ($w) => $w->where('invoices.sale_type', '!=', 'preorder')->orWhere('invoices.fulfillment_status', 'delivered'));
     }
 
     /** Aggregate select shared by every grouping. */

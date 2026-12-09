@@ -196,6 +196,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('cash-accounts', [CashAccountController::class, 'store'])->name('cash-accounts.store')->middleware('can:finance.manage');
     Route::post('cash-accounts/{cashAccount}/capital-transactions', [CashAccountController::class, 'storeCapitalTransaction'])->name('cash-accounts.capital-transactions.store')->middleware('can:finance.manage');
 
+    // Investor funding: funders (owner + investors), payouts, capital-in and bulk product assignment. No delete route.
+    Route::middleware('can:finance.manage')->group(function () {
+        Route::get('funders/assign', [\App\Http\Controllers\FunderController::class, 'assign'])->name('funders.assign');
+        Route::post('funders/assign', [\App\Http\Controllers\FunderController::class, 'assignStore'])->name('funders.assign.store');
+        Route::post('funders/{funder}/pay', [\App\Http\Controllers\FunderController::class, 'pay'])->name('funders.pay');
+        Route::post('funders/{funder}/capital-in', [\App\Http\Controllers\FunderController::class, 'capitalIn'])->name('funders.capital-in');
+        Route::post('funders/{funder}/adjustments', [\App\Http\Controllers\FunderController::class, 'adjust'])->name('funders.adjust');
+        Route::resource('funders', \App\Http\Controllers\FunderController::class)->except(['destroy']);
+    });
+
     Route::get('inventory', [\App\Http\Controllers\InventoryOverviewController::class, 'overview'])->name('inventory.overview');
     Route::get('inventory/movements', [\App\Http\Controllers\InventoryOverviewController::class, 'movements'])->name('inventory.movements');
     Route::get('inventory/stock-count',[StockCountController::class, 'show'])->name('inventory.stock-count.show')->middleware('can:inventory.manage');

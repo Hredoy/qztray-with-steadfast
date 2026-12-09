@@ -5,7 +5,7 @@ import AppLayout from "@/layouts/AppLayout.vue";
 import ProductForm from "@/components/app/ProductForm.vue";
 import type { BreadcrumbItem } from "@/types";
 
-defineProps<{ categories: any[]; brands: any[]; units: any[]; taxes: any[] }>();
+defineProps<{ categories: any[]; brands: any[]; units: any[]; taxes: any[]; funders: any[] }>();
 const { t } = useI18n();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -24,7 +24,7 @@ const breadcrumbs: BreadcrumbItem[] = [
                 <Link :href="route('products.index')" class="underline">{{ t("products.back") }}</Link>
             </div>
             <div class="rounded-xl border p-4">
-                <ProductForm :categories="categories" :brands="brands" :units="units" :taxes="taxes" />
+                <ProductForm :categories="categories" :brands="brands" :units="units" :taxes="taxes" :funders="funders" />
             </div>
         </div>
     </AppLayout>
