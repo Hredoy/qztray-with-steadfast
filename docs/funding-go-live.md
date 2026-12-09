@@ -11,7 +11,7 @@ Follow these steps in order on the live database (`scoopysheet`).
    - It creates **Investor 1**, which owes nothing at first (no capital return, 0% profit share).
    - It tags every existing product, and each past sale line through its product, to Investor 1. Sale lines with no
      product go to the owner. Existing purchases keep an empty funder.
-3. **Set Investor 1's real terms.** Open Investors → Investor 1 → Edit terms, and set "capital back" and the profit
+3. **Set Investor 1's real terms.** Open Investors → Investor 1 → Edit terms, and set "Return capital" and the profit
    share %. Until you do this, Investor 1 is owed nothing.
 4. **Move products that are not Investor 1's.** Open Investors → Assign products, select the products, and pick the
    correct funder (the owner, or a new investor). Tick **"also update past sales"** so their past sales move as well.
@@ -25,7 +25,7 @@ Follow these steps in order on the live database (`scoopysheet`).
 - **No funder (NULL) means the owner.** A product, sale line or purchase with no funder counts as the owner's in
   every report.
 - **Receiving a purchase retags its products** to that purchase's funder, but only when the purchase has a funder. The
-  manual purchase form and the AI-import confirm screen both let you pick one (the default is the owner). Purchases
+  manual purchase form and the AI-import confirm screen both let you pick one (the manual form defaults to the owner; the import screen defaults to "Not specified"). Purchases
   with no funder do not change any product's tag. These are mobile imports, quotation purchase orders, open purchases
   from before go-live, and imports confirmed as "Not specified". New products from these purchases stay with no
   funder (the owner).

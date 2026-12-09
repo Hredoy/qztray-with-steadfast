@@ -43,8 +43,9 @@ const props = defineProps<{
     funders: { id: number; name: string; is_owner: boolean }[];
 }>();
 
-// Same default as the purchase form (the owner). "Not specified" keeps the products' current funder on receive.
-const funderId = ref<number | ''>(props.purchaseImport.funder_id ?? props.funders.find((f) => f.is_owner)?.id ?? '');
+// Defaults to the import's own funder, else "Not specified" (keeps each product's current funder on receive), so
+// confirming without looking never retags investor products to the owner.
+const funderId = ref<number | ''>(props.purchaseImport.funder_id ?? '');
 
 const newCost = ref({ type: props.costTypes[0], amount: '', notes: '' });
 

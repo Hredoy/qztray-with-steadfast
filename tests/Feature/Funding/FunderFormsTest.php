@@ -133,6 +133,29 @@ class FunderFormsTest extends TestCase
         $this->assertSame($inv->id, $p->fresh()->funder_id);
     }
 
+    /** The confirm screen defaults to "Not specified" for a NULL import, so an untouched confirm never retags. */
+    public function test_import_confirm_with_no_funder_chosen_leaves_existing_product_funder_untouched(): void
+    {
+        $inv = Funder::oldInvestor();
+        $p = Product::create(['name' => 'Cap', 'funder_id' => $inv->id]);
+        $p->variants()->create(['sku' => 'CAP-1', 'sale_price' => 100, 'stock' => 0, 'cost_price' => 0]);
+        $import = $this->aiImport();
+
+        $this->get(route('purchase-imports.show', $import))->assertInertia(fn ($page) => $page
+            ->where('purchaseImport.funder_id', null));
+
+        // no funder_id key at all, and the empty value the untouched select sends
+        $this->post(route('purchase-imports.confirm', $import), $this->confirmPayload($import))->assertSessionHasNoErrors();
+        $this->assertSame('received', $import->fresh()->status);
+        $this->assertNull($import->fresh()->funder_id);
+        $this->assertSame($inv->id, $p->fresh()->funder_id);
+
+        $second = $this->aiImport();
+        $this->post(route('purchase-imports.confirm', $second), $this->confirmPayload($second, ['funder_id' => '']))->assertSessionHasNoErrors();
+        $this->assertNull($second->fresh()->funder_id);
+        $this->assertSame($inv->id, $p->fresh()->funder_id);
+    }
+
     public function test_product_with_deactivated_funder_can_still_be_edited(): void
     {
         $off = Funder::create(['name' => 'Gone', 'is_owner' => false, 'is_active' => true]);
