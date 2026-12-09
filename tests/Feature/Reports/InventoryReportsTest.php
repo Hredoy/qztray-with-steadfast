@@ -54,6 +54,30 @@ class InventoryReportsTest extends TestCase
         $this->assertCount(3, $this->report('inventory.valuation', ['stock' => 'in_stock'])['rows']);
     }
 
+    public function test_valuation_filtered_by_purchases_shows_realized_and_expected_profit(): void
+    {
+        $v = $this->variant('Alpha', 0, ['sale_price' => 100]);
+        $other = $this->variant('Other', 5);
+        $po = PurchaseImport::create(['original_filename' => 'manual', 'supplier' => 'S', 'status' => 'received', 'invoice_date' => now()->subDay()->toDateString(), 'total_amount' => 600, 'amount_paid' => 600, 'due' => 0]);
+        $po->items()->create(['product_id' => $v->product_id, 'product_variant_id' => $v->id, 'product_name' => 'Alpha', 'quantity' => 10, 'unit_cost' => 60, 'total_cost' => 600]);
+        app(InventoryService::class)->move($v, 'purchase', 10, ['purchase', $po->id], 60);
+        $inv = Invoice::create(['name' => 'C', 'total' => '0']);
+        InvoiceItem::create(['invoice_id' => $inv->id, 'product_variant_id' => $v->id, 'name' => 'Alpha', 'sku' => 'ALP', 'qty' => 4, 'unit_price' => 120, 'discount' => 0, 'tax_rate' => 0, 'tax_amount' => 0, 'line_total' => 480, 'cost_snapshot' => 60]);
+        app(InventoryService::class)->move($v, 'sale', -4);
+
+        $r = $this->report('inventory.valuation', ['purchases' => (string) $po->id]);
+
+        $this->assertTrue($r['batch']);
+        $this->assertSame(['Alpha'], array_column($r['rows'], 'name'));   // the other product is not in the chosen purchase
+        $row = $r['rows'][0];
+        $this->assertEquals([10, 60.0, 4, 120.0, 480.0, 240.0, 6, 240.0, 480.0], [$row['purchased'], $row['unit_purchase'], $row['sold'], $row['unit_sale'], $row['revenue'], $row['realized'], $row['remaining'], $row['expected'], $row['total_profit']]);
+        $this->assertEquals(240.0, $r['summary']['realized']);
+        $this->assertEquals(240.0, $r['summary']['expected']);
+        $this->assertEquals(480.0, $r['summary']['total_profit']);
+        $this->assertSame(0, $r['summary']['no_cost']);
+        $this->assertFalse($this->report('inventory.valuation')['batch']);
+    }
+
     public function test_low_stock_lists_variants_at_or_under_their_reorder_level(): void
     {
         $this->variant('Low', 3, ['reorder_level' => 5, 'last_cost' => 12]);

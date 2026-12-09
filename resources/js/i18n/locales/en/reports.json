@@ -159,7 +159,15 @@
         "quoted": "Quoted",
         "to_buy": "To buy",
         "customers": "Customers waiting",
-        "oldest": "Oldest deposit"
+        "oldest": "Oldest deposit",
+        "purchased": "Purchased",
+        "unit_purchase": "Purchase rate",
+        "sold": "Sold",
+        "unit_sale": "Sale rate",
+        "realized": "Realized profit",
+        "remaining": "Remaining",
+        "expected": "Expected profit",
+        "total_profit": "Total profit"
     },
     "filters": {
         "stock": "Stock",
@@ -167,7 +175,8 @@
         "type": "Movement type",
         "segment": "Segment",
         "account": "Account",
-        "status": "Status"
+        "status": "Status",
+        "purchases": "Purchases"
     },
     "options": {
         "in_stock": "In stock",
@@ -180,5 +189,54 @@
         "chooseSupplier": "Choose supplier",
         "create": "Create draft purchase",
         "hint": "Quantities use the suggested order."
+    },
+    "sv": {
+        "filters": "Filters",
+        "reset": "Reset",
+        "clearAll": "Clear all",
+        "product": "Product",
+        "searchProducts": "Search name or SKU",
+        "stockAll": "All",
+        "allStock": "Whole stock (no purchase selected)",
+        "nSelected": "{n} selected",
+        "searchPurchases": "Search invoice, supplier or ID...",
+        "selectAll": "Select all",
+        "clear": "Clear",
+        "noPurchases": "No purchases found.",
+        "nItems": "{n} items",
+        "apply": "Apply",
+        "remove": "Remove {n}",
+        "batchDesc": "Profit analysis for {n} selected purchase(s)",
+        "summary": "Summary",
+        "noCostWarn": "{n} product(s) were bought at cost 0 — their profit is overstated until a cost is set.",
+        "soldVsRemaining": "Sold vs remaining of purchased units",
+        "soldShort": "sold",
+        "howCalc": "How is profit calculated?",
+        "loading": "Loading report",
+        "emptyHint": "Try changing or clearing the filters.",
+        "sortBy": "Sort by",
+        "ascending": "Ascending",
+        "descending": "Descending",
+        "soldOf": "Sold {s} of {p}",
+        "kpi": {
+            "purchased": "Purchased units",
+            "atCost": "Cost {v}",
+            "sold": "Sold units",
+            "salesOf": "Sales {v}",
+            "margin": "Margin {v}%",
+            "unsold": "Still unsold",
+            "atCurrent": "At current sale price",
+            "totalSub": "Realized + expected",
+            "items": "Products",
+            "units": "Units on hand",
+            "potential": "Potential profit",
+            "potentialSub": "Retail minus cost"
+        },
+        "def": {
+            "realized": "Realized profit: profit on units already sold from the chosen purchases (sale rate − purchase rate).",
+            "expected": "Expected profit: profit still to come on unsold units at the current sale price.",
+            "total": "Total profit: realized + expected.",
+            "sold": "Sold is the product's sales since the earliest chosen invoice, capped at the purchased quantity."
+        }
     }
 }

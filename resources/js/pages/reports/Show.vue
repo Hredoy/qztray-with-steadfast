@@ -8,12 +8,13 @@ import ReportTable, { type ReportColumn } from '@/components/app/ReportTable.vue
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/AppLayout.vue';
+import StockValuationView from './partials/StockValuationView.vue';
 
 interface Report {
     key: string; title: string; columns: ReportColumn[]; rows: Record<string, any>[]; totals: Record<string, number> | null; uses_dates: boolean;
     filters: { name: string; type: string; options?: string[] }[]; applied: Record<string, string | null>;
 }
-const props = defineProps<{ report: Report; catalogue: Record<string, { key: string; title: string }[]>; suppliers?: { id: number; name: string }[] }>();
+const props = defineProps<{ report: Report; catalogue: Record<string, { key: string; title: string }[]>; suppliers?: { id: number; name: string }[]; purchases?: { id: number; supplier: string | null; number: string | null; date: string; total: number; items: number; status: string }[] }>();
 const { t, te } = useI18n();
 
 const f = reactive<Record<string, string>>({ from: props.report.applied.from ?? '', to: props.report.applied.to ?? '', q: props.report.applied.q ?? '' });
@@ -51,13 +52,15 @@ function createPurchase() {
     const lines = props.report.rows.filter((r) => picked.value.includes(r.variant_id)).map((r) => ({ variant_id: r.variant_id, quantity: r.suggested }));
     router.post(route('reports.reorder'), { supplier_id: supplier.value, lines }, { onFinish: () => (reordering.value = false) });
 }
+const isValuation = computed(() => props.report.key === 'inventory.valuation');
 const field = 'bg-background h-11 rounded-md border px-2 text-sm sm:h-9';
 </script>
 
 <template>
     <Head :title="title(report.key, report.title)" />
     <AppLayout>
-        <div class="flex flex-1 flex-col gap-4 p-4">
+        <StockValuationView v-if="isValuation" :report="report as any" :purchases="purchases ?? []" :title="title(report.key, report.title)" :catalogue="catalogue" :group-label="group" :title-of="title" />
+        <div v-else class="flex flex-1 flex-col gap-4 p-4">
             <PageHeader :title="title(report.key, report.title)" :description="report.uses_dates ? `${report.applied.from} → ${report.applied.to}` : t('reports.asOfNow')">
                 <template #actions>
                     <Button variant="outline" size="sm" as-child><Link :href="route('reports.index')">{{ t('reports.all') }}</Link></Button>
