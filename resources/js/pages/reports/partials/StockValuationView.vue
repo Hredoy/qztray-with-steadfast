@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useLocale } from '@/composables/useLocale';
 
 interface Purchase { id: number; supplier: string | null; number: string | null; date: string; total: number; items: number; status: string }
-interface Summary { purchased: number; purchase_cost: number; sold: number; revenue: number; realized: number; remaining: number; expected: number; total_profit: number; margin: number; no_cost: number }
+interface Summary { purchased: number; purchase_cost: number; sale_value: number; sold: number; revenue: number; realized: number; remaining: number; expected: number; total_profit: number; margin: number; no_cost: number }
 interface Report {
     key: string; title: string; columns: ReportColumn[]; rows: Record<string, any>[]; totals: Record<string, number> | null;
     applied: Record<string, string | null>; batch?: boolean; summary?: Summary | null;

@@ -59,11 +59,11 @@ class StockValuation extends InventoryReport
     {
         $r = collect($rows);
         $sum = fn ($k) => round((float) $r->sum($k), 2);
-        $cost = $r->sum(fn ($x) => $x['purchased'] * $x['unit_purchase']);
+        $cost = $sum('purchase_cost');
         $revenue = $sum('revenue');
 
         return [
-            'purchased' => (int) $r->sum('purchased'), 'purchase_cost' => round($cost, 2), 'sold' => (int) $r->sum('sold'), 'revenue' => $revenue,
+            'purchased' => (int) $r->sum('purchased'), 'purchase_cost' => $cost, 'sale_value' => $sum('sale_value'), 'sold' => (int) $r->sum('sold'), 'revenue' => $revenue,
             'realized' => $sum('realized'), 'remaining' => (int) $r->sum('remaining'), 'expected' => $sum('expected'), 'total_profit' => round($sum('realized') + $sum('expected'), 2),
             'margin' => $revenue > 0 ? round($sum('realized') / $revenue * 100, 1) : 0,
             'no_cost' => $r->where('unit_purchase', 0)->count(), // lines bought at 0: their profit is overstated
@@ -78,9 +78,11 @@ class StockValuation extends InventoryReport
                 ['key' => 'sku', 'label' => 'SKU', 'type' => 'text'],
                 ['key' => 'purchased', 'label' => 'Purchased', 'type' => 'number', 'sum' => true],
                 ['key' => 'unit_purchase', 'label' => 'Purchase rate', 'type' => 'money'],
+                ['key' => 'purchase_cost', 'label' => 'Total purchase cost', 'type' => 'money', 'sum' => true],
                 ['key' => 'sold', 'label' => 'Sold', 'type' => 'number', 'sum' => true],
                 ['key' => 'unit_sale', 'label' => 'Sale rate', 'type' => 'money'],
                 ['key' => 'revenue', 'label' => 'Sales (ex tax)', 'type' => 'money', 'sum' => true],
+                ['key' => 'sale_value', 'label' => 'Total sale value', 'type' => 'money', 'sum' => true],
                 ['key' => 'realized', 'label' => 'Realized profit', 'type' => 'money', 'sum' => true],
                 ['key' => 'remaining', 'label' => 'Remaining', 'type' => 'number', 'sum' => true],
                 ['key' => 'expected', 'label' => 'Expected profit', 'type' => 'money', 'sum' => true],
@@ -161,8 +163,8 @@ class StockValuation extends InventoryReport
             $expected = $remaining * ((float) $v->sale_price - $rate);
 
             return [
-                'name' => $this->label($v), 'sku' => $v->sku, 'purchased' => $purchased, 'unit_purchase' => round($rate, 2), 'sold' => $sold,
-                'unit_sale' => round($unitSale, 2), 'revenue' => round($revenue, 2), 'realized' => round($realized, 2), 'remaining' => $remaining,
+                'name' => $this->label($v), 'sku' => $v->sku, 'purchased' => $purchased, 'unit_purchase' => round($rate, 2), 'purchase_cost' => round($purchased * $rate, 2), 'sold' => $sold,
+                'unit_sale' => round($unitSale, 2), 'revenue' => round($revenue, 2), 'sale_value' => round($revenue + $remaining * (float) $v->sale_price, 2), 'realized' => round($realized, 2), 'remaining' => $remaining,
                 'expected' => round($expected, 2), 'total_profit' => round($realized + $expected, 2), 'on_hand' => (int) $v->on_hand,
             ];
         })->filter()->when($stockFilter === 'in_stock', fn ($c) => $c->where('on_hand', '>', 0))->when($stockFilter === 'out', fn ($c) => $c->where('on_hand', '<=', 0))

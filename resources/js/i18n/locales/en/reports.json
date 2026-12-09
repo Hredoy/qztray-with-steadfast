@@ -78,6 +78,8 @@
         "preorder_demand": "Demand by variant: wanted, with suppliers, still to buy."
     },
     "cols": {
+        "purchase_cost": "Total purchase cost",
+        "sale_value": "Total sale value",
         "day": "Day",
         "orders": "Orders",
         "discount": "Discounts",
