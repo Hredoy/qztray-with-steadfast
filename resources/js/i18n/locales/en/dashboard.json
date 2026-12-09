@@ -25,6 +25,8 @@
     "inventoryValue": "Inventory value",
     "supplierPayables": "Supplier payables",
     "codPending": "COD still with couriers",
+    "freeCash": "Free cash",
+    "freeCashHint": "Free cash = cash in accounts {cash} − owed to investors now {owed}",
     "aging": "Payables by age: 0-30 days {a} · 31-60 days {b} · over 60 days {c}",
     "cashFlow": "Cash flow (last 6 months)",
     "noCashFlow": "No cash activity yet",

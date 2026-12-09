@@ -54,7 +54,7 @@ const props = defineProps<{
         periodStart: string; periodEnd: string; revenue: number; expenses: number; netProfit: number; inventoryValuation: number;
         payablesAging: { '0_30': number; '31_60': number; '60_plus': number; total: number };
         productMargins: { product: string | null; variant: string | null; sale_price: number; cost_price: number; margin: number }[];
-        cashAccountsBalance: number; cashFlow: { period: string; cash_in: number; cash_out: number }[];
+        cashAccountsBalance: number; owed_to_investors: number; free_cash: number; cashFlow: { period: string; cash_in: number; cash_out: number }[];
     };
 }>();
 
@@ -141,12 +141,14 @@ const hasAttention = computed(() => attention.value.some((a) => a.n > 0));
             <!-- Money -->
             <section v-if="money">
                 <h2 class="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">{{ t('dashboard.money') }} <span class="font-normal normal-case">({{ money.periodStart }} → {{ money.periodEnd }})</span></h2>
-                <div class="grid gap-3 sm:grid-cols-3">
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <StatCard :label="t('dashboard.inventoryValue')" :value="formatMoney(money.inventoryValuation)" />
                     <StatCard :label="t('dashboard.supplierPayables')" :value="formatMoney(money.payablesAging.total)" />
                     <StatCard :label="t('dashboard.codPending')" :value="formatMoney(courier.codPendingDelivery)" />
+                    <StatCard :label="t('dashboard.freeCash')" :value="formatMoney(money.free_cash)" />
                 </div>
                 <p class="text-muted-foreground mt-2 text-xs">{{ t('dashboard.aging', { a: formatMoney(money.payablesAging['0_30']), b: formatMoney(money.payablesAging['31_60']), c: formatMoney(money.payablesAging['60_plus']) }) }}</p>
+                <p class="text-muted-foreground mt-1 text-xs">{{ t('dashboard.freeCashHint', { cash: formatMoney(money.cashAccountsBalance), owed: formatMoney(money.owed_to_investors) }) }}</p>
 
                 <div class="mt-4 grid gap-4 lg:grid-cols-2">
                     <Card>
