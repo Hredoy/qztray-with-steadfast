@@ -25,6 +25,9 @@ class FundingSchemaTest extends TestCase
         $loose = InvoiceItem::create(['invoice_id' => $invoice->id, 'name' => 'Custom line']);
         $purchase = PurchaseImport::create(['original_filename' => 'p.pdf', 'status' => 'received']);
 
+        // Legacy rows predate the creating hook's funder snapshot.
+        InvoiceItem::query()->update(['funder_id' => null]);
+
         FundingBackfill::run();
 
         $owner = Funder::owner();

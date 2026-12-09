@@ -10,6 +10,7 @@ use App\Models\PurchaseReceipt;
 use App\Models\PurchaseReceiptItem;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Funding\FunderTagging;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
@@ -64,6 +65,7 @@ class PurchaseReceivingService
             }
 
             $import->update(['status' => 'received', 'received_at' => now()]);
+            app(FunderTagging::class)->tagFromPurchase($import);
             app(\App\Services\Reports\DailySummaryService::class)->touch($import->invoice_date ?? $import->created_at);
         });
     }
@@ -131,6 +133,7 @@ class PurchaseReceivingService
 
             $done = $items->every(fn ($i) => (int) ($received[$i->id] ?? 0) >= $i->quantity);
             $locked->update($done ? ['status' => 'received', 'received_at' => now()] : ['status' => 'partial']);
+            app(FunderTagging::class)->tagFromPurchase($locked);
             app(\App\Services\Reports\DailySummaryService::class)->touch($locked->invoice_date ?? $locked->created_at);
 
             return $receipt;
