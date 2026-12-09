@@ -70,11 +70,17 @@ class FunderController extends Controller
     public function show(Request $request, Funder $funder, FunderReport $report)
     {
         [$from, $to] = $this->range($request);
+        $allTime = $report->summary();
+        $overall = $allTime->firstWhere('funder_id', $funder->id);
 
         return Inertia::render('funders/Show', [
             'funder' => $funder->only(['id', 'name', 'is_owner', 'return_capital', 'profit_share_pct', 'is_active', 'notes']),
-            'report' => $report->summary($from, $to)->firstWhere('funder_id', $funder->id),
-            'owedNow' => (float) ($report->outstanding()[$funder->id] ?? 0),
+            // `report` follows the date filter (period figures); `overall` + `position` are always all-time
+            'report' => ($from || $to) ? $report->summary($from, $to)->firstWhere('funder_id', $funder->id) : $overall,
+            'overall' => $overall,
+            'position' => FunderReport::position($overall ?? []),
+            // same as outstanding()[id]: summary()'s all-time `owed`
+            'owedNow' => (float) ($overall['owed'] ?? 0),
             'products' => $report->products($funder, $from, $to),
             'statement' => $report->statement($funder),
             'ledger' => $funder->ledgerEntries()->with('cashAccount:id,name')->orderByDesc('date')->orderByDesc('id')->get()
