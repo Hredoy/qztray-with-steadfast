@@ -18,4 +18,9 @@ class InvoiceItem extends Model
     {
         return $this->belongsTo(ProductVariant::class, 'product_variant_id');
     }
+
+    public function funder(): BelongsTo
+    {
+        return $this->belongsTo(Funder::class);
+    }
 }

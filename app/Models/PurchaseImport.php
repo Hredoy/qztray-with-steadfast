@@ -13,7 +13,7 @@ class PurchaseImport extends Model
     protected $fillable = [
         'original_filename', 'supplier', 'supplier_id', 'invoice_date', 'invoice_number',
         'total_amount', 'amount_paid', 'due', 'raw_extracted', 'status', 'received_at',
-        'source', 'warehouse_id', 'expected_at', 'notes', 'discount', 'tax', 'quotation_id',
+        'source', 'warehouse_id', 'expected_at', 'notes', 'discount', 'tax', 'quotation_id', 'funder_id',
     ];
 
     protected $casts = [
@@ -90,5 +90,10 @@ class PurchaseImport extends Model
                 app(CostService::class)->setLastCost($variant, $landed[$item->id], 'purchase', $this);
             }
         });
+    }
+
+    public function funder(): BelongsTo
+    {
+        return $this->belongsTo(Funder::class);
     }
 }
