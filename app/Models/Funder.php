@@ -26,6 +26,12 @@ class Funder extends Model
         return $this->hasMany(FunderLedgerEntry::class);
     }
 
+    /** Active funders for form selects. */
+    public static function options()
+    {
+        return self::where('is_active', true)->orderByDesc('is_owner')->orderBy('name')->get(['id', 'name', 'is_owner']);
+    }
+
     public static function owner(): self
     {
         return self::firstOrCreate(

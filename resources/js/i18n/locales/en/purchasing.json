@@ -37,6 +37,7 @@
     "invoiceDate": "Date",
     "supplierRef": "Supplier reference",
     "warehouse": "Warehouse",
+    "funder": "Funded by",
     "expectedAt": "Expected on",
     "variantName": "Variant (optional)",
     "barcode": "Barcode / SKU",

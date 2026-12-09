@@ -14,6 +14,7 @@ const props = defineProps<{
     brands: Named[];
     units: Named[];
     taxes: (Named & { rate: string })[];
+    funders?: (Named & { is_owner: boolean })[];
     levels?: any[];
     movements?: any[];
     costHistory?: any[];
@@ -32,6 +33,7 @@ const form = reactive({
     brand_id: p?.brand_id ?? null,
     unit_id: p?.unit_id ?? null,
     tax_id: p?.tax_id ?? null,
+    funder_id: p?.funder_id ?? null,
     status: p?.status ?? 'active',
     type: p?.type ?? 'simple',
     sale_price: '',
@@ -169,6 +171,14 @@ const err = (k: string) => errors.value[k];
                     <option :value="null">{{ t('products.none') }}</option>
                     <option v-for="c in taxes" :key="c.id" :value="c.id">{{ c.name }} ({{ c.rate }}%)</option>
                 </select>
+            </div>
+            <div v-if="funders?.length">
+                <label class="mb-1 block text-sm font-medium">{{ t('products.funder') }}</label>
+                <select v-model="form.funder_id" :class="field">
+                    <option :value="null">{{ t('products.none') }}</option>
+                    <option v-for="c in funders" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+                <div v-if="err('funder_id')" class="mt-1 text-sm text-red-600">{{ err('funder_id') }}</div>
             </div>
             <div>
                 <label class="mb-1 block text-sm font-medium">{{ t('products.status') }}</label>

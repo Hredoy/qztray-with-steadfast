@@ -17,6 +17,7 @@ const props = defineProps<{
     purchase: any | null;
     suppliers: { id: number; name: string }[];
     warehouses: { id: number; name: string; is_default: boolean }[];
+    funders: { id: number; name: string; is_owner: boolean }[];
     costTypes: string[];
 }>();
 const { t } = useI18n();
@@ -34,6 +35,7 @@ const form = useForm({
     invoice_date: p?.invoice_date ?? new Date().toISOString().slice(0, 10),
     invoice_number: p?.invoice_number ?? '',
     warehouse_id: (p?.warehouse_id ?? props.warehouses.find((w) => w.is_default)?.id ?? '') as number | '',
+    funder_id: (p?.funder_id ?? props.funders.find((f) => f.is_owner)?.id ?? '') as number | '',
     expected_at: p?.expected_at ?? '',
     notes: p?.notes ?? '',
     discount: p?.discount ?? 0,
@@ -67,7 +69,7 @@ function submit(status: 'draft' | 'ordered') {
     form.status = status;
     form.transform((d) => ({
         supplier_id: d.supplier_id, invoice_date: d.invoice_date || null, invoice_number: d.invoice_number || null,
-        warehouse_id: d.warehouse_id || null, expected_at: d.expected_at || null, notes: d.notes || null,
+        warehouse_id: d.warehouse_id || null, funder_id: d.funder_id || null, expected_at: d.expected_at || null, notes: d.notes || null,
         discount: d.discount || 0, tax: d.tax || 0, amount_paid: d.amount_paid || 0, status: d.status,
         items: d.lines.map((l) => ({
             product_variant_id: l.product_variant_id, product_name: l.product_variant_id ? null : l.product_name,
@@ -98,6 +100,10 @@ const err = (k: string) => (form.errors as Record<string, string>)[k];
                 </label>
                 <label class="grid gap-1 text-sm">{{ t('purchasing.invoiceDate') }}<input v-model="form.invoice_date" type="date" :class="inp" /></label>
                 <label class="grid gap-1 text-sm">{{ t('purchasing.supplierRef') }}<input v-model="form.invoice_number" type="text" :class="inp" /></label>
+                <label class="grid gap-1 text-sm">{{ t('purchasing.funder') }}
+                    <select v-model="form.funder_id" :class="inp"><option v-for="f in funders" :key="f.id" :value="f.id">{{ f.name }}</option></select>
+                    <span v-if="form.errors.funder_id" class="text-destructive text-xs">{{ form.errors.funder_id }}</span>
+                </label>
                 <label class="grid gap-1 text-sm">{{ t('purchasing.warehouse') }}
                     <select v-model="form.warehouse_id" :class="inp"><option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.name }}</option></select>
                 </label>

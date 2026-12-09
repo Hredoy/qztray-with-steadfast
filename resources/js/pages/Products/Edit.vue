@@ -12,6 +12,7 @@ const props = defineProps<{
     brands: any[];
     units: any[];
     taxes: any[];
+    funders: any[];
     levels: any[];
     movements: any[];
     costHistory: any[];
@@ -57,6 +58,7 @@ function submitAdjustment(variantId: number) {
                     :product="product"
                     :categories="categories"
                     :brands="brands"
+                    :funders="funders"
                     :units="units"
                     :taxes="taxes"
                     :levels="levels"

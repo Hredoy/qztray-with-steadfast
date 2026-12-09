@@ -8,7 +8,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 
 const props = defineProps<{
     purchase: {
-        id: number; supplier: string | null; status: string; editable: boolean; invoice_number: string | null; invoice_date: string | null;
+        id: number; supplier: string | null; funder: string | null; status: string; editable: boolean; invoice_number: string | null; invoice_date: string | null;
         total_amount: number; amount_paid: number; due: number;
         items: { id: number; name: string; sku: string | null; quantity: number; unit_cost: number; set_cost: boolean; last_cost: number | null; received: number }[];
         costs: { type: string; amount: number }[];
@@ -37,7 +37,7 @@ function receive() {
     <AppLayout>
         <div class="flex flex-1 flex-col gap-4 p-4">
             <PageHeader :title="`${t('purchasing.purchase')} #${purchase.id}`" />
-            <div class="text-sm">{{ purchase.supplier }} · {{ purchase.invoice_number }} · {{ t(`purchasing.purchaseStatus.${purchase.status}`) }}</div>
+            <div class="text-sm">{{ purchase.supplier }} · {{ purchase.funder }} · {{ purchase.invoice_number }} · {{ t(`purchasing.purchaseStatus.${purchase.status}`) }}</div>
             <table class="text-sm">
                 <thead>
                     <tr>

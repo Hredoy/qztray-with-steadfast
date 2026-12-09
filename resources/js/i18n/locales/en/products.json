@@ -37,6 +37,7 @@
     "brand": "Brand",
     "unit": "Unit",
     "tax": "Tax",
+    "funder": "Funded by",
     "none": "-- None --",
     "status": "Status",
     "active": "Active",

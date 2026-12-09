@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Funder;
 use App\Models\ProductVariant;
 use App\Models\PurchaseCost;
 use App\Models\PurchaseImport;
@@ -11,6 +12,7 @@ use App\Services\PurchaseReceivingService;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -40,6 +42,7 @@ class PurchaseController extends Controller
             'invoice_number' => $purchase->invoice_number, 'warehouse_id' => $purchase->warehouse_id,
             'expected_at' => $purchase->expected_at?->toDateString(), 'notes' => $purchase->notes, 'status' => $purchase->status,
             'discount' => $purchase->discount, 'tax' => $purchase->tax, 'amount_paid' => $purchase->amount_paid,
+            'funder_id' => $purchase->funder_id,
             'items' => $purchase->items->map(fn ($i) => [
                 'product_variant_id' => $i->product_variant_id, 'product_name' => $i->product_name, 'variant_name' => $i->variant_name,
                 'sku' => $i->sku, 'quantity' => $i->quantity, 'unit_cost' => $i->unit_cost, 'set_cost' => $i->set_cost,
@@ -60,11 +63,11 @@ class PurchaseController extends Controller
 
     public function show(PurchaseImport $purchase)
     {
-        $purchase->load('items.variant', 'purchaseCosts', 'receipts.items');
+        $purchase->load('items.variant', 'purchaseCosts', 'receipts.items', 'funder');
 
         return Inertia::render('Purchases/Show', [
             'purchase' => [
-                'id' => $purchase->id, 'supplier' => $purchase->supplier, 'status' => $purchase->status, 'editable' => $this->editable($purchase),
+                'id' => $purchase->id, 'supplier' => $purchase->supplier, 'funder' => $purchase->funder?->name, 'status' => $purchase->status, 'editable' => $this->editable($purchase),
                 'invoice_number' => $purchase->invoice_number, 'invoice_date' => $purchase->invoice_date?->toDateString(),
                 'total_amount' => $purchase->total_amount, 'amount_paid' => $purchase->amount_paid, 'due' => $purchase->due,
                 'items' => $purchase->items->map(fn ($i) => [
@@ -106,6 +109,7 @@ class PurchaseController extends Controller
         return [
             'suppliers' => Supplier::orderBy('name')->get(['id', 'name']),
             'warehouses' => Warehouse::orderBy('name')->get(['id', 'name', 'is_default']),
+            'funders' => Funder::options(),
             'costTypes' => PurchaseCost::TYPES,
         ];
     }
@@ -117,6 +121,7 @@ class PurchaseController extends Controller
             'invoice_date' => ['nullable', 'date'],
             'invoice_number' => ['nullable', 'string', 'max:100'],
             'warehouse_id' => ['nullable', 'exists:warehouses,id'],
+            'funder_id' => ['nullable', Rule::exists('funders', 'id')->where('is_active', true)],
             'expected_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', 'in:draft,ordered'],
@@ -164,6 +169,7 @@ class PurchaseController extends Controller
         $po->fill([
             'supplier_id' => $d['supplier_id'], 'supplier' => Supplier::find($d['supplier_id'])->name,
             'invoice_date' => $d['invoice_date'] ?? null, 'invoice_number' => $d['invoice_number'] ?? null,
+            'funder_id' => $d['funder_id'] ?? $po->funder_id ?? Funder::owner()->id,
             'warehouse_id' => $d['warehouse_id'] ?? Warehouse::default()->id, 'expected_at' => $d['expected_at'] ?? null,
             'notes' => $d['notes'] ?? null, 'status' => $d['status'], 'discount' => $discount, 'tax' => $tax,
             'total_amount' => $total, 'amount_paid' => $paid, 'due' => round($total - $paid, 2),

@@ -138,6 +138,7 @@ class ProductController extends Controller
             'brands' => Brand::orderBy('name')->get(['id', 'name']),
             'units' => Unit::orderBy('name')->get(['id', 'name']),
             'taxes' => Tax::orderBy('name')->get(['id', 'name', 'rate']),
+            'funders' => \App\Models\Funder::options(),
         ];
     }
 
@@ -248,7 +249,7 @@ class ProductController extends Controller
 
     private function productFields(array $data): array
     {
-        return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'type', 'status']));
+        return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'funder_id', 'type', 'status']));
     }
 
     private function validateProduct(Request $request, ?int $excludeId = null): array
@@ -266,6 +267,7 @@ class ProductController extends Controller
             'brand_id' => ['nullable', 'exists:brands,id'],
             'unit_id' => ['nullable', 'exists:units,id'],
             'tax_id' => ['nullable', 'exists:taxes,id'],
+            'funder_id' => ['nullable', \Illuminate\Validation\Rule::exists('funders', 'id')->where('is_active', true)],
             'status' => ['sometimes', 'in:active,inactive'],
             'type' => ['sometimes', 'in:simple,variable'],
             'options' => ['required_if:type,variable', 'array', 'max:3'],
