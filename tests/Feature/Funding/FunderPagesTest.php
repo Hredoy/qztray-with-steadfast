@@ -229,6 +229,35 @@ class FunderPagesTest extends TestCase
         $this->post(route('funders.adjust', $f), ['amount' => 5, 'date' => now()->toDateString()])->assertForbidden();
     }
 
+    public function test_show_passes_all_time_overall_and_position_even_when_ranged(): void
+    {
+        $f = $this->owedFunder(60, 40);
+        FunderLedgerEntry::create(['funder_id' => $f->id, 'type' => FunderLedgerEntry::TYPE_CAPITAL_IN, 'amount' => 500, 'date' => now()->subDays(2)->toDateString()]);
+
+        $this->get(route('funders.show', $f))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('funders/Show')
+            ->where('overall.revenue', 100)
+            ->where('position.recovered', 60)
+            ->where('position.money_back', 100)
+            ->where('position.profit', 40)
+            ->where('position.not_yet_spent', 500)
+            ->where('position.recovered_pct', null)
+            ->has('position.bar', 3));
+
+        // a range excluding the sale: period report drops, the all-time overview does not
+        $today = now()->toDateString();
+        $this->get(route('funders.show', [$f, 'from' => $today, 'to' => $today]))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('report.revenue', 0)
+            ->where('overall.revenue', 100)
+            ->where('position.money_back', 100));
+    }
+
+    public function test_show_renders_for_owner_without_pay_framing(): void
+    {
+        $this->get(route('funders.show', Funder::owner()))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('funders/Show')->where('canPay', false)->has('position.bar', 3)->has('overall'));
+    }
+
     public function test_show_passes_server_today(): void
     {
         $this->get(route('funders.show', Funder::oldInvestor()))->assertInertia(fn ($page) => $page

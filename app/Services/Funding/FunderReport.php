@@ -77,6 +77,44 @@ class FunderReport
         return $this->summary()->mapWithKeys(fn (array $r) => [$r['funder_id'] => (float) $r['owed']]);
     }
 
+    /**
+     * Plain-language position for the detail page, derived ONLY from one summary() row (no new money rules):
+     *  recovered = cost of goods sold, out of money spent on stock (`invested`) as recovered_pct (null if nothing spent);
+     *  money_back = sales revenue; not_yet_spent = max(0, contributed - invested), overspent = the other side.
+     *  `bar` splits the money into recovered / still in unsold stock / not yet spent (segments never negative); the
+     *  shares are of the bar's own total because in_stock_cost uses average cost, a different basis from `invested`.
+     *
+     * @param  array<string, mixed>  $r
+     * @return array<string, mixed>
+     */
+    public static function position(array $r): array
+    {
+        $contributed = (float) ($r['contributed'] ?? 0);
+        $spent = (float) ($r['invested'] ?? 0);
+        $cost = (float) ($r['cost'] ?? 0);
+        $stock = (float) ($r['in_stock_cost'] ?? 0);
+        $notYetSpent = round(max(0, $contributed - $spent), 2);
+
+        $parts = ['recovered' => max(0, $cost), 'in_stock' => max(0, $stock), 'not_yet_spent' => $notYetSpent];
+        $total = round(array_sum($parts), 2);
+        $bar = [];
+        foreach ($parts as $key => $amount) {
+            $bar[] = ['key' => $key, 'amount' => round($amount, 2), 'pct' => $total > 0 ? round($amount / $total * 100, 1) : 0.0];
+        }
+
+        return [
+            'recovered' => round($cost, 2),
+            'recovered_pct' => $spent > 0 ? round($cost / $spent * 100, 1) : null,
+            'money_back' => round((float) ($r['revenue'] ?? 0), 2),
+            'profit' => round((float) ($r['profit'] ?? 0), 2),
+            'in_stock' => round($stock, 2),
+            'not_yet_spent' => $notYetSpent,
+            'overspent' => round(max(0, $spent - $contributed), 2),
+            'bar' => $bar,
+            'bar_total' => $total,
+        ];
+    }
+
     /** @return Collection<int, array<string, mixed>> the funder's sales by product, best profit first */
     public function products(Funder $f, ?CarbonInterface $from = null, ?CarbonInterface $to = null): Collection
     {
