@@ -58,8 +58,10 @@ class PurchaseReceivingService
             $unit = $landed ? $import->landedUnitCosts() : [];
             foreach ($received as [$item, $variant]) {
                 $cost = $unit[$item->id] ?? (float) $item->unit_cost;
+                $manual = $this->backOutManualStock($variant, $import, $this->manualInitialStock($variant));
                 $this->costs->setLastCost($variant, $cost, 'purchase', $import, $user, (int) $item->quantity);
                 $this->inventory->move($variant, 'purchase', (int) $item->quantity, ['purchase', $import->id], $cost);
+                $this->backOutManualStock($variant, $import, $manual);
                 app(\App\Services\Preorder\PreorderReceipts::class)->received($variant, (int) $item->quantity);
             }
 
@@ -119,11 +121,13 @@ class PurchaseReceivingService
                 $cost = round($landed[$item->id] ?? (float) $item->unit_cost, 2);
                 $noCost = $variant->last_cost === null || (float) $variant->last_cost == 0.0;
                 $applies = ($item->set_cost || $noCost) && round((float) $variant->last_cost, 2) !== $cost;
+                $manual = $this->backOutManualStock($variant, $locked, $this->manualInitialStock($variant));
                 // History is weighted against stock BEFORE this receipt, so it is written first.
                 if ($applies) {
                     $this->costs->setLastCost($variant, $cost, 'purchase', $locked, $user, $qty);
                 }
                 $this->inventory->move($variant, 'purchase', $qty, ['purchase', $locked->id], $applies ? $cost : (float) $variant->fresh()->last_cost, "receipt #{$receipt->id}", $wh);
+                $this->backOutManualStock($variant, $locked, $manual);
                 $receiptItem = $receipt->items()->create(['purchase_import_item_id' => $item->id, 'product_variant_id' => $variant->id, 'quantity' => $qty, 'unit_cost' => $applies ? $cost : $variant->last_cost ?? $cost]);
                 app(\App\Services\Preorder\PreorderReceipts::class)->received($variant, $qty, $receiptItem->id, $wh);
                 $received[$item->id] = (int) ($received[$item->id] ?? 0) + $qty;
@@ -135,6 +139,48 @@ class PurchaseReceivingService
 
             return $receipt;
         });
+    }
+
+    /**
+     * Stock added by hand before a variant's first purchase (opening stock / manual adjustment, no reference), per warehouse.
+     * Empty once the variant has any purchase movement, so a variant is replaced only once.
+     *
+     * @return array<int, int> warehouse_id => manual qty
+     */
+    private function manualInitialStock(ProductVariant $variant): array
+    {
+        if (DB::table('stock_movements')->where('product_variant_id', $variant->id)->where('type', 'purchase')->exists()) {
+            return [];
+        }
+
+        return DB::table('stock_movements')->where('product_variant_id', $variant->id)->where('type', 'adjust')
+            ->whereNull('ref_type')->where('qty', '>', 0)->selectRaw('warehouse_id, SUM(qty) as qty')->groupBy('warehouse_id')
+            ->pluck('qty', 'warehouse_id')->map(fn ($q) => (int) $q)->all();
+    }
+
+    /**
+     * Backs the manual quantity out so the purchase replaces it instead of adding to it. Sales already made stay deducted,
+     * so it takes what the free stock allows now and the rest after the purchase lands (call it before and after the move).
+     *
+     * @param  array<int, int>  $manual  warehouse_id => qty still to back out
+     * @return array<int, int> what is still left to back out
+     */
+    private function backOutManualStock(ProductVariant $variant, PurchaseImport $po, array $manual): array
+    {
+        foreach ($manual as $whId => $qty) {
+            $level = \App\Models\StockLevel::where('product_variant_id', $variant->id)->where('warehouse_id', $whId)->first();
+            $back = min($qty, $level ? max(0, $level->on_hand - $level->reserved) : 0);
+            if ($back > 0) {
+                $this->inventory->move($variant, 'adjust', -$back, [], null, "Initial manual stock replaced by purchase #{$po->id}", Warehouse::find($whId));
+            }
+            if ($qty - $back > 0) {
+                $manual[$whId] = $qty - $back;
+            } else {
+                unset($manual[$whId]);
+            }
+        }
+
+        return $manual;
     }
 
     private function findOrCreateProduct(string $name, ?string $sku, ?string $variantName): Product

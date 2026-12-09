@@ -44,6 +44,22 @@ class ReceivePurchaseTest extends TestCase
         ]);
     }
 
+    public function test_receiving_replaces_manual_initial_stock_instead_of_adding_to_it(): void
+    {
+        $inv = app(\App\Services\InventoryService::class);
+        $inv->move($this->v, 'adjust', 10, [], null, 'Opening stock on product add');
+        $inv->reserve($this->v, 2);
+        $inv->deduct($this->v, 2, ['invoice', 1]); // 2 sold, 8 on hand
+
+        $po = $this->po();
+        $this->receive($po, 10)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(8, (int) $this->v->fresh()->stock); // 10 purchased - 2 sold, manual 10 backed out
+
+        $po2 = $this->po();
+        $this->receive($po2, 5)->assertRedirect(); // second purchase adds normally
+        $this->assertSame(13, (int) $this->v->fresh()->stock);
+    }
+
     public function test_full_receive_moves_stock_sets_cost_and_marks_received(): void
     {
         $po = $this->po();

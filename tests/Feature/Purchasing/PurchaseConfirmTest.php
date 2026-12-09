@@ -85,7 +85,7 @@ class PurchaseConfirmTest extends TestCase
 
         $this->assertSame(1, Product::count());
         $v->refresh();
-        $this->assertSame(10, (int) $v->stock);
+        $this->assertSame(6, (int) $v->stock); // the 4 manual units are replaced by the purchase, not added to it
         $this->assertEquals(20, $v->last_cost);
         $this->assertEquals(20, $v->cost_price);
     }
