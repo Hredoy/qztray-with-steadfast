@@ -23,6 +23,18 @@ const props = defineProps<{
     report: Report;
     owedNow: number;
     products: { product_id: number | null; name: string; qty: number; revenue: number; cost: number; profit: number }[];
+    statement: {
+        date: string;
+        kind: "investment" | "purchase" | "sale" | "payout" | "adjustment";
+        ref: string;
+        description: string;
+        qty: number | null;
+        amount: number;
+        cost: number | null;
+        profit: number | null;
+        money_in: number;
+        money_out: number;
+    }[];
     ledger: { id: number; type: string; amount: number; date: string; cash_account: string | null; notes: string | null }[];
     cashAccounts: { id: number; name: string; current_balance: number }[];
     canPay: boolean;
@@ -46,6 +58,27 @@ const typeLabels: Record<string, string> = {
     profit_paid: "Profit paid",
     adjustment: "Adjustment",
 };
+
+const kindLabels: Record<string, string> = { investment: "Investment", purchase: "Purchase", sale: "Sale", payout: "Payout", adjustment: "Adjustment" };
+const kindClasses: Record<string, string> = {
+    investment: "bg-blue-100 text-blue-800",
+    purchase: "bg-amber-100 text-amber-800",
+    sale: "bg-green-100 text-green-800",
+    payout: "bg-purple-100 text-purple-800",
+    adjustment: "bg-gray-100 text-gray-800",
+};
+const stmtTotals = computed(() => {
+    const t = { invested: 0, bought: 0, sold: 0, profit: 0 };
+    for (const r of props.statement) {
+        t.invested += r.money_in;
+        t.bought += r.money_out;
+        if (r.kind === "sale") {
+            t.sold += r.amount;
+            t.profit += r.profit ?? 0;
+        }
+    }
+    return t;
+});
 
 const from = ref(props.filters.from ?? "");
 const to = ref(props.filters.to ?? "");
@@ -228,6 +261,55 @@ function submitCapital() {
                         </tr>
                         <tr v-if="!products.length"><td colspan="5" class="p-3 text-gray-500">No sales.</td></tr>
                     </tbody>
+                </table>
+            </div>
+
+            <div class="rounded-xl border">
+                <h3 class="border-b p-3 font-medium">Statement (all time)</h3>
+                <div class="grid gap-3 border-b p-3 sm:grid-cols-5">
+                    <div class="rounded-xl border p-3"><p class="text-xs text-gray-500">Invested (cash in)</p><p class="font-semibold">{{ money(stmtTotals.invested) }}</p></div>
+                    <div class="rounded-xl border p-3"><p class="text-xs text-gray-500">Bought stock</p><p class="font-semibold">{{ money(stmtTotals.bought) }}</p></div>
+                    <div class="rounded-xl border p-3"><p class="text-xs text-gray-500">Sold (revenue)</p><p class="font-semibold">{{ money(stmtTotals.sold) }}</p></div>
+                    <div class="rounded-xl border p-3"><p class="text-xs text-gray-500">Profit</p><p class="font-semibold">{{ money(stmtTotals.profit) }}</p></div>
+                    <div class="rounded-xl border p-3"><p class="text-xs text-gray-500">Stock still unsold</p><p class="font-semibold">{{ money(report.in_stock_cost) }}</p></div>
+                </div>
+                <table class="w-full text-sm">
+                    <thead class="text-left text-xs text-gray-500 uppercase">
+                        <tr>
+                            <th class="p-2">Date</th>
+                            <th class="p-2">Type</th>
+                            <th class="p-2">Ref</th>
+                            <th class="p-2">Description</th>
+                            <th class="p-2 text-right">Qty</th>
+                            <th class="p-2 text-right">Money in</th>
+                            <th class="p-2 text-right">Stock bought</th>
+                            <th class="p-2 text-right">Sold (revenue)</th>
+                            <th class="p-2 text-right">Profit</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(r, i) in statement" :key="i" class="border-t">
+                            <td class="p-2">{{ r.date }}</td>
+                            <td class="p-2"><span class="rounded px-1.5 py-0.5 text-xs" :class="kindClasses[r.kind]">{{ kindLabels[r.kind] }}</span></td>
+                            <td class="p-2">{{ r.ref }}</td>
+                            <td class="p-2">{{ r.description }}</td>
+                            <td class="p-2 text-right">{{ r.qty ?? "—" }}</td>
+                            <td class="p-2 text-right">{{ r.money_in ? money(r.money_in) : "—" }}</td>
+                            <td class="p-2 text-right">{{ r.money_out ? money(r.money_out) : "—" }}</td>
+                            <td class="p-2 text-right">{{ r.kind === "sale" ? money(r.amount) : "—" }}</td>
+                            <td class="p-2 text-right">{{ r.profit !== null ? money(r.profit) : "—" }}</td>
+                        </tr>
+                        <tr v-if="!statement.length"><td colspan="9" class="p-3 text-gray-500">No activity yet: no investments, purchases or sales for this {{ funder.is_owner ? "owner" : "investor" }}.</td></tr>
+                    </tbody>
+                    <tfoot v-if="statement.length" class="border-t font-semibold">
+                        <tr>
+                            <td class="p-2" colspan="5">Totals</td>
+                            <td class="p-2 text-right">{{ money(stmtTotals.invested) }}</td>
+                            <td class="p-2 text-right">{{ money(stmtTotals.bought) }}</td>
+                            <td class="p-2 text-right">{{ money(stmtTotals.sold) }}</td>
+                            <td class="p-2 text-right">{{ money(stmtTotals.profit) }}</td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 

@@ -76,6 +76,7 @@ class FunderController extends Controller
             'report' => $report->summary($from, $to)->firstWhere('funder_id', $funder->id),
             'owedNow' => (float) ($report->outstanding()[$funder->id] ?? 0),
             'products' => $report->products($funder, $from, $to),
+            'statement' => $report->statement($funder),
             'ledger' => $funder->ledgerEntries()->with('cashAccount:id,name')->orderByDesc('date')->orderByDesc('id')->get()
                 ->map(fn (FunderLedgerEntry $e) => [
                     'id' => $e->id, 'type' => $e->type, 'amount' => (float) $e->amount, 'date' => $e->date?->toDateString(),
