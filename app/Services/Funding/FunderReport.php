@@ -142,16 +142,101 @@ class FunderReport
      */
     private function invested(int $ownerId): Collection
     {
+        return $this->receivedLines()
+            ->selectRaw('COALESCE(purchase_imports.funder_id, ?) as fid, SUM('.$this->receivedValue().') as total', [$ownerId, 'received'])
+            ->groupBy('fid')->pluck('total', 'fid');
+    }
+
+    /** Purchase lines joined to their purchase and received quantity (see invested()). */
+    private function receivedLines(): \Illuminate\Database\Query\Builder
+    {
         $received = DB::table('purchase_receipt_items')
             ->selectRaw('purchase_import_item_id, SUM(quantity) as qty')->groupBy('purchase_import_item_id');
 
         return DB::table('purchase_import_items')
             ->join('purchase_imports', 'purchase_imports.id', '=', 'purchase_import_items.purchase_import_id')
-            ->leftJoinSub($received, 'received', 'received.purchase_import_item_id', '=', 'purchase_import_items.id')
-            ->selectRaw('COALESCE(purchase_imports.funder_id, ?) as fid, '
-                .'SUM(COALESCE(received.qty, CASE WHEN purchase_imports.status = ? THEN purchase_import_items.quantity ELSE 0 END) * purchase_import_items.unit_cost) as total',
-                [$ownerId, 'received'])
-            ->groupBy('fid')->pluck('total', 'fid');
+            ->leftJoinSub($received, 'received', 'received.purchase_import_item_id', '=', 'purchase_import_items.id');
+    }
+
+    /** SQL for a line's received quantity x unit cost; binds one 'received' status. */
+    private function receivedValue(): string
+    {
+        return 'COALESCE(received.qty, CASE WHEN purchase_imports.status = ? THEN purchase_import_items.quantity ELSE 0 END) * purchase_import_items.unit_cost';
+    }
+
+    /**
+     * The funder's combined ledger, oldest first: cash put in, stock bought with it (received qty x unit cost), sales of
+     * their stock (one row per invoice, same order rules as the Profit report) and payouts / adjustments. Running totals
+     * are cumulative over the whole history; the range only chooses which rows are shown (`to` day inclusive).
+     * The owner also gets purchases and sales that carry no funder.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function statement(Funder $f, ?CarbonInterface $from = null, ?CarbonInterface $to = null): Collection
+    {
+        $rows = collect();
+        $row = fn (string $date, string $kind, string $ref, string $desc, ?int $qty, float $amount, ?float $cost = null, ?float $profit = null, float $in = 0, float $out = 0, int $id = 0) => [
+            'date' => $date, 'kind' => $kind, 'ref' => $ref, 'description' => $desc, 'qty' => $qty, 'amount' => round($amount, 2),
+            'cost' => $cost, 'profit' => $profit, 'money_in' => round($in, 2), 'money_out' => round($out, 2), '_id' => $id,
+        ];
+        $labels = [
+            FunderLedgerEntry::TYPE_CAPITAL_IN => 'Capital received', FunderLedgerEntry::TYPE_CAPITAL_RETURNED => 'Capital returned',
+            FunderLedgerEntry::TYPE_PROFIT_PAID => 'Profit paid', FunderLedgerEntry::TYPE_ADJUSTMENT => 'Adjustment',
+        ];
+
+        foreach ($f->ledgerEntries()->get() as $e) {
+            $kind = match ($e->type) {
+                FunderLedgerEntry::TYPE_CAPITAL_IN => 'investment',
+                FunderLedgerEntry::TYPE_ADJUSTMENT => 'adjustment',
+                default => 'payout',
+            };
+            $amount = (float) $e->amount;
+            $rows->push($row($e->date->toDateString(), $kind, '#'.$e->id, trim(($labels[$e->type] ?? $e->type).($e->notes ? ': '.$e->notes : '')), null, $amount, null, null, $kind === 'investment' ? $amount : 0, 0, $e->id));
+        }
+
+        $purchases = $this->receivedLines()
+            ->selectRaw('purchase_imports.id, purchase_imports.supplier, purchase_imports.invoice_number, purchase_imports.invoice_date, purchase_imports.received_at, purchase_imports.created_at, '
+                .'SUM(COALESCE(received.qty, CASE WHEN purchase_imports.status = ? THEN purchase_import_items.quantity ELSE 0 END)) as qty, SUM('.$this->receivedValue().') as total', ['received', 'received'])
+            ->where(fn ($w) => $f->is_owner
+                ? $w->where('purchase_imports.funder_id', $f->id)->orWhereNull('purchase_imports.funder_id')
+                : $w->where('purchase_imports.funder_id', $f->id))
+            ->groupBy('purchase_imports.id', 'purchase_imports.supplier', 'purchase_imports.invoice_number', 'purchase_imports.invoice_date', 'purchase_imports.received_at', 'purchase_imports.created_at')
+            ->get();
+        foreach ($purchases as $p) {
+            if ((int) $p->qty <= 0) {
+                continue;
+            }
+            $date = substr((string) ($p->invoice_date ?: $p->received_at ?: $p->created_at), 0, 10);
+            $rows->push($row($date, 'purchase', $p->invoice_number ?: '#'.$p->id, (string) $p->supplier, (int) $p->qty, (float) $p->total, null, null, 0, (float) $p->total, (int) $p->id));
+        }
+
+        $sales = $this->sales()
+            ->selectRaw('invoices.id, invoices.invoice_id as number, invoices.created_at as sold_at, '.$this->sums())
+            ->where(fn ($w) => $f->is_owner
+                ? $w->where('invoice_items.funder_id', $f->id)->orWhereNull('invoice_items.funder_id')
+                : $w->where('invoice_items.funder_id', $f->id))
+            ->groupBy('invoices.id', 'invoices.invoice_id', 'invoices.created_at')
+            ->get();
+        foreach ($sales as $s) {
+            $m = $this->money($s);
+            $rows->push($row(substr((string) $s->sold_at, 0, 10), 'sale', $s->number ?: '#'.$s->id, 'Sale', $m['qty'], $m['revenue'], $m['cost'], $m['profit'], 0, 0, (int) $s->id));
+        }
+
+        $order = ['investment' => 0, 'purchase' => 1, 'sale' => 2, 'payout' => 3, 'adjustment' => 3];
+        $invested = 0.0;
+        $bought = 0.0;
+
+        return $rows
+            ->sortBy([['date', 'asc'], fn ($a, $b) => $order[$a['kind']] <=> $order[$b['kind']], fn ($a, $b) => $a['_id'] <=> $b['_id']])
+            ->map(function (array $r) use (&$invested, &$bought) {
+                $invested += $r['money_in'];
+                $bought += $r['money_out'];
+                unset($r['_id']);
+
+                return $r + ['running_invested' => round($invested, 2), 'running_stock_bought' => round($bought, 2)];
+            })
+            ->filter(fn (array $r) => (! $from || $r['date'] >= $from->toDateString()) && (! $to || $r['date'] <= $to->toDateString()))
+            ->values();
     }
 
     /** @return Collection<int, float> on-hand (all warehouses) x (avg_cost ?? last_cost ?? cost_price), by product funder */
