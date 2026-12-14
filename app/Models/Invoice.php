@@ -154,6 +154,9 @@ class Invoice extends Model
                 return;
             }
 
+            // Never let a refused transition break the courier webhook / sync that saved the status.
+            rescue(fn () => app(\App\Services\Sales\InvoiceFulfillment::class)->syncFromCourier($invoice));
+
             if (! in_array($invoice->delivery_status, self::DELIVERED_STATUSES, true)) {
                 return;
             }

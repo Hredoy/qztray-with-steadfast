@@ -83,7 +83,11 @@ export type Invoice = {
   customer?: Customer | null
   order_note?: OrderNote | null
   created_at?: string | null
-  items?: { id: number; name: string; sku?: string | null; qty: number; unit_price: number; discount: number; line_total: number }[]
+  items?: { id: number; product_variant_id?: number | null; name: string; sku?: string | null; qty: number; unit_price: number; discount: number; line_total: number; available?: number }[]
+  // sent by GET /invoices/{id} only
+  line_editable?: boolean
+  can_edit_price?: boolean
+  delivery_charge?: number
   print_urls: {
     packaging_slip: string
     instruction_pdf: string

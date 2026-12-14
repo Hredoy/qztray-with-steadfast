@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking'
 import React from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 
-import { FulfillAction, FULFILL_STEPS, fulfillmentState, nextAction, stepIndex } from './fulfillment'
+import { FulfillAction, fulfillmentState, fulfillSteps, isPickup, nextAction, stepIndex } from './fulfillment'
 import { InvoiceActions } from './InvoiceActions'
 import { ThemeColors, useTheme } from './theme'
 import type { Invoice } from './types'
@@ -58,8 +58,10 @@ export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit
   const { height } = useWindowDimensions()
   const actionProps = { token, booked, onEdit, onBookOrTrack, onServerPrint, onDelete, onFulfill }
   const fState = invoice ? fulfillmentState(invoice) : 'confirmed'
-  const step = stepIndex(fState)
-  const next = nextAction(fState)
+  const pickup = invoice ? isPickup(invoice) : false
+  const steps = fulfillSteps(pickup)
+  const step = stepIndex(fState, pickup)
+  const next = nextAction(fState, pickup)
   const ended = fState === 'returned' || fState === 'cancelled'
 
   const total = invoice ? invoice.grand_total || invoice.total : 0
@@ -113,7 +115,7 @@ export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit
                   <Text style={{ color: colors.danger, fontWeight: '800', fontSize: 15 }}>{fState === 'returned' ? 'Returned' : 'Cancelled'}</Text>
                 ) : (
                   <View style={s.steps}>
-                    {FULFILL_STEPS.map((st, idx) => {
+                    {steps.map((st, idx) => {
                       const done = idx <= step
                       return (
                         <View key={st.key} style={s.step}>
@@ -122,7 +124,7 @@ export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit
                             <View style={[s.stepDot, { backgroundColor: done ? colors.success : colors.bgMuted, borderColor: done ? colors.success : colors.border }]}>
                               {done ? <MaterialCommunityIcons name="check" size={14} color="#ffffff" /> : null}
                             </View>
-                            <View style={[s.stepBar, { backgroundColor: idx === FULFILL_STEPS.length - 1 ? 'transparent' : idx < step ? colors.success : colors.border }]} />
+                            <View style={[s.stepBar, { backgroundColor: idx === steps.length - 1 ? 'transparent' : idx < step ? colors.success : colors.border }]} />
                           </View>
                           <Text style={[s.stepLabel, { color: done ? colors.textStrong : colors.textMuted }]}>{st.label}</Text>
                         </View>
@@ -176,7 +178,7 @@ export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit
                 <Row colors={colors} label="Courier" value={courierLabel(invoice)} />
                 <Row colors={colors} label="Tracking ID" value={invoice.stead_fast_id || invoice.pathao_consignment_id || invoice.carrybee_consignment_id || '—'} />
                 <Row colors={colors} label="Status" value={invoice.delivery_status ?? 'Pending'} bold />
-                <Row colors={colors} label="Type" value={invoice.delivery_type === 1 ? 'Advance' : 'Delivery'} />
+                <Row colors={colors} label="Type" value={pickup ? 'Pickup' : 'Delivery'} />
                 <Row colors={colors} label="Weight" value={invoice.wgt ? `${invoice.wgt} kg` : '—'} />
                 {invoice.delivery_status_checked_at ? (
                   <Text style={[s.itemSub, { color: colors.textMuted }]}>Checked {new Date(invoice.delivery_status_checked_at).toLocaleString()}</Text>

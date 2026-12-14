@@ -7,6 +7,7 @@ use App\Http\Controllers\InvoiceController as WebInvoiceController;
 use App\Models\BusinessSetting;
 use App\Models\Invoice;
 use App\Models\ProductVariant;
+use App\Models\StockLevel;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
 use App\Exceptions\IllegalFulfillmentTransition;
@@ -80,14 +81,36 @@ class InvoiceApiController extends Controller
             );
         }
 
+        $data = MobileData::invoice($invoice, $request->bearerToken());
+        // What the app's product editor needs (same rules as the web edit page).
+        $data['line_editable'] = SaleCreator::isLineEditable($invoice);
+        $data['can_edit_price'] = (bool) $request->user()?->can('prices.edit');
+        $data['delivery_charge'] = (float) $invoice->delivery_charge;
+        if ($data['line_editable']) {
+            $stock = StockLevel::where('warehouse_id', $invoice->warehouse_id)
+                ->whereIn('product_variant_id', $invoice->items->pluck('product_variant_id'))->get()->keyBy('product_variant_id');
+            // Free to sell = on hand - reserved, plus this invoice's own units.
+            $data['items'] = array_map(fn ($i) => $i + ['available' => $i['qty'] + max(0, (int) (($stock[$i['product_variant_id']]->on_hand ?? 0) - ($stock[$i['product_variant_id']]->reserved ?? 0)))], $data['items']);
+        }
+
         return response()->json([
-            'data' => MobileData::invoice($invoice, $request->bearerToken()),
+            'data' => $data,
             'whatsapp_link' => $waLink,
         ]);
     }
 
-    public function update(Request $request, Invoice $invoice)
+    public function update(Request $request, Invoice $invoice, SaleCreator $sales)
     {
+        if ($request->has('items') && SaleCreator::isLinePayload($request->all())) {
+            $invoice = $sales->update($invoice, $this->validated($request, true), $request->all());
+            $booked = $invoice->stead_fast_id || $invoice->pathao_consignment_id || $invoice->carrybee_consignment_id || $invoice->shipments()->exists();
+
+            return response()->json([
+                'message' => 'Invoice updated. Stock has been adjusted.'.($booked ? ' A courier is already booked: its COD amount was NOT changed.' : ''),
+                'data' => MobileData::invoice($invoice->fresh()->load('items'), $request->bearerToken()),
+            ]);
+        }
+
         $data = $this->validated($request, false);
 
         if ((int) $request->delivery_type === 1) {
@@ -127,10 +150,10 @@ class InvoiceApiController extends Controller
         ]);
     }
 
-    /** Fulfillment transitions: start | ship | deliver | return | cancel. `ship` starts fulfilling first when still confirmed/ready. */
+    /** Fulfillment transitions: start | ship | unship | deliver | pickup | return | cancel. `ship` starts fulfilling first when still confirmed/ready. */
     public function fulfillment(Request $request, Invoice $invoice, string $action, InvoiceFulfillment $fulfillment)
     {
-        abort_unless(in_array($action, ['start', 'ship', 'deliver', 'return', 'cancel'], true), 404);
+        abort_unless(in_array($action, ['start', 'ship', 'unship', 'deliver', 'pickup', 'return', 'cancel'], true), 404);
         $data = $request->validate(['reason' => [in_array($action, ['return', 'cancel'], true) ? 'required' : 'nullable', 'string', 'max:500']]);
 
         try {
@@ -142,7 +165,9 @@ class InvoiceApiController extends Controller
                     }
                     $fulfillment->ship($invoice, ['courier' => $invoice->courier]);
                 })(),
+                'unship' => $fulfillment->unship($invoice),
                 'deliver' => $fulfillment->deliver($invoice),
+                'pickup' => $fulfillment->pickup($invoice),
                 'return' => $fulfillment->return($invoice, $data['reason']),
                 'cancel' => $fulfillment->cancel($invoice, $data['reason']),
             };

@@ -17,12 +17,13 @@ class InvoiceFulfillmentController extends Controller
 
     public function transition(Request $request, Invoice $invoice, string $action)
     {
-        abort_unless(in_array($action, ['start', 'deliver', 'pickup', 'return', 'cancel'], true), 404);
+        abort_unless(in_array($action, ['start', 'unship', 'deliver', 'pickup', 'return', 'cancel'], true), 404);
         $data = $request->validate(['reason' => [in_array($action, ['return', 'cancel'], true) ? 'required' : 'nullable', 'string', 'max:500']]);
 
         try {
             match ($action) {
                 'start' => $this->fulfillment->startFulfilling($invoice),
+                'unship' => $this->fulfillment->unship($invoice),
                 'deliver' => $this->fulfillment->deliver($invoice),
                 'pickup' => $this->fulfillment->pickup($invoice),
                 'return' => $this->fulfillment->return($invoice, $data['reason']),

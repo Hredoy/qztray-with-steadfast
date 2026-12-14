@@ -26,6 +26,7 @@ import type { FulfillAction } from '../fulfillment'
 import { fulfillmentState } from '../fulfillment'
 import { InvoiceCard } from '../InvoiceCard'
 import { InvoiceDetail } from '../InvoiceDetail'
+import { num, ProductLines, SaleLine } from '../ProductLines'
 import { NewSaleModal } from './NewSaleModal'
 import { PreordersModule } from './PreordersModule'
 import { QuotationsModule } from './QuotationsModule'
@@ -553,8 +554,12 @@ function InvoicesModule({ token }: { token: string }) {
   const [customerOptions, setCustomerOptions] = useState<SelectOption[]>([])
   const [customerLoading, setCustomerLoading] = useState(false)
   const [customerMap, setCustomerMap] = useState<Record<string, Customer>>({})
+  // Product lines of the invoice being edited; null when its products can't be changed.
+  const [editLines, setEditLines] = useState<SaleLine[] | null>(null)
+  const [deliveryCharge, setDeliveryCharge] = useState('')
 
   const resetForm = () => {
+    setEditLines(null)
     setForm({
       id: 0,
       customer_id: '',
@@ -596,6 +601,15 @@ function InvoicesModule({ token }: { token: string }) {
   }
 
   const populateForm = (invoice: Invoice) => {
+    setEditLines(invoice.line_editable
+      ? (invoice.items ?? []).map((i) => ({
+          key: `v${i.product_variant_id}-${i.id}`, product_variant_id: i.product_variant_id as number, name: i.name, sku: i.sku, qty: i.qty,
+          // -1 never equals the price, so an allowed user's agreed price is always sent back; otherwise the server reprices.
+          base_price: invoice.can_edit_price ? -1 : i.unit_price, price: i.unit_price,
+          discount: i.discount > 0 ? String(i.discount) : '', available: i.available ?? i.qty,
+        }))
+      : null)
+    setDeliveryCharge(invoice.delivery_charge ? String(invoice.delivery_charge) : '')
     setForm({
       id: invoice.id,
       customer_id: invoice.customer_id ? String(invoice.customer_id) : '',
@@ -660,12 +674,27 @@ function InvoicesModule({ token }: { token: string }) {
       notes: form.notes,
     }
 
+    if (editLines && !editLines.length) {
+      toast.error('Add a product', 'An invoice needs at least one product.')
+      return
+    }
+    // With product lines the server works out total and COD from them.
+    const body = editLines
+      ? {
+          ...payload, cod: undefined, total: undefined, instruction: undefined, delivery_charge: num(deliveryCharge) || null,
+          items: editLines.map((l) => ({
+            product_variant_id: l.product_variant_id, qty: l.qty, unit_price: l.price !== l.base_price ? l.price : null,
+            discount: num(l.discount) > 0 ? num(l.discount) : null, discount_type: 'fixed',
+          })),
+        }
+      : payload
+
     try {
       if (form.id) {
-        await apiRequest(`/invoices/${form.id}`, { token, method: 'PUT', body: payload })
+        const saved = await apiRequest<{ message: string; data: Invoice }>(`/invoices/${form.id}`, { token, method: 'PUT', body })
         closeModal()
         await load()
-        toast.success('Invoice saved', 'Invoice updated successfully.')
+        toast.success('Invoice saved', saved.message)
       } else {
         const result = await apiRequest<{ data: Invoice }>('/invoices', { token, method: 'POST', body: payload })
         closeModal()
@@ -788,7 +817,7 @@ function InvoicesModule({ token }: { token: string }) {
         setSelectedInvoice(result.data)
       }
       await load()
-      const done = { start: 'Processing started', ship: 'Marked as shipped', deliver: 'Marked as delivered', return: 'Marked as returned', cancel: 'Order cancelled' }[action]
+      const done = { start: 'Processing started', ship: 'Marked as shipped', unship: 'Shipping undone', pickup: 'Marked as picked up', deliver: 'Marked as delivered', return: 'Marked as returned', cancel: 'Order cancelled' }[action]
       toast.success(done, target.invoice_id)
       return true
     } catch (error) {
@@ -1061,9 +1090,19 @@ function InvoicesModule({ token }: { token: string }) {
         <Input label="Phone" value={form.phone} onChangeText={(value) => setForm((old) => ({ ...old, phone: value }))} keyboardType="phone-pad" />
         <Input label="Address" value={form.address} onChangeText={(value) => setForm((old) => ({ ...old, address: value }))} multiline />
         <Input label="Delivery Type (1=advance, 2=delivery)" value={form.delivery_type} onChangeText={(value) => setForm((old) => ({ ...old, delivery_type: value }))} keyboardType="numeric" />
-        <Input label="COD" value={form.cod} onChangeText={(value) => setForm((old) => ({ ...old, cod: value }))} keyboardType="numeric" />
-        <Input label="Total" value={form.total} onChangeText={(value) => setForm((old) => ({ ...old, total: value }))} keyboardType="numeric" />
-        <Input label="Instruction" value={form.instruction} onChangeText={(value) => setForm((old) => ({ ...old, instruction: value }))} multiline />
+        {editLines ? (
+          <>
+            <SectionTitle title="Products" />
+            <ProductLines token={token} lines={editLines} onChange={setEditLines} />
+            <Input label="Delivery charge (Tk)" value={deliveryCharge} onChangeText={setDeliveryCharge} keyboardType="numeric" />
+          </>
+        ) : (
+          <>
+            <Input label="COD" value={form.cod} onChangeText={(value) => setForm((old) => ({ ...old, cod: value }))} keyboardType="numeric" />
+            <Input label="Total" value={form.total} onChangeText={(value) => setForm((old) => ({ ...old, total: value }))} keyboardType="numeric" />
+            <Input label="Instruction" value={form.instruction} onChangeText={(value) => setForm((old) => ({ ...old, instruction: value }))} multiline />
+          </>
+        )}
         <Input label="Notes" value={form.notes} onChangeText={(value) => setForm((old) => ({ ...old, notes: value }))} multiline />
         <Button label="Save invoice" onPress={save} />
       </AppModal>

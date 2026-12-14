@@ -35,16 +35,19 @@ class InvoiceController extends Controller
         $filters = array_filter($filters, 'filled');
         $query = Invoice::query()->filter($filters);
 
+        $fulfillment = app(\App\Services\Sales\InvoiceFulfillment::class);
         $invoices = (clone $query)
             ->latest('id')
             ->paginate(15)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (Invoice $i) => $i->setAttribute('fulfillment', $fulfillment->current($i)));
 
         $totalInvoiceSum = (clone $query)->sum('total');
 
         return Inertia::render('invoices/Index', [
             'invoices' => $invoices,
             'filters' => $filters,
+            'stageCounts' => $this->stageCounts($filters),
             'preorderEnabled' => \App\Support\Erp\PreorderSettings::enabled(),
             'fulfillmentOptions' => ['pre_ordered', 'in_procurement', 'partially_arrived', 'ready', 'confirmed', 'fulfilling', 'shipped', 'delivered', 'returned', 'cancelled'],
             'paymentOptions' => ['unpaid', 'partial', 'paid'],
@@ -62,6 +65,28 @@ class InvoiceController extends Controller
                 ->limit(10)
                 ->get(),
         ]);
+    }
+
+    /** Count per stage tab, matching what clicking it lists: every other filter applies, and cancelled orders only show under "Cancelled" (or when asked for). */
+    private function stageCounts(array $filters): array
+    {
+        $showCancelled = ! empty($filters['all']) || ($filters['status'] ?? null) === 'cancelled';
+        $counts = ['all' => 0];
+        $rows = Invoice::query()->filter(['all' => 1] + \Illuminate\Support\Arr::except($filters, 'fulfillment'))
+            ->selectRaw("fulfillment_status, case when delivery_status = 'cancelled' then 1 else 0 end as courier_cancelled, count(*) as n")
+            ->groupByRaw('1, 2')
+            ->toBase()->get();
+        foreach ($rows as $r) {
+            $state = $r->fulfillment_status;
+            $hidden = ! $showCancelled && ($state === 'cancelled' || $r->courier_cancelled);
+            $counts['all'] += $hidden ? 0 : (int) $r->n;
+            // Legacy rows (null status) are not matched by the fulfillment filter, so they only count under "All".
+            if ($state !== null && ($state === 'cancelled' || ! $hidden)) {
+                $counts[$state] = ($counts[$state] ?? 0) + (int) $r->n;
+            }
+        }
+
+        return $counts;
     }
 
     /** Customers for the invoice form dropdown, each with their most recent saved address so picking one fills the address. */
