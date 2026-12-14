@@ -60,10 +60,13 @@ class PathaoWebhookController extends Controller
             return 'invoice_not_found';
         }
 
-        $status = $payload['order_status']
-            ?? $payload['delivery_status']
-            ?? $payload['event'] // some Pathao events use the type itself as the status, e.g. "pickup_requested"
-            ?? null;
+        // A return event's order_status reads "Return", which also means "still on the way back": keep the event name.
+        $status = in_array($payload['event'] ?? null, ['order.returned', 'order.paid-return'], true)
+            ? $payload['event']
+            : ($payload['order_status']
+                ?? $payload['delivery_status']
+                ?? $payload['event'] // some Pathao events use the type itself as the status, e.g. "pickup_requested"
+                ?? null);
 
         if ($status && $status !== $invoice->delivery_status) {
             $invoice->tracking_logs = [

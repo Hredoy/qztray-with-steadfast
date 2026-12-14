@@ -64,6 +64,12 @@ export function InvoiceCard({ invoice, token, booked, courier, onView, onEdit, o
         <Text style={[s.amount, { color: colors.textStrong }]}>{money(total)}</Text>
       </View>
 
+      {invoice.delivery_status ? (
+        <Text style={[s.sub, { color: colors.textMuted }]} numberOfLines={1}>
+          Tracking: {invoice.delivery_status.replace(/^order\./, '').replace(/[._-]+/g, ' ')}
+        </Text>
+      ) : null}
+
       <View style={[s.bottom, { borderTopColor: colors.border }]}>
         <View style={s.meta}>
           <View style={[s.stage, { backgroundColor: `${stageColor}22` }]}>

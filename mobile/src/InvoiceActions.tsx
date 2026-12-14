@@ -7,7 +7,7 @@ import React, { useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { apiRequest } from './api'
-import { canCancel, canReturn, FulfillAction, fulfillmentState, nextAction } from './fulfillment'
+import { canCancel, canReturn, canUnship, FulfillAction, fulfillmentState, isPickup, nextAction } from './fulfillment'
 import { ThemeColors, useTheme } from './theme'
 import { useToast } from './Toast'
 import type { Invoice } from './types'
@@ -116,10 +116,12 @@ export function InvoiceActions({ invoice, token, booked, onView, onEdit, onBookO
   ]
 
   const state = fulfillmentState(invoice)
-  const next = nextAction(state)
+  const pickup = isPickup(invoice)
+  const next = nextAction(state, pickup)
   const fulfillRows: { icon: IconName; label: string; tint?: string; run: () => void }[] = onFulfill
     ? [
         ...(next ? [{ icon: next.icon as IconName, label: next.label, tint: '#1f9d63', run: () => onFulfill(next.action) }] : []),
+        ...(canUnship(invoice) ? [{ icon: 'undo-variant' as IconName, label: 'Undo shipping', run: () => onFulfill('unship') }] : []),
         ...(canReturn(state) ? [{ icon: 'keyboard-return' as IconName, label: 'Mark as returned', tint: '#e8590c', run: () => onFulfill('return') }] : []),
         ...(canCancel(state) ? [{ icon: 'close-circle-outline' as IconName, label: 'Cancel order', tint: colors.danger, run: () => onFulfill('cancel') }] : []),
       ]
@@ -128,7 +130,7 @@ export function InvoiceActions({ invoice, token, booked, onView, onEdit, onBookO
     ...fulfillRows.slice(0, next ? 1 : 0),
     ...(onView ? [{ icon: 'eye-outline' as IconName, label: 'View details', run: onView }] : []),
     { icon: 'pencil-outline', label: 'Edit invoice', run: onEdit },
-    { icon: booked ? 'map-marker-path' : 'truck-fast-outline', label: booked ? 'Track parcel' : 'Book courier', tint: '#f08c00', run: onBookOrTrack },
+    ...(booked || !pickup ? [{ icon: (booked ? 'map-marker-path' : 'truck-fast-outline') as IconName, label: booked ? 'Track parcel' : 'Book courier', tint: '#f08c00', run: onBookOrTrack }] : []),
     { icon: 'file-pdf-box', label: 'Download PDF', run: download },
     { icon: 'send', label: 'Send to customer', tint: '#25D366', run: openSheet },
     { icon: 'package-variant-closed', label: 'Packaging slip', tint: '#7048e8', run: () => open(invoice.print_urls.packaging_slip) },
@@ -189,7 +191,8 @@ export function InvoiceActions({ invoice, token, booked, onView, onEdit, onBookO
       <View style={styles.grid}>
         {onView ? <Tile colors={colors} icon="eye-outline" label="View" onPress={onView} /> : null}
         <Tile colors={colors} icon="pencil-outline" label="Edit" onPress={onEdit} />
-        <Tile colors={colors} icon={booked ? 'map-marker-path' : 'truck-fast-outline'} label={booked ? 'Track' : 'Book'} onPress={onBookOrTrack} tint="#f08c00" />
+        {booked || !pickup ? <Tile colors={colors} icon={booked ? 'map-marker-path' : 'truck-fast-outline'} label={booked ? 'Track' : 'Book'} onPress={onBookOrTrack} tint="#f08c00" /> : null}
+        {onFulfill && canUnship(invoice) ? <Tile colors={colors} icon="undo-variant" label="Undo ship" onPress={() => onFulfill('unship')} /> : null}
         <Tile colors={colors} icon="package-variant-closed" label="Slip" onPress={() => open(invoice.print_urls.packaging_slip)} tint="#7048e8" />
         <Tile colors={colors} icon="receipt-text-outline" label="Receipt" onPress={() => open(invoice.print_urls.instruction_pdf)} tint="#0ca678" />
         <Tile colors={colors} icon="file-multiple-outline" label="Combined" onPress={() => open(invoice.print_urls.combined_receipt)} tint="#e8590c" />

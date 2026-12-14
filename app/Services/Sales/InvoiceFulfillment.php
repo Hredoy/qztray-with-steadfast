@@ -11,7 +11,7 @@ use App\Services\InventoryService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * confirmed -> fulfilling -> shipped -> delivered | returned ; confirmed|fulfilling -> cancelled.
+ * confirmed -> fulfilling -> shipped -> delivered | returned ; confirmed|fulfilling -> cancelled ; shipped -> fulfilling (unship).
  * Rule: repeating a transition is rejected (the invoice is already past it), so it is never applied twice.
  * stock_state 'legacy' invoices only change status; items-based ones move stock (reserved->deducted when fulfilling starts,
  * release on cancel, restock via 'sale_return' on return).
@@ -36,6 +36,8 @@ class InvoiceFulfillment
         'startFulfilling' => [[self::CONFIRMED, self::READY], self::FULFILLING],
         'ship' => [[self::FULFILLING], self::SHIPPED],
         'deliver' => [[self::SHIPPED], self::DELIVERED],
+        // Shipped by mistake: back to fulfilling. Stock already left at startFulfilling, so nothing moves.
+        'unship' => [[self::SHIPPED], self::FULFILLING],
         // Pickup / walk-in sales skip the courier: fulfilling -> delivered in one step, stock deducted.
         'pickup' => [[self::FULFILLING], self::DELIVERED],
         'return' => [[self::SHIPPED, self::DELIVERED], self::RETURNED],
@@ -46,6 +48,10 @@ class InvoiceFulfillment
         'pending' => self::CONFIRMED, 'processing' => self::FULFILLING, 'in_transit' => self::SHIPPED,
         'shipped' => self::SHIPPED, 'completed' => self::DELIVERED, 'canceled' => self::CANCELLED,
     ];
+
+    // Final courier answers only (normalised to snake_case). Partial deliveries and parcels still on their way back are left to staff.
+    private const COURIER_DELIVERED = ['delivered', 'order_delivered', 'paid', 'order_paid'];
+    private const COURIER_RETURNED = ['returned', 'order_returned', 'returned_to_merchant', 'order_returned_to_merchant', 'paid_return', 'order_paid_return'];
 
     public function __construct(private InventoryService $inventory, private CustomerLedgerService $customerLedger) {}
 
@@ -76,6 +82,11 @@ class InvoiceFulfillment
         return $this->go($i, 'ship', $payload);
     }
 
+    public function unship(Invoice $i): Invoice
+    {
+        return $this->go($i, 'unship');
+    }
+
     public function deliver(Invoice $i): Invoice
     {
         return $this->go($i, 'deliver');
@@ -96,6 +107,29 @@ class InvoiceFulfillment
         return $this->go($i, 'cancel', ['reason' => $reason]);
     }
 
+    /** Courier updates move the invoice itself. Legacy rows (no fulfillment_status) already derive their state from delivery_status. */
+    public function syncFromCourier(Invoice $invoice): void
+    {
+        $status = str_replace([' ', '.', '-'], '_', strtolower((string) $invoice->delivery_status));
+        $delivered = in_array($status, self::COURIER_DELIVERED, true);
+        if (! $invoice->fulfillment_status || ! ($delivered || in_array($status, self::COURIER_RETURNED, true))) {
+            return;
+        }
+        // All or nothing: a refused step must not leave the invoice half moved.
+        DB::transaction(function () use ($invoice, $delivered) {
+            $i = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ($delivered && in_array($this->current($i), [self::CONFIRMED, self::READY], true)) {
+                $i = $this->startFulfilling($i);
+            }
+            if ($delivered && $this->current($i) === self::FULFILLING) {
+                $i = $this->ship($i, ['courier' => $i->courier]);
+            }
+            if ($this->current($i) === self::SHIPPED) {
+                $delivered ? $this->deliver($i) : $this->return($i, 'Courier: '.$i->delivery_status);
+            }
+        });
+    }
+
     private function go(Invoice $invoice, string $name, array $payload = []): Invoice
     {
         return DB::transaction(function () use ($invoice, $name, $payload) {
@@ -107,6 +141,10 @@ class InvoiceFulfillment
             }
             if ($name === 'startFulfilling' && $cur === self::READY && ! $this->settledOrCod($invoice)) {
                 throw new IllegalFulfillmentTransition("Cannot start fulfilling pre-order #{$invoice->id}: the balance is unpaid and it is not cash on delivery.");
+            }
+            // A booked parcel is with the courier; only an unbooked "shipped" can be taken back.
+            if ($name === 'unship' && ($invoice->stead_fast_id || $invoice->pathao_consignment_id || $invoice->carrybee_consignment_id || $invoice->shipments()->exists())) {
+                throw new IllegalFulfillmentTransition("Cannot undo shipping of invoice #{$invoice->id}: a courier is already booked.");
             }
 
             if (in_array($invoice->stock_state, ['reserved', 'deducted'], true)) {
