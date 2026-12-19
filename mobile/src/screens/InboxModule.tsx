@@ -68,6 +68,8 @@ const FILE_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]
 
+// Same rule as the server: only non-WhatsApp chats without a number ask for one.
+const needsPhone = (c: Conversation | null) => !!c && c.channel !== 'whatsapp' && !c.phone
 const title = (c: Conversation) => c.name || c.phone || 'Unknown'
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '')
 const reason = (error: unknown) => (error instanceof Error ? error.message : 'Try again.')
@@ -338,7 +340,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
   const createCustomer = () =>
     act('Customer not created', async () => {
       // Chats without a number (Messenger, Instagram) need one typed in.
-      const body = chat?.phone ? undefined : { name: linkName || chat?.name || '', phone: linkPhone }
+      const body = !needsPhone(chat) ? undefined : { name: linkName || chat?.name || '', phone: linkPhone }
       const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/customer`, { method: 'POST', token, body })
       setChat(result.conversation)
     })
@@ -407,13 +409,13 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
             ? <Text style={styles.body}>Customer: {chat.customer.name}</Text>
             : (
               <>
-                {!chat.phone && (
+                {needsPhone(chat) && (
                   <>
                     <Input label="Name" value={linkName} onChangeText={setLinkName} placeholder={chat.name ?? ''} />
                     <Input label="Phone" value={linkPhone} onChangeText={setLinkPhone} placeholder="01712345678" keyboardType="phone-pad" />
                   </>
                 )}
-                <Button label={chat.phone ? 'Create customer' : 'Link customer'} variant="secondary" disabled={busy} onPress={createCustomer} />
+                <Button label={needsPhone(chat) ? 'Link customer' : 'Create customer'} variant="secondary" disabled={busy} onPress={createCustomer} />
               </>
             )}
           <View style={styles.wrap}>

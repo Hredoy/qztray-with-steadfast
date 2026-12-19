@@ -258,12 +258,14 @@ const saveLead = () =>
         if (selectedId.value === id) chat.value = data.conversation;
     });
 
+// Same rule as the server: only non-WhatsApp chats without a number ask for one.
+const needsPhone = (c: Conversation | null) => !!c && c.channel !== 'whatsapp' && !c.phone;
 const linkPhone = ref('');
 const linkName = ref('');
 const createCustomer = () =>
     act(async (id) => {
         // Chats without a number (Messenger, Instagram) need one typed in.
-        const body = chat.value?.phone ? {} : { name: linkName.value || chat.value?.name || '', phone: linkPhone.value };
+        const body = needsPhone(chat.value) ? { name: linkName.value || chat.value?.name || '', phone: linkPhone.value } : {};
         const { data } = await axios.post(`${api}/conversations/${id}/customer`, body);
         if (selectedId.value === id) chat.value = data.conversation;
     });
@@ -400,11 +402,11 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                     <p class="text-sm font-medium">Customer</p>
                     <a v-if="chat.customer" href="/customers" class="text-sm underline">{{ chat.customer.name }}</a>
                     <div v-else class="space-y-2">
-                        <template v-if="!chat.phone">
+                        <template v-if="needsPhone(chat)">
                             <Input v-model="linkName" placeholder="Name" aria-label="Customer name" />
                             <Input v-model="linkPhone" type="tel" placeholder="Phone, e.g. 01712345678" aria-label="Customer phone" />
                         </template>
-                        <Button variant="outline" size="sm" :disabled="busy" @click="createCustomer">{{ chat.phone ? 'Create customer' : 'Link customer' }}</Button>
+                        <Button variant="outline" size="sm" :disabled="busy" @click="createCustomer">{{ needsPhone(chat) ? 'Link customer' : 'Create customer' }}</Button>
                     </div>
                 </div>
                 <label class="block text-sm font-medium">

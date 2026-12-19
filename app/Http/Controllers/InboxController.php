@@ -131,17 +131,16 @@ class InboxController extends Controller
     public function customer(Request $request, InboxConversation $conversation): JsonResponse
     {
         // Messenger and Instagram chats carry no number: staff type it in.
-        $needsPhone = ! $conversation->phone;
+        $needsPhone = $conversation->channel !== 'whatsapp' && ! $conversation->phone;
         $data = $request->validate([
             'name' => [$needsPhone ? 'required' : 'nullable', 'string', 'max:255'],
-            'phone' => $needsPhone ? ['required', 'string', 'max:40', fn ($a, $v, $fail) => preg_match('/^\d{10,15}$/', preg_replace('/[\s\-+]/', '', (string) $v)) ?: $fail('Enter a phone number with 10 to 15 digits.')] : ['sometimes'],
+            'phone' => $needsPhone ? ['required', 'string', 'max:40', fn ($a, $v, $fail) => $this->canonicalPhone((string) $v) !== null ?: $fail('Enter a phone number with 10 to 15 digits.')] : ['sometimes'],
         ]);
 
         if (! $conversation->customer_id) {
             if ($needsPhone) {
-                $digits = preg_replace('/[\s\-+]/', '', $data['phone']);
-                $phone = Customer::localPhone($digits);
-                $conversation->phone = $digits;
+                $conversation->phone = $this->canonicalPhone($data['phone']);
+                $phone = Customer::localPhone($conversation->phone);
             } else {
                 $phone = Customer::localPhone($conversation->external_id);
             }
@@ -152,6 +151,14 @@ class InboxController extends Controller
         }
 
         return response()->json(['conversation' => $this->conversation($conversation->load('customer'))]);
+    }
+
+    /** Digits starting 880 (01712345678, +880 1712-345678 and 8801712345678 all give 8801712345678); null unless the typed number has 10-15 digits. */
+    private function canonicalPhone(string $input): ?string
+    {
+        $digits = preg_replace('/[\s\-()+]/', '', $input);
+
+        return preg_match('/^\d{10,15}$/', $digits) ? preg_replace('/^0(?!0)/', '880', $digits) : null;
     }
 
     public function registerDevice(Request $request): JsonResponse

@@ -177,6 +177,38 @@ class InboxChannelTest extends TestCase
         $this->assertNull($chat->fresh()->customer_id);
     }
 
+    public function test_phone_is_stored_in_canonical_880_form_whatever_way_it_is_typed(): void
+    {
+        foreach (['01712345678', '+8801712345678', '8801712345678', '+880 (1712) 345-678'] as $i => $typed) {
+            Customer::query()->delete();
+            $chat = $this->chat('messenger', ['external_id' => 'P'.$i]);
+
+            $this->postJson("/inbox/data/conversations/{$chat->id}/customer", ['name' => 'Rahim', 'phone' => $typed])->assertOk();
+
+            $this->assertSame('8801712345678', $chat->fresh()->phone, $typed);
+            $this->assertSame('01712345678', Customer::find($chat->fresh()->customer_id)->phone, $typed);
+        }
+    }
+
+    public function test_phone_length_limits_and_foreign_number(): void
+    {
+        $chat = $this->chat('messenger', ['external_id' => 'P1']);
+        $this->postJson("/inbox/data/conversations/{$chat->id}/customer", ['name' => 'R', 'phone' => '017123456'])->assertStatus(422)->assertJsonValidationErrors('phone');
+
+        $this->postJson("/inbox/data/conversations/{$chat->id}/customer", ['name' => 'R', 'phone' => '123456789012345'])->assertOk();
+        $this->assertSame('123456789012345', $chat->fresh()->phone);
+        $this->assertSame('+123456789012345', Customer::find($chat->fresh()->customer_id)->phone);
+    }
+
+    public function test_whatsapp_chat_with_null_phone_keeps_old_behaviour(): void
+    {
+        $chat = $this->chat('whatsapp');
+
+        $this->postJson("/inbox/data/conversations/{$chat->id}/customer")->assertOk();
+
+        $this->assertSame('01712345678', Customer::find($chat->fresh()->customer_id)->phone);
+    }
+
     public function test_meta_rate_limit_on_send_is_saved_failed_without_retry(): void
     {
         Integration::upsertCredentials('meta_pages', 'Meta Pages', [
