@@ -22,6 +22,10 @@ Route::post('/webhooks/pathao', [PathaoWebhookController::class, 'handle'])->nam
 // Public: no mobile.auth. Verified via Carrybee's own webhook signature instead.
 Route::post('/webhooks/carrybee', [CarrybeeWebhookController::class, 'handle'])->name('webhooks.carrybee');
 
+// Public: Meta verifies with our token, then signs every delivery with the app secret.
+Route::get('/webhooks/whatsapp', [\App\Http\Controllers\API\WhatsAppWebhookController::class, 'verify']);
+Route::post('/webhooks/whatsapp', [\App\Http\Controllers\API\WhatsAppWebhookController::class, 'handle'])->name('webhooks.whatsapp');
+
 Route::prefix('mobile')->name('mobile.')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login']);
 
