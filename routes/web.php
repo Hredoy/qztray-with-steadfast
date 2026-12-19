@@ -30,6 +30,11 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard'])->name('customer-dashboard');
 Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
+Route::middleware('throttle:10,1')->group(function () {
+    Route::get('/d/{token}', [\App\Http\Controllers\PublicDeliveryController::class, 'show']);
+    Route::post('/d/{token}', [\App\Http\Controllers\PublicDeliveryController::class, 'store']);
+});
+
 Route::get('/i/{invoice}/pdf', [InvoiceController::class, 'publicPdf'])
     ->middleware('signed')->name('invoices.public.pdf');
 

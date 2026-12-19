@@ -7,6 +7,7 @@ use App\Models\InboxConversation;
 use App\Models\InboxMessage;
 use App\Models\PushToken;
 use App\Services\Inbox\ChannelException;
+use App\Services\Inbox\DeliveryRequestService;
 use App\Services\Inbox\Channels\ChannelRegistry;
 use App\Services\Inbox\Channels\WhatsAppChannel;
 use App\Services\Inbox\WhatsAppCloud;
@@ -105,6 +106,20 @@ class InboxController extends Controller
         return response()->json(['data' => $this->approvedTemplates()]);
     }
 
+    /** Sends a one-time delivery-details link as a normal reply; the window check and failure handling are the ones store() uses. */
+    public function deliveryForm(Request $request, InboxConversation $conversation, DeliveryRequestService $requests): JsonResponse
+    {
+        abort_unless($conversation->windowOpen(), 422, 'More than 24 hours since the customer wrote. Send a template instead.');
+
+        $url = $requests->issue($conversation, $request->user());
+        $message = $this->deliver($this->outgoing($request, $conversation, ['type' => 'text', 'body' => 'Please fill your delivery details here: '.$url]));
+        if ($message->status === 'failed') {
+            $requests->revoke($url); // the customer never got it, so no live link is left behind
+        }
+
+        return response()->json(['message' => $this->message($message)], 201);
+    }
+
     public function retry(InboxMessage $message): JsonResponse
     {
         abort_if($message->type === 'template' && $message->conversation->channel !== 'whatsapp', 422, 'Templates are only for WhatsApp chats.');
@@ -154,7 +169,7 @@ class InboxController extends Controller
     }
 
     /** Digits starting 880 (01712345678, +880 1712-345678 and 8801712345678 all give 8801712345678); null unless the typed number has 10-15 digits. */
-    private function canonicalPhone(string $input): ?string
+    public static function canonicalPhone(string $input): ?string
     {
         $digits = preg_replace('/[\s\-()+]/', '', $input);
 

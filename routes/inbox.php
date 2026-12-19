@@ -9,6 +9,7 @@ Route::get('conversations', [InboxController::class, 'index']);
 Route::get('conversations/{conversation}', [InboxController::class, 'show']);
 Route::post('conversations/{conversation}/messages', [InboxController::class, 'store']);
 Route::post('conversations/{conversation}/template', [InboxController::class, 'template']);
+Route::post('conversations/{conversation}/delivery-form', [InboxController::class, 'deliveryForm']);
 Route::put('conversations/{conversation}/lead', [InboxController::class, 'lead']);
 Route::post('conversations/{conversation}/customer', [InboxController::class, 'customer']);
 Route::get('templates', [InboxController::class, 'templates']);
