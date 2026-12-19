@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Inbox\Channels\ChannelRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,9 +34,9 @@ class InboxConversation extends Model
         return $this->belongsTo(Customer::class);
     }
 
-    /** WhatsApp allows free-form replies for 24 hours after the customer's last message. */
+    /** Free-form replies are allowed for the channel's window after the customer's last message. */
     public function windowOpen(): bool
     {
-        return (bool) $this->last_inbound_at?->gt(now()->subHours(24));
+        return (bool) $this->last_inbound_at?->gt(now()->subHours(app(ChannelRegistry::class)->for($this->channel ?? 'whatsapp')->windowHours()));
     }
 }

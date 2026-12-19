@@ -6,6 +6,9 @@ use App\Models\Customer;
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
 use App\Models\PushToken;
+use App\Services\Inbox\ChannelException;
+use App\Services\Inbox\Channels\ChannelRegistry;
+use App\Services\Inbox\Channels\WhatsAppChannel;
 use App\Services\Inbox\WhatsAppCloud;
 use App\Services\Inbox\WhatsAppException;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +20,7 @@ use Illuminate\Validation\Rule;
 /** JSON behind both inboxes: the web page and the mobile app. */
 class InboxController extends Controller
 {
-    public function __construct(private WhatsAppCloud $whatsApp) {}
+    public function __construct(private WhatsAppCloud $whatsApp, private ChannelRegistry $channels) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -81,6 +84,7 @@ class InboxController extends Controller
 
     public function template(Request $request, InboxConversation $conversation): JsonResponse
     {
+        abort_unless($conversation->channel === 'whatsapp', 422, 'Templates are only for WhatsApp chats.');
         $data = $request->validate(['name' => ['required', 'string'], 'language' => ['required', 'string', 'max:20']]);
         $template = collect($this->approvedTemplates())->first(fn ($t) => $t['name'] === $data['name'] && $t['language'] === $data['language']);
         abort_unless($template, 422, 'That template is not available.');
@@ -102,6 +106,7 @@ class InboxController extends Controller
 
     public function retry(InboxMessage $message): JsonResponse
     {
+        abort_if($message->type === 'template' && $message->conversation->channel !== 'whatsapp', 422, 'Templates are only for WhatsApp chats.');
         abort_unless($message->type === 'template' || $message->conversation->windowOpen(), 422, 'More than 24 hours since the customer wrote. Send a template instead.');
 
         // Claim atomically so a double tap sends once.
@@ -187,20 +192,23 @@ class InboxController extends Controller
     /** The row exists as "sending" before Meta is called, so nothing is lost or shown as sent when it was not. */
     private function deliver(InboxMessage $message): InboxMessage
     {
-        $to = $message->conversation->external_id;
+        $conversation = $message->conversation;
 
         try {
+            $channel = $this->channels->for($conversation->channel);
             $id = match ($message->type) {
-                'text' => $this->whatsApp->sendText($to, $message->body),
-                'template' => $this->whatsApp->sendTemplate($to, $message->template_name, $message->template_language),
-                default => $this->whatsApp->sendMedia($to, $message->type, Storage::disk('local')->path($message->media_path), $message->media_mime, $message->media_name, $message->body),
+                'text' => $channel->sendText($conversation, $message->body),
+                'template' => $channel instanceof WhatsAppChannel
+                    ? $channel->sendTemplate($conversation->external_id, $message->template_name, $message->template_language)
+                    : throw new ChannelException('Templates are only for WhatsApp chats.'),
+                default => $channel->sendMedia($conversation, $message->type, Storage::disk('local')->path($message->media_path), $message->media_mime, $message->media_name, $message->body),
             };
             $message->update(['external_id' => $id, 'status' => 'sent']);
         } catch (\Throwable $e) {
-            if (! $e instanceof WhatsAppException) {
+            if (! $e instanceof ChannelException) {
                 report($e);
             }
-            $message->update(['status' => 'failed', 'error' => mb_substr($e instanceof WhatsAppException ? $e->getMessage() : 'Could not send.', 0, 500)]);
+            $message->update(['status' => 'failed', 'error' => mb_substr($e instanceof ChannelException ? $e->getMessage() : 'Could not send.', 0, 500)]);
         }
 
         return $message;
@@ -212,6 +220,8 @@ class InboxController extends Controller
 
         return [
             'id' => $c->id,
+            'channel' => $c->channel,
+            'supports_templates' => $this->channels->for($c->channel)->supportsTemplates(),
             'name' => $c->name,
             'phone' => $c->phone,
             'unread_count' => $c->unread_count,
