@@ -98,17 +98,19 @@ class InboundWhatsApp
 
     private function status(array $data): void
     {
-        $message = InboxMessage::where('external_id', $data['id'] ?? '')->where('direction', 'out')->first();
         $status = $data['status'] ?? '';
-        if (! $message) {
+        $rank = self::STATUS_RANK[$status] ?? null;
+        if ($status !== 'failed' && $rank === null) {
             return;
         }
-        $rank = self::STATUS_RANK[$message->status] ?? 0;
+        // One conditional write: parallel requests cannot move a status backwards.
+        $below = $status === 'failed'
+            ? ['sending', 'sent']
+            : array_keys(array_filter(self::STATUS_RANK, fn ($r) => $r < $rank));
+        $change = $status === 'failed'
+            ? ['status' => 'failed', 'error' => mb_substr($data['errors'][0]['title'] ?? 'WhatsApp could not deliver it.', 0, 500)]
+            : ['status' => $status];
 
-        if ($status === 'failed' && $rank < self::STATUS_RANK['delivered']) {
-            $message->update(['status' => 'failed', 'error' => mb_substr($data['errors'][0]['title'] ?? 'WhatsApp could not deliver it.', 0, 500)]);
-        } elseif ($message->status !== 'failed' && (self::STATUS_RANK[$status] ?? 0) > $rank) {
-            $message->update(['status' => $status]);
-        }
+        InboxMessage::where('external_id', $data['id'] ?? '')->where('direction', 'out')->whereIn('status', $below)->update($change);
     }
 }

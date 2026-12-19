@@ -207,4 +207,19 @@ class InboxApiTest extends TestCase
         $m = $this->media('image/jpeg', 'a.jpg', null);
         $this->actingAs($this->superAdmin())->get($this->url("messages/{$m->id}/media"))->assertNotFound();
     }
+
+    public function test_late_messages_show_in_the_order_they_were_sent(): void
+    {
+        $make = fn (string $body, int $minutesAgo) => $this->chat->messages()->create(['direction' => 'in', 'type' => 'text', 'body' => $body, 'status' => 'received', 'sent_at' => now()->subMinutes($minutesAgo)]);
+        $newest = $make('third', 1);
+        $make('first', 30);
+        $make('second', 20);
+        $this->actingAs($this->superAdmin());
+
+        $this->getJson($this->url("conversations/{$this->chat->id}"))
+            ->assertJsonPath('messages.0.body', 'first')->assertJsonPath('messages.1.body', 'second')->assertJsonPath('messages.2.body', 'third');
+        $this->getJson($this->url('conversations'))->assertJsonPath('data.0.preview', 'third');
+        $this->getJson($this->url("conversations/{$this->chat->id}?before={$newest->id}"))
+            ->assertJsonCount(2, 'messages')->assertJsonPath('messages.1.body', 'second');
+    }
 }

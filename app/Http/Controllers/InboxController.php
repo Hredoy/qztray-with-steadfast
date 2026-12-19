@@ -37,9 +37,12 @@ class InboxController extends Controller
 
     public function show(Request $request, InboxConversation $conversation): JsonResponse
     {
+        // By the time sent, not stored: Meta redelivers late and out of order.
+        $before = $request->integer('before') ? $conversation->messages()->find($request->integer('before')) : null;
         $messages = $conversation->messages()
-            ->when($request->integer('before'), fn ($q, $before) => $q->where('id', '<', $before))
-            ->orderByDesc('id')->limit(50)->get()->reverse()->values();
+            ->when($before, fn ($q) => $q->where(fn ($q) => $q->where('sent_at', '<', $before->sent_at)
+                ->orWhere(fn ($q) => $q->where('sent_at', $before->sent_at)->where('id', '<', $before->id))))
+            ->orderByDesc('sent_at')->orderByDesc('id')->limit(50)->get()->reverse()->values();
 
         if ($conversation->unread_count) {
             $conversation->update(['unread_count' => 0]);

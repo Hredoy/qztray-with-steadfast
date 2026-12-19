@@ -235,7 +235,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
       const byId = new Map(current.map((m) => [m.id, m]))
       incoming.forEach((m) => byId.set(m.id, m))
       // Newest first, for the inverted list.
-      return [...byId.values()].sort((a, b) => b.id - a.id)
+      return [...byId.values()].sort((a, b) => (b.sent_at ?? '').localeCompare(a.sent_at ?? '') || b.id - a.id)
     })
   }, [])
 

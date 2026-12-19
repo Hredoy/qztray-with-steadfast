@@ -7,6 +7,7 @@ use App\Models\Integration;
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -178,5 +179,48 @@ class WhatsAppWebhookTest extends TestCase
         $payload['entry'][0]['changes'][0]['value']['metadata']['phone_number_id'] = '999';
         $this->deliver($payload)->assertOk();
         $this->assertSame(0, InboxMessage::count());
+    }
+
+    public function test_large_media_is_streamed_to_disk_with_a_long_timeout(): void
+    {
+        $this->deliver($this->incoming(['type' => 'video', 'video' => ['id' => 'm9', 'mime_type' => 'video/mp4']]));
+        Storage::fake('local');
+        $options = [];
+        Http::fake(function ($request, array $o) use (&$options) {
+            if (str_starts_with($request->url(), 'https://cdn.test/')) {
+                $options = $o;
+
+                return Http::response('BYTES');
+            }
+
+            return Http::response(['url' => 'https://cdn.test/f', 'mime_type' => 'video/mp4']);
+        });
+
+        $job = new DownloadInboxMedia(InboxMessage::sole()->id);
+        app()->call([$job, 'handle']);
+
+        $this->assertNotEmpty($options['sink'] ?? null, 'must not hold the file in memory');
+        $this->assertGreaterThanOrEqual(300, $options['timeout']);
+        $this->assertGreaterThan($options['timeout'], $job->timeout);
+        $this->assertGreaterThan($job->timeout, config('queue.connections.database.retry_after'));
+        $this->assertSame('BYTES', Storage::disk('local')->get(InboxMessage::sole()->media_path));
+    }
+
+    public function test_status_write_does_not_overwrite_a_later_status(): void
+    {
+        $m = $this->outgoing();
+        // Another request stores "read" just before this one writes.
+        $raced = false;
+        DB::beforeExecuting(function (string $sql) use (&$raced, $m) {
+            if (! $raced && str_starts_with($sql, 'update "inbox_messages"')) {
+                $raced = true;
+                DB::table('inbox_messages')->where('id', $m->id)->update(['status' => 'read']);
+            }
+        });
+
+        $this->deliver($this->statusUpdate('delivered'))->assertOk();
+
+        $this->assertTrue($raced);
+        $this->assertSame('read', DB::table('inbox_messages')->where('id', $m->id)->value('status'));
     }
 }

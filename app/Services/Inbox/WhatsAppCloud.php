@@ -63,13 +63,13 @@ class WhatsAppCloud
         return $this->send($to, 'template', ['name' => $name, 'language' => ['code' => $language]]);
     }
 
-    /** @return array{contents: string, mime: string} */
-    public function downloadMedia(string $mediaId): array
+    /** Streams the file to $toPath (documents can be 100 MB) and returns its mime type. */
+    public function downloadMedia(string $mediaId, string $toPath): string
     {
         $info = $this->call(fn ($http) => $http->get($mediaId))->json();
-        $file = $this->call(fn ($http) => $http->get($info['url']));
+        $this->call(fn ($http) => $http->timeout(300)->sink($toPath)->get($info['url']));
 
-        return ['contents' => $file->body(), 'mime' => (string) ($info['mime_type'] ?? 'application/octet-stream')];
+        return (string) ($info['mime_type'] ?? 'application/octet-stream');
     }
 
     private function send(string $to, string $type, array $content): string

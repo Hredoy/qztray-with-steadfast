@@ -25,7 +25,7 @@ class InboxConversation extends Model
 
     public function latestMessage(): HasOne
     {
-        return $this->hasOne(InboxMessage::class, 'conversation_id')->latestOfMany();
+        return $this->hasOne(InboxMessage::class, 'conversation_id')->ofMany(['sent_at' => 'max', 'id' => 'max']);
     }
 
     public function customer(): BelongsTo

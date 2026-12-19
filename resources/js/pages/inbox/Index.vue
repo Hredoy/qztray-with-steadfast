@@ -96,7 +96,7 @@ async function loadChats(pageNumber = 1) {
 function merge(incoming: Message[]) {
     const byId = new Map(messages.value.map((m) => [m.id, m]));
     incoming.forEach((m) => byId.set(m.id, m));
-    messages.value = [...byId.values()].sort((a, b) => a.id - b.id);
+    messages.value = [...byId.values()].sort((a, b) => (a.sent_at ?? '').localeCompare(b.sent_at ?? '') || a.id - b.id);
 }
 
 async function scrollToEnd() {
