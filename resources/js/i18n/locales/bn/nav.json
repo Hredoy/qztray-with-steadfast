@@ -24,6 +24,7 @@
         "settings": "সেটিংস"
     },
     "items": {
+        "inbox": "ইনবক্স",
         "saleQuotations": "বিক্রয় কোটেশন",
         "preorders": "প্রি-অর্ডার",
         "fulfillment": "ফুলফিলমেন্ট ও শিপমেন্ট",

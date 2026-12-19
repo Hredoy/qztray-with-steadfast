@@ -25,6 +25,7 @@ const { t } = useI18n();
 const { isCurrentUrl } = useCurrentUrl();
 const page = usePage();
 const groups = computed(() => visibleNavGroups(page.props.flags));
+const unread = computed(() => Number(page.props.inboxUnread ?? 0));
 </script>
 
 <template>
@@ -76,6 +77,7 @@ const groups = computed(() => visibleNavGroups(page.props.flags));
                                     >
                                         <Link :href="item.href">
                                             <span>{{ t(item.labelKey) }}</span>
+                                            <span v-if="item.href === '/inbox' && unread" class="bg-primary text-primary-foreground ml-auto rounded-full px-2 text-xs">{{ unread }}</span>
                                         </Link>
                                     </SidebarMenuSubButton>
                                 </SidebarMenuSubItem>

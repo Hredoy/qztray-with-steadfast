@@ -24,6 +24,7 @@
         "settings": "Settings"
     },
     "items": {
+        "inbox": "Inbox",
         "saleQuotations": "Sale Quotations",
         "preorders": "Pre-orders",
         "fulfillment": "Fulfillment & Shipments",

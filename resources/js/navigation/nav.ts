@@ -48,6 +48,7 @@ export const navGroups: NavGroupDef[] = [
         collapsible: true,
         items: [
             { labelKey: 'nav.customers', href: '/customers' },
+            { labelKey: 'nav.items.inbox', href: '/inbox', flag: 'inbox' },
             { labelKey: 'nav.items.segments', href: '/customers/segments' },
             { labelKey: 'nav.items.customerGroups', href: '/customer-groups', flag: 'customers.groups' },
             { labelKey: 'nav.items.receivables', href: '/receivables', flag: 'customers.receivables' },

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\InboxConversation;
+use App\Models\Integration;
 use App\Models\StockTake;
 use App\Support\Feature;
 use Illuminate\Http\Request;
@@ -37,6 +39,8 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $inbox = (bool) $request->user()?->can('inbox.use') && Integration::isEnabled('whatsapp_cloud');
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -45,7 +49,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'locale' => app()->getLocale(),
             'availableLocales' => ['en' => 'English', 'bn' => 'বাংলা'],
-            'flags' => Feature::all(),
+            'flags' => [...Feature::all(), 'inbox' => $inbox],
+            'inboxUnread' => fn () => $inbox ? InboxConversation::where('unread_count', '>', 0)->count() : 0,
             'can' => [
                 'prices_view' => (bool) $request->user()?->can('prices.view'),
                 'prices_edit' => (bool) $request->user()?->can('prices.edit'),

@@ -38,6 +38,11 @@ Route::get('/i/{invoice}/pdf', [InvoiceController::class, 'publicPdf'])
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
+    Route::get('inbox', function () {
+        abort_unless(\App\Models\Integration::isEnabled('whatsapp_cloud'), 404);
+
+        return \Inertia\Inertia::render('inbox/Index');
+    })->middleware('can:inbox.use')->name('inbox.index');
     Route::middleware('can:inbox.use')->prefix('inbox/data')->group(base_path('routes/inbox.php'));
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
