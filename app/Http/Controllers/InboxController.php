@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
+use App\Models\PushToken;
 use App\Services\Inbox\WhatsAppCloud;
 use App\Services\Inbox\WhatsAppException;
 use Illuminate\Http\JsonResponse;
@@ -130,6 +131,17 @@ class InboxController extends Controller
         }
 
         return response()->json(['conversation' => $this->conversation($conversation->load('customer'))]);
+    }
+
+    public function registerDevice(Request $request): JsonResponse
+    {
+        $data = $request->validate(['token' => ['required', 'string', 'max:191', 'regex:/^Expo(nent)?PushToken\[[^\]]+\]$/']]);
+        PushToken::updateOrCreate(
+            ['token' => $data['token']],
+            ['user_id' => $request->user()->id, 'api_token_id' => $request->attributes->get('apiToken')->id],
+        );
+
+        return response()->json(['message' => 'Saved.']);
     }
 
     public function media(InboxMessage $message)

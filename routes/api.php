@@ -31,6 +31,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
     Route::middleware('mobile.auth')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/push-token', [\App\Http\Controllers\InboxController::class, 'registerDevice']);
         Route::middleware('can:inbox.use')->prefix('inbox')->group(base_path('routes/inbox.php'));
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 

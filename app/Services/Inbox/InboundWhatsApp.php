@@ -3,6 +3,7 @@
 namespace App\Services\Inbox;
 
 use App\Jobs\DownloadInboxMedia;
+use App\Jobs\SendInboxPush;
 use App\Models\Customer;
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
@@ -65,6 +66,7 @@ class InboundWhatsApp
             $conversation->last_message_at = $conversation->last_message_at?->max($at) ?? $at;
             $conversation->save();
 
+            SendInboxPush::dispatch($message->id);
             if ($message->media_id) {
                 DownloadInboxMedia::dispatch($message->id);
             }

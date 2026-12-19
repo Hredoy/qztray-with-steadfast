@@ -22,6 +22,7 @@ class MobileData
             'email' => $user->email,
             'email_verified_at' => $user->email_verified_at?->toISOString(),
             'two_factor_enabled' => (bool) $user->two_factor_secret,
+            'inbox' => $user->can('inbox.use') && \App\Models\Integration::isEnabled('whatsapp_cloud'),
         ];
     }
 
