@@ -4,7 +4,9 @@ namespace Tests\Feature\Inbox;
 
 use App\Models\InboxConversation;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -113,6 +115,59 @@ class InboxFollowupTest extends TestCase
 
             return $r[0]['body'] === '1 follow-up due today' && ! str_contains($text, 'Secret') && ! str_contains($text, '8801712345678');
         });
+    }
+
+    public function test_due_boundary_follows_the_dhaka_day_not_utc(): void
+    {
+        $this->chat('1', '2026-12-20', 'Tomorrow');
+        $this->chat('2', '2026-12-21', 'DayAfter');
+        $this->actingAs($this->superAdmin());
+
+        // 02:30 on 20 Dec in Dhaka, still 19 Dec in UTC.
+        $this->travelTo(Carbon::parse('2026-12-19 20:30', 'UTC'));
+        $names = collect($this->getJson($this->url('conversations?followup=due'))->json('data'))->pluck('name')->all();
+        $this->assertSame(['Tomorrow'], $names);
+
+        // 16:00 on 19 Dec in Dhaka.
+        $this->travelTo(Carbon::parse('2026-12-19 10:00', 'UTC'));
+        $this->getJson($this->url('conversations?followup=due'))->assertJsonCount(0, 'data');
+    }
+
+    public function test_reminder_count_follows_the_dhaka_day(): void
+    {
+        Http::fake(['*' => Http::response(['data' => [['status' => 'ok']]])]);
+        $this->device($this->superAdmin(), 'boss');
+        $this->chat('1', '2026-12-20');
+        $this->chat('2', '2026-12-21');
+
+        $this->travelTo(Carbon::parse('2026-12-19 10:00', 'UTC'));
+        $this->artisan('inbox:followup-reminders')->assertSuccessful();
+        Http::assertNothingSent();
+
+        $this->travelTo(Carbon::parse('2026-12-19 20:30', 'UTC'));
+        $this->artisan('inbox:followup-reminders')->assertSuccessful();
+        Http::assertSent(fn ($r) => $r[0]['body'] === '1 follow-up due today');
+    }
+
+    public function test_reminder_is_scheduled_once_at_nine_dhaka(): void
+    {
+        $this->artisan('list'); // boots the console kernel, which registers the schedule
+        $events = collect(app(Schedule::class)->events())->filter(fn ($e) => str_contains($e->command, 'inbox:followup-reminders'));
+
+        $this->assertCount(1, $events);
+        $this->assertSame('0 9 * * *', $events->first()->expression);
+        $this->assertSame('Asia/Dhaka', (string) $events->first()->timezone);
+    }
+
+    public function test_failed_expo_request_fails_the_command_without_retrying(): void
+    {
+        Http::fake(['*' => Http::response('boom', 500)]);
+        $this->device($this->superAdmin(), 'boss');
+        $this->chat('1', today()->toDateString());
+
+        $this->artisan('inbox:followup-reminders')->assertFailed();
+
+        Http::assertSentCount(1);
     }
 
     public function test_no_due_followups_sends_nothing(): void

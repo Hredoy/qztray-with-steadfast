@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class InboxConversation extends Model
 {
+    // Staff and customers are in Bangladesh: follow-up dates and the reminder run on Dhaka days, not the app's UTC.
+    public const FOLLOWUP_TIMEZONE = 'Asia/Dhaka';
+
     public const LEAD_STATUSES = ['new', 'interested', 'won', 'lost'];
 
     protected $fillable = [

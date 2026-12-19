@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\InboxConversation;
 use App\Models\PushToken;
 use Illuminate\Console\Command;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Support\Facades\Http;
 
 class InboxFollowupReminders extends Command
@@ -15,7 +16,7 @@ class InboxFollowupReminders extends Command
 
     public function handle(): int
     {
-        $due = InboxConversation::whereDate('followup_at', '<=', today())->count();
+        $due = InboxConversation::whereDate('followup_at', '<=', today(InboxConversation::FOLLOWUP_TIMEZONE)->toDateString())->count();
         if ($due === 0) {
             return self::SUCCESS;
         }
@@ -27,13 +28,20 @@ class InboxFollowupReminders extends Command
         // Same Expo call as SendInboxPush; kept separate so that job stays untouched.
         foreach ($devices->chunk(100) as $chunk) {
             $chunk = $chunk->values();
-            $results = Http::connectTimeout(5)->timeout(20)->post('https://exp.host/--/api/v2/push/send', $chunk->map(fn ($d) => [
+            try {
+                $results = Http::connectTimeout(5)->timeout(20)->post('https://exp.host/--/api/v2/push/send', $chunk->map(fn ($d) => [
                 'to' => $d->token,
                 'title' => 'Inbox follow-ups',
                 'body' => $body,
                 'sound' => 'default',
                 'channelId' => 'default',
             ])->all())->throw()->json('data', []);
+            } catch (HttpClientException) {
+                // No retry: a repeated reminder is worse than a missed one. Message omits tokens and payload.
+                $this->error('Expo push request failed.');
+
+                return self::FAILURE;
+            }
 
             foreach ($results as $i => $result) {
                 if (($result['details']['error'] ?? null) === 'DeviceNotRegistered') {

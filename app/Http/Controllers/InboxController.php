@@ -32,7 +32,7 @@ class InboxController extends Controller
             ->when($request->boolean('unread'), fn ($q) => $q->where('unread_count', '>', 0))
             ->when(in_array($request->query('channel'), ['whatsapp', 'messenger', 'instagram'], true), fn ($q) => $q->where('channel', $request->query('channel')))
             ->when($request->query('lead_status'), fn ($q, $status) => $q->where('lead_status', $status))
-            ->when($request->query('followup') === 'due', fn ($q) => $q->whereDate('followup_at', '<=', today()))
+            ->when($request->query('followup') === 'due', fn ($q) => $q->whereDate('followup_at', '<=', today(InboxConversation::FOLLOWUP_TIMEZONE)->toDateString()))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', "%$search%")->orWhere('phone', 'like', "%$search%")))
             ->orderByDesc('last_message_at')->orderByDesc('id')
             ->paginate(30)
