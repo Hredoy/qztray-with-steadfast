@@ -30,12 +30,6 @@ class DeliveryRequestService
         return url('/d/'.$token);
     }
 
-    /** Used when the link could not be delivered, so no usable link is left behind. */
-    public function revoke(string $url): void
-    {
-        DeliveryRequest::where('token_hash', hash('sha256', basename($url)))->whereNull('used_at')->delete();
-    }
-
     /** @throws DeliveryRequestException */
     public function check(string $token): void
     {

@@ -112,10 +112,8 @@ class InboxController extends Controller
         abort_unless($conversation->windowOpen(), 422, 'More than 24 hours since the customer wrote. Send a template instead.');
 
         $url = $requests->issue($conversation, $request->user());
+        // A failed send keeps the link in the message body so Retry resends a live link (it expires in 72h).
         $message = $this->deliver($this->outgoing($request, $conversation, ['type' => 'text', 'body' => 'Please fill your delivery details here: '.$url]));
-        if ($message->status === 'failed') {
-            $requests->revoke($url); // the customer never got it, so no live link is left behind
-        }
 
         return response()->json(['message' => $this->message($message)], 201);
     }

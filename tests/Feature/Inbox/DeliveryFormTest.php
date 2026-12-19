@@ -73,12 +73,60 @@ class DeliveryFormTest extends TestCase
         $this->assertSame(0, InboxMessage::count());
     }
 
-    public function test_failed_send_leaves_no_usable_link(): void
+    public function test_failed_send_keeps_link_valid_and_retry_resends_a_working_link(): void
     {
-        Http::fake(['*' => Http::response(['error' => ['message' => 'nope']], 400)]);
-        $this->actingAs($this->superAdmin())->postJson("/inbox/data/conversations/{$this->chat->id}/delivery-form")
+        $user = $this->superAdmin();
+        Http::fake(['*' => Http::sequence()->push(['error' => ['message' => 'nope']], 400)->push(['messages' => [['id' => 'wamid.2']]])]);
+        $this->actingAs($user)->postJson("/inbox/data/conversations/{$this->chat->id}/delivery-form")
             ->assertCreated()->assertJsonPath('message.status', 'failed');
-        $this->assertSame(0, DeliveryRequest::count());
+        $this->assertSame(1, DeliveryRequest::count());
+        $msg = InboxMessage::where('direction', 'out')->firstOrFail();
+
+        $this->postJson("/inbox/data/messages/{$msg->id}/retry")->assertOk()->assertJsonPath('message.status', 'sent');
+        Http::assertSent(fn ($r) => str_contains(stripslashes($r->body()), '/d/'));
+
+        $path = $this->path(substr($msg->fresh()->body, strpos($msg->body, 'http')));
+        auth()->logout();
+        $this->get($path)->assertOk();
+        $this->post($path, $this->valid())->assertRedirect($path);
+        $this->assertSame(1, OrderNote::count());
+    }
+
+    public function test_existing_customer_name_is_not_overwritten(): void
+    {
+        $existing = Customer::create(['name' => 'Old Name', 'phone' => '01812345678']);
+        $path = $this->path($this->link());
+        $this->post($path, $this->valid(['name' => 'New Name']))->assertRedirect($path);
+
+        $this->assertSame('Old Name', $existing->fresh()->name);
+        $this->assertSame($existing->id, OrderNote::firstOrFail()->customer_id);
+    }
+
+    public function test_chat_linked_to_customer_a_stays_linked_when_form_phone_matches_customer_b(): void
+    {
+        $a = Customer::create(['name' => 'A', 'phone' => '01712345678']);
+        $b = Customer::create(['name' => 'B', 'phone' => '01812345678']);
+        $this->chat->update(['customer_id' => $a->id]);
+        $path = $this->path($this->link());
+        $this->post($path, $this->valid())->assertRedirect($path);
+
+        $this->assertSame($a->id, $this->chat->fresh()->customer_id);
+        $this->assertSame($b->id, OrderNote::firstOrFail()->customer_id);
+    }
+
+    public function test_used_and_invalid_links_look_identical(): void
+    {
+        $path = $this->path($this->link());
+        $this->post($path, $this->valid())->assertRedirect($path);
+        $this->flushSession();
+
+        $used = $this->get($path);
+        $invalid = $this->get('/d/'.str_repeat('z', 48));
+        $this->assertSame($invalid->getStatusCode(), $used->getStatusCode());
+        $this->assertSame(404, $used->getStatusCode());
+        $this->assertSame($used->viewData('page')['props']['state'], $invalid->viewData('page')['props']['state']);
+        $this->assertSame($invalid->viewData('page')['component'], $used->viewData('page')['component']);
+        $this->assertEquals($invalid->viewData('page')['props'], $used->viewData('page')['props']);
     }
 
     public function test_send_needs_inbox_use(): void
