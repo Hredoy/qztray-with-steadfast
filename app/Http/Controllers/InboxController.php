@@ -68,7 +68,7 @@ class InboxController extends Controller
             'media_name' => $file ? Str::limit($file->getClientOriginalName(), 200, '') : null,
         ]);
         if ($file) {
-            $path = $file->storeAs("inbox/{$conversation->id}", (string) $message->id, 'local');
+            $path = $file->storeAs('inbox-out', (string) $message->id, ['disk' => 'local', 'directory_visibility' => 'public']);
             abort_unless($path, 500, 'Could not save the file.');
             $message->update(['media_path' => $path]);
         }

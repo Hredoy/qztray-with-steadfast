@@ -110,6 +110,8 @@ class InboxApiTest extends TestCase
 
         $this->reply(['file' => UploadedFile::fake()->create('bill.pdf', 10, 'application/pdf'), 'text' => 'Bill'])->assertCreated()->assertJsonPath('message.type', 'document')->assertJsonPath('message.error', null);
 
+        $m = InboxMessage::sole();
+        $this->assertSame("inbox-out/{$m->id}", $m->media_path);
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/111/messages') && $r['document']['id'] === 'MEDIA1' && $r['document']['filename'] === 'bill.pdf');
     }
 

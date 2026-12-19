@@ -40,6 +40,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=node_runtime /usr/local/ /usr/local/
+# The inbox sends documents up to 16 MB; PHP allows 2 MB unless told.
+RUN printf 'upload_max_filesize=16M\npost_max_size=20M\n' > /usr/local/etc/php/conf.d/uploads.ini
 COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
 COPY . .
 COPY --from=composer_deps /app/vendor ./vendor

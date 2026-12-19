@@ -27,8 +27,9 @@ class DownloadInboxMedia implements ShouldQueue
         }
 
         $file = $whatsApp->downloadMedia($message->media_id);
-        $path = "inbox/{$message->conversation_id}/{$message->id}";
-        if (! Storage::disk('local')->put($path, $file['contents'])) {
+        // The queue worker runs as root and Apache does not: its own folder, readable by others.
+        $path = "inbox-in/{$message->id}";
+        if (! Storage::disk('local')->put($path, $file['contents'], ['directory_visibility' => 'public'])) {
             throw new \RuntimeException('Could not save the media file.');
         }
 

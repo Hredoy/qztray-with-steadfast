@@ -168,7 +168,7 @@ class WhatsAppWebhookTest extends TestCase
         app()->call([new DownloadInboxMedia(InboxMessage::sole()->id), 'handle']);
 
         $m = InboxMessage::sole();
-        $this->assertSame("inbox/{$m->conversation_id}/{$m->id}", $m->media_path);
+        $this->assertSame("inbox-in/{$m->id}", $m->media_path);
         $this->assertSame('BYTES', Storage::disk('local')->get($m->media_path));
     }
 
