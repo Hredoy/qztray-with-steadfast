@@ -19,6 +19,8 @@ type Conversation = {
     lead_status: string | null;
     lead_note: string | null;
     followup_at: string | null;
+    marketing_opt_in: boolean;
+    marketing_opt_in_source: string | null;
     customer: { id: number; name: string } | null;
     preview: string;
 };
@@ -264,6 +266,12 @@ const saveLead = () =>
         if (selectedId.value === id) chat.value = data.conversation;
     });
 
+const setMarketing = (optIn: boolean) =>
+    act(async (id) => {
+        const { data } = await axios.put(`${api}/conversations/${id}/marketing`, { opt_in: optIn });
+        if (selectedId.value === id) chat.value = data.conversation;
+    });
+
 // Local date as Y-m-d, compared as text with the server's Y-m-d.
 const isDue = (c: Conversation) => !!c.followup_at && c.followup_at <= new Date().toLocaleDateString('en-CA');
 
@@ -436,6 +444,14 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                     <textarea v-model="leadNote" rows="4" maxlength="2000" class="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm font-normal" />
                 </label>
                 <Button size="sm" :disabled="busy" @click="saveLead">Save lead</Button>
+                <label class="flex items-start gap-2 text-sm font-medium">
+                    <input type="checkbox" class="mt-1" :checked="chat.marketing_opt_in" :disabled="busy" @change="setMarketing(($event.target as HTMLInputElement).checked)" />
+                    <span>
+                        Customer agreed to receive offers
+                        <span v-if="chat.marketing_opt_in" class="text-muted-foreground block text-xs font-normal">{{ chat.marketing_opt_in_source === 'delivery_form' ? 'via delivery form' : 'recorded by staff' }}</span>
+                        <span class="text-muted-foreground block text-xs font-normal">Recording only. Nothing is sent automatically.</span>
+                    </span>
+                </label>
             </aside>
         </div>
     </AppLayout>

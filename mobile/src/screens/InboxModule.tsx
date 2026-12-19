@@ -12,6 +12,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -35,6 +36,8 @@ type Conversation = {
   lead_status: string | null
   lead_note: string | null
   followup_at: string | null
+  marketing_opt_in: boolean
+  marketing_opt_in_source: string | null
   customer: { id: number; name: string } | null
   preview: string
 }
@@ -346,6 +349,16 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
       toast.success('Lead saved', '')
     })
 
+  const setMarketing = (optIn: boolean) =>
+    act('Not saved', async () => {
+      const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/marketing`, {
+        method: 'PUT',
+        token,
+        body: { opt_in: optIn },
+      })
+      setChat(result.conversation)
+    })
+
   const createCustomer = () =>
     act('Customer not created', async () => {
       // Chats without a number (Messenger, Instagram) need one typed in.
@@ -436,6 +449,16 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
           <Input label="Follow-up date (YYYY-MM-DD)" value={followupAt} onChangeText={setFollowupAt} placeholder="2026-12-25" keyboardType="numbers-and-punctuation" />
           <Input label="Note" value={leadNote} onChangeText={setLeadNote} multiline />
           <Button label="Save lead" disabled={busy} onPress={saveLead} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text>Customer agreed to receive offers</Text>
+              {chat.marketing_opt_in && (
+                <Text style={styles.muted}>{chat.marketing_opt_in_source === 'delivery_form' ? 'via delivery form' : 'recorded by staff'}</Text>
+              )}
+              <Text style={styles.muted}>Recording only. Nothing is sent automatically.</Text>
+            </View>
+            <Switch value={chat.marketing_opt_in} disabled={busy} onValueChange={setMarketing} />
+          </View>
         </ScrollView>
       ) : (
         <>

@@ -144,6 +144,21 @@ class InboxController extends Controller
         return response()->json(['conversation' => $this->conversation($conversation)]);
     }
 
+    /** Records consent only. Nothing in the app sends marketing. */
+    public function marketing(Request $request, InboxConversation $conversation): JsonResponse
+    {
+        $data = $request->validate(['opt_in' => ['required', 'boolean']]);
+
+        if (! $data['opt_in']) {
+            $conversation->update(['marketing_opt_in_at' => null, 'marketing_opt_in_source' => null]);
+        } elseif (! $conversation->marketing_opt_in_at) {
+            // Keep an earlier record (for example the delivery form) as it is.
+            $conversation->update(['marketing_opt_in_at' => now(), 'marketing_opt_in_source' => 'staff']);
+        }
+
+        return response()->json(['conversation' => $this->conversation($conversation)]);
+    }
+
     public function customer(Request $request, InboxConversation $conversation): JsonResponse
     {
         // Messenger and Instagram chats carry no number: staff type it in.
@@ -266,6 +281,8 @@ class InboxController extends Controller
             'lead_status' => $c->lead_status,
             'lead_note' => $c->lead_note,
             'followup_at' => $c->followup_at?->toDateString(),
+            'marketing_opt_in' => $c->marketing_opt_in_at !== null,
+            'marketing_opt_in_source' => $c->marketing_opt_in_source,
             'customer' => $c->customer ? ['id' => $c->customer->id, 'name' => $c->customer->name] : null,
             'preview' => $last ? Str::limit($last->body ?? '['.$last->type.']', 80) : '',
         ];
