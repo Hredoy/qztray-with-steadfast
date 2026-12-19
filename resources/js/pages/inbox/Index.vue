@@ -259,7 +259,7 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
     <AppLayout :breadcrumbs="[{ title: 'Inbox', href: '/inbox' }]">
         <Head title="Inbox" />
 
-        <div class="flex h-[calc(100dvh-6rem)] min-h-0 overflow-hidden">
+        <div class="relative flex h-[calc(100dvh-6rem)] min-h-0 overflow-hidden">
             <!-- Chat list -->
             <aside class="w-full flex-col border-r md:flex md:w-80" :class="selectedId ? 'hidden' : 'flex'">
                 <div class="space-y-2 border-b p-3">
@@ -300,10 +300,10 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                             <p class="truncate font-medium">{{ title(chat) }}</p>
                             <p class="text-muted-foreground text-xs">{{ chat.phone }}</p>
                         </div>
-                        <Button variant="outline" size="sm" class="ml-auto lg:hidden" @click="showDetails = !showDetails">{{ showDetails ? 'Chat' : 'Lead' }}</Button>
+                        <Button variant="outline" size="sm" class="ml-auto xl:hidden" @click="showDetails = !showDetails">{{ showDetails ? 'Chat' : 'Lead' }}</Button>
                     </header>
 
-                    <div ref="thread" class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" :class="{ 'hidden lg:block': showDetails }">
+                    <div ref="thread" class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
                         <Button v-if="hasOlder" variant="ghost" size="sm" class="w-full" @click="loadThread(messages[0]?.id)">Load older messages</Button>
                         <div v-for="m in messages" :key="m.id" class="flex" :class="m.direction === 'out' ? 'justify-end' : 'justify-start'">
                             <div class="max-w-[80%] rounded-lg px-3 py-2 text-sm" :class="m.direction === 'out' ? 'bg-primary/10' : 'bg-muted'">
@@ -325,7 +325,7 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                         </div>
                     </div>
 
-                    <footer class="space-y-2 border-t p-3" :class="{ 'hidden lg:block': showDetails }">
+                    <footer class="space-y-2 border-t p-3">
                         <p v-if="error" class="text-destructive text-sm" role="alert">{{ error }}</p>
                         <form v-if="chat.window_open" class="space-y-2" @submit.prevent="send">
                             <p v-if="file" class="text-sm">{{ file.name }} <button type="button" class="underline" @click="clearFile">Remove</button></p>
@@ -360,7 +360,7 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
             </section>
 
             <!-- Lead and customer -->
-            <aside v-if="chat" class="w-full space-y-3 overflow-y-auto border-l p-3 lg:block lg:w-64" :class="showDetails ? 'absolute inset-x-0 bottom-0 top-32 z-10 bg-background' : 'hidden'">
+            <aside v-if="chat" class="bg-background space-y-3 overflow-y-auto border-l p-3 xl:static xl:block xl:w-64" :class="showDetails ? 'absolute inset-x-0 top-16 bottom-0 z-10 md:left-80' : 'hidden'">
                 <div>
                     <p class="text-sm font-medium">Customer</p>
                     <a v-if="chat.customer" href="/customers" class="text-sm underline">{{ chat.customer.name }}</a>
