@@ -137,8 +137,8 @@ class MetaChannelTest extends TestCase
     public function test_download_streams_to_path_without_the_page_token(): void
     {
         $this->connect();
-        Http::fake(['cdn.example/*' => Http::response('IMG', 200, ['Content-Type' => 'image/jpeg'])]);
-        $m = new \App\Models\InboxMessage(['media_id' => 'https://cdn.example/a.jpg']);
+        Http::fake(['scontent.fbcdn.net/*' => Http::response('IMG', 200, ['Content-Type' => 'image/jpeg'])]);
+        $m = new \App\Models\InboxMessage(['media_id' => 'https://scontent.fbcdn.net/a.jpg']);
         $to = tempnam(sys_get_temp_dir(), 'd');
 
         $mime = app(MessengerChannel::class)->downloadMedia($m, $to);
@@ -147,5 +147,75 @@ class MetaChannelTest extends TestCase
         $this->assertSame('IMG', file_get_contents($to));
         Http::assertSent(fn (Request $r) => ! $r->hasHeader('Authorization'));
         unlink($to);
+    }
+
+    public function test_caption_follows_the_file_as_text_and_the_file_id_is_returned(): void
+    {
+        $this->connect();
+        Http::fakeSequence()->push(['message_id' => 'FILE'])->push(['message_id' => 'TEXT']);
+        $path = tempnam(sys_get_temp_dir(), 'm');
+
+        $id = app(MessengerChannel::class)->sendMedia($this->chat('messenger'), 'image', $path, 'image/png', 'a.png', 'Your parcel');
+
+        $this->assertSame('FILE', $id);
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $r) => ($r['message'] ?? null) === ['text' => 'Your parcel']);
+        unlink($path);
+    }
+
+    public function test_no_caption_means_one_request(): void
+    {
+        $this->connect();
+        Http::fake(['*' => Http::response(['message_id' => 'FILE'])]);
+        $path = tempnam(sys_get_temp_dir(), 'm');
+
+        app(MessengerChannel::class)->sendMedia($this->chat('messenger'), 'image', $path, 'image/png', 'a.png', null);
+
+        Http::assertSentCount(1);
+        unlink($path);
+    }
+
+    public function test_caption_failure_does_not_fail_the_send_or_resend_the_file(): void
+    {
+        $this->connect();
+        Http::fakeSequence()->push(['message_id' => 'FILE'])->push(['error' => ['message' => 'nope']], 400);
+        $path = tempnam(sys_get_temp_dir(), 'm');
+
+        $id = app(MessengerChannel::class)->sendMedia($this->chat('messenger'), 'image', $path, 'image/png', 'a.png', 'cap');
+
+        $this->assertSame('FILE', $id);
+        Http::assertSentCount(2);
+        unlink($path);
+    }
+
+    public function test_missing_file_is_a_readable_exception(): void
+    {
+        $this->connect();
+        Http::fake();
+
+        $this->expectException(MetaException::class);
+        $this->expectExceptionMessage('could not be read');
+        try {
+            app(MessengerChannel::class)->sendMedia($this->chat('messenger'), 'image', '/no/such/file', 'image/png', 'a.png', null);
+        } finally {
+            Http::assertNothingSent();
+        }
+    }
+
+    public function test_download_refuses_untrusted_urls_without_any_request(): void
+    {
+        $this->connect();
+        Http::fake();
+        $bad = ['http://scontent.fbcdn.net/a.jpg', 'https://evil.example/a.jpg', 'https://127.0.0.1/a.jpg', 'https://localhost/a.jpg', 'https://notfbcdn.net/a.jpg', 'https://fbcdn.net.evil.example/a'];
+
+        foreach ($bad as $url) {
+            try {
+                app(MessengerChannel::class)->downloadMedia(new \App\Models\InboxMessage(['media_id' => $url]), sys_get_temp_dir().'/x');
+                $this->fail("Accepted $url");
+            } catch (MetaException $e) {
+                $this->assertStringContainsString('untrusted', $e->getMessage());
+            }
+        }
+        Http::assertNothingSent();
     }
 }

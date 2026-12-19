@@ -76,6 +76,8 @@ return [
     'meta' => [
         // Messenger and Instagram; keep in step with the version shown in the Meta app dashboard.
         'graph_url' => env('META_GRAPH_URL', 'https://graph.facebook.com/v23.0'),
+        // Hosts Meta serves attachments from (unverified list, adjust here without code changes).
+        'media_hosts' => ['fbcdn.net', 'cdninstagram.com', 'facebook.com', 'fbsbx.com'],
     ],
 
     'movedrop' => [

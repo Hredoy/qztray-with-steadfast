@@ -27,13 +27,22 @@ class MetaGraph
     /** Uploads the local file as the message attachment ($type is Meta's: image, audio, video or file). */
     public function sendFile(string $recipientId, string $type, string $path, string $mime, string $name, ?string $from = null): string
     {
-        return $this->messageId($this->call(fn ($http) => $http
-            ->attach('filedata', fopen($path, 'r'), $name, ['Content-Type' => $mime])
-            ->post(($from ?? $this->setting('page_id')).'/messages', [
-                'recipient' => json_encode(['id' => $recipientId]),
-                'messaging_type' => 'RESPONSE',
-                'message' => json_encode(['attachment' => ['type' => $type, 'payload' => ['is_reusable' => false]]]),
-            ])));
+        $handle = is_readable($path) ? @fopen($path, 'r') : false;
+        if ($handle === false) {
+            throw new MetaException('The file to send could not be read.');
+        }
+
+        try {
+            return $this->messageId($this->call(fn ($http) => $http
+                ->attach('filedata', $handle, $name, ['Content-Type' => $mime])
+                ->post(($from ?? $this->setting('page_id')).'/messages', [
+                    'recipient' => json_encode(['id' => $recipientId]),
+                    'messaging_type' => 'RESPONSE',
+                    'message' => json_encode(['attachment' => ['type' => $type, 'payload' => ['is_reusable' => false]]]),
+                ])));
+        } finally {
+            fclose($handle);
+        }
     }
 
     public function profileName(string $id): ?string
@@ -56,6 +65,14 @@ class MetaGraph
     /** Streams to $toPath and returns the mime type. The URL is a CDN link, so the Page token is not sent. */
     public function download(string $url, string $toPath): string
     {
+        $parts = parse_url($url);
+        $host = strtolower($parts['host'] ?? '');
+        $allowed = ($parts['scheme'] ?? '') === 'https' && collect(config('services.meta.media_hosts'))
+            ->contains(fn ($suffix) => $host === $suffix || str_ends_with($host, '.'.$suffix));
+        if (! $allowed) {
+            throw new MetaException('Refused to download media from an untrusted address.');
+        }
+
         try {
             $response = Http::connectTimeout(5)->timeout(300)->sink($toPath)->get($url);
         } catch (ConnectionException) {

@@ -4,6 +4,7 @@ namespace App\Services\Inbox\Channels;
 
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
+use App\Services\Inbox\MetaException;
 use App\Services\Inbox\MetaGraph;
 
 abstract class MetaChannel implements Channel
@@ -30,8 +31,18 @@ abstract class MetaChannel implements Channel
 
     public function sendMedia(InboxConversation $c, string $type, string $path, string $mime, ?string $name, ?string $caption): string
     {
-        // Meta has no caption on attachments, so the caller sends it as text if it matters.
-        return $this->graph->sendFile($c->external_id, $type === 'document' ? 'file' : $type, $path, $mime, $name ?? 'file', $this->senderId());
+        $id = $this->graph->sendFile($c->external_id, $type === 'document' ? 'file' : $type, $path, $mime, $name ?? 'file', $this->senderId());
+
+        // Meta attachments carry no caption, so it follows as text. The file is already delivered, so a failure here must not fail the send (a retry would duplicate the file).
+        if (filled($caption)) {
+            try {
+                $this->sendText($c, $caption);
+            } catch (MetaException $e) {
+                report($e);
+            }
+        }
+
+        return $id;
     }
 
     /** media_id holds the attachment URL for Meta channels. */
