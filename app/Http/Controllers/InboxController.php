@@ -221,7 +221,7 @@ class InboxController extends Controller
         return [
             'id' => $c->id,
             'channel' => $c->channel,
-            'supports_templates' => $this->channels->for($c->channel)->supportsTemplates(),
+            'supports_templates' => (bool) $this->channels->find($c->channel)?->supportsTemplates(),
             'name' => $c->name,
             'phone' => $c->phone,
             'unread_count' => $c->unread_count,

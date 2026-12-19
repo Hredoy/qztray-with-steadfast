@@ -37,6 +37,6 @@ class InboxConversation extends Model
     /** Free-form replies are allowed for the channel's window after the customer's last message. */
     public function windowOpen(): bool
     {
-        return (bool) $this->last_inbound_at?->gt(now()->subHours(app(ChannelRegistry::class)->for($this->channel ?? 'whatsapp')->windowHours()));
+        return (bool) $this->last_inbound_at?->gt(now()->subHours((app(ChannelRegistry::class)->find($this->channel)?->windowHours() ?? 24)));
     }
 }

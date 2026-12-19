@@ -18,6 +18,16 @@ class ChannelRegistry
         };
     }
 
+    /** Like for(), but null for a channel with no driver, so list and read paths never fail on it. */
+    public function find(?string $channel): ?Channel
+    {
+        try {
+            return $channel === null ? null : $this->for($channel);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
     /** @return list<string> */
     public function connected(): array
     {

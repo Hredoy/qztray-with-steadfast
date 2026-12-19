@@ -54,9 +54,14 @@ class InboxChannelTest extends TestCase
                         return false;
                     }
 
+                    public function windowHours(): int
+                    {
+                        return 1;
+                    }
+
                     public function sendText($c, string $body): string
                     {
-                        throw new \LogicException('must not be called');
+                        return 'mid.1';
                     }
                 };
             }
@@ -94,16 +99,36 @@ class InboxChannelTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_reply_to_messenger_chat_outside_window_is_422_and_nothing_is_sent(): void
+    public function test_reply_to_messenger_chat_outside_its_window_is_422_and_nothing_is_sent(): void
     {
         $this->fakeMessenger();
         Http::fake();
-        $chat = $this->chat('messenger', ['last_inbound_at' => now()->subHours(25)]);
+        // 2h old: closed by the channel's 1h window, though still inside WhatsApp's 24h.
+        $chat = $this->chat('messenger', ['last_inbound_at' => now()->subHours(2)]);
 
         $this->postJson("/inbox/data/conversations/{$chat->id}/messages", ['text' => 'Hi'])->assertStatus(422);
 
         $this->assertSame(0, $chat->messages()->count());
         Http::assertNothingSent();
+    }
+
+    public function test_reply_to_messenger_chat_inside_its_window_is_sent(): void
+    {
+        $this->fakeMessenger();
+        $chat = $this->chat('messenger', ['last_inbound_at' => now()->subMinutes(30)]);
+
+        $this->postJson("/inbox/data/conversations/{$chat->id}/messages", ['text' => 'Hi'])
+            ->assertCreated()->assertJsonPath('message.status', 'sent');
+    }
+
+    public function test_list_survives_a_channel_the_registry_does_not_know(): void
+    {
+        $this->chat('whatsapp');
+        $this->chat('telegram', ['external_id' => 't1', 'name' => 'Odd']);
+
+        $this->getJson('/inbox/data/conversations')
+            ->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['channel' => 'telegram', 'supports_templates' => false, 'window_open' => true]);
     }
 
     public function test_download_job_keeps_message_when_attachment_url_fails(): void
