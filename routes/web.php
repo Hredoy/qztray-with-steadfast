@@ -24,11 +24,8 @@ use App\Http\Controllers\StockCountController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\WholesaleController;
 use Illuminate\Support\Facades\Route;
-use Laravel\Fortify\Features;
 
-Route::inertia('/', 'Welcome', [
-    'canRegister' => Features::enabled(Features::registration()),
-])->name('home');
+Route::inertia('/', 'Welcome')->name('home');
 
 Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard'])->name('customer-dashboard');
 Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);

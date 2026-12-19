@@ -9,14 +9,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import AuthBase from '@/layouts/AuthLayout.vue';
-import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
 defineProps<{
     status?: string;
     canResetPassword: boolean;
-    canRegister: boolean;
 }>();
 
 const { t } = useI18n();
@@ -99,14 +97,6 @@ const { t } = useI18n();
                     <Spinner v-if="processing" />
                     {{ t('auth.login.submit') }}
                 </Button>
-            </div>
-
-            <div
-                class="text-center text-sm text-muted-foreground"
-                v-if="canRegister"
-            >
-                {{ t('auth.login.noAccount') }}
-                <TextLink :href="register()" :tabindex="5">{{ t('auth.login.signUp') }}</TextLink>
             </div>
         </Form>
     </AuthBase>
