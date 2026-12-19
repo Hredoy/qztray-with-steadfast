@@ -55,6 +55,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Day 81: Team & Access (users, roles, departments, designations)
     Route::middleware('can:roles.manage')->prefix('settings/access')->name('settings.access.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Settings\AccessController::class, 'index'])->name('index');
+        Route::post('users', [\App\Http\Controllers\Settings\AccessController::class, 'storeUser'])->name('users.store');
         Route::post('users/{user}', [\App\Http\Controllers\Settings\AccessController::class, 'updateUser'])->name('users.update');
         Route::post('roles', [\App\Http\Controllers\Settings\AccessController::class, 'storeRole'])->name('roles.store');
         Route::put('roles/{role}', [\App\Http\Controllers\Settings\AccessController::class, 'updateRole'])->name('roles.update');

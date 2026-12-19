@@ -25,6 +25,11 @@
     "noPerms": "No permissions: members can only do everyday tasks.",
     "roleName": "Role name (a-z, 0-9, _)",
     "roleLabel": "Display name",
+    "addUser": "Add user",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
     "confirmDeleteRole": "Delete the role \"{name}\"? {n} people lose what it granted.",
     "confirmDeleteLookup": "Delete \"{name}\"? {n} people will have it cleared.",
     "groups": {

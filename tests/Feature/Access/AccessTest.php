@@ -38,6 +38,25 @@ class AccessTest extends TestCase
         $this->actingAs($this->manager())->get(route('settings.access.index'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('canGrantSuper', false));
     }
 
+    public function test_adding_a_user_needs_roles_manage_and_cannot_hand_out_super_admin(): void
+    {
+        $cashier = Role::firstOrCreate(['name' => 'cashier']);
+        $form = ['name' => 'Tisha', 'email' => 'new@example.com', 'password' => 'secret-pass-123', 'password_confirmation' => 'secret-pass-123', 'role_ids' => [$cashier->id]];
+
+        $this->actingAs(User::factory()->create())->post(route('settings.access.users.store'), $form)->assertForbidden();
+
+        $super = app(AccessManager::class)->superAdminRole();
+        $this->actingAs($this->manager())->post(route('settings.access.users.store'), ['role_ids' => [$super->id]] + $form)->assertSessionHasErrors('roles');
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
+
+        $this->post(route('settings.access.users.store'), $form)->assertSessionHasNoErrors();
+        $user = User::where('email', 'new@example.com')->firstOrFail();
+        $this->assertSame(['cashier'], $user->roles()->pluck('name')->all());
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('secret-pass-123', $user->password));
+
+        $this->post(route('settings.access.users.store'), $form)->assertSessionHasErrors('email');
+    }
+
     public function test_the_catalogue_is_synced_into_permission_rows(): void
     {
         Permissions::sync();

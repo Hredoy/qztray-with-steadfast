@@ -20,18 +20,30 @@ const props = defineProps<{
 }>();
 const { t, te } = useI18n();
 
-// ---- users: edit one person's roles / department / designation in a dialog ----
+// ---- users: add a person, or edit one's roles / department / designation, in one dialog ----
+const userDialog = ref(false);
 const editing = ref<UserRow | null>(null);
-const userForm = useForm({ role_ids: [] as number[], department_id: null as number | null, designation_id: null as number | null });
+const userForm = useForm({ name: '', email: '', password: '', password_confirmation: '', role_ids: [] as number[], department_id: null as number | null, designation_id: null as number | null });
+function newUser() {
+    editing.value = null;
+    userForm.reset();
+    userForm.clearErrors();
+    userDialog.value = true;
+}
 function editUser(u: UserRow) {
+    userForm.reset();
     editing.value = u;
+    userDialog.value = true;
     userForm.role_ids = [...u.role_ids];
     userForm.department_id = u.department_id;
     userForm.designation_id = u.designation_id;
     userForm.clearErrors();
 }
 const toggleRole = (id: number, on: boolean) => { userForm.role_ids = on ? [...new Set([...userForm.role_ids, id])] : userForm.role_ids.filter((x) => x !== id); };
-const saveUser = () => editing.value && userForm.post(route('settings.access.users.update', editing.value.id), { preserveScroll: true, onSuccess: () => (editing.value = null) });
+function saveUser() {
+    const url = editing.value ? route('settings.access.users.update', editing.value.id) : route('settings.access.users.store');
+    userForm.post(url, { preserveScroll: true, onSuccess: () => { userDialog.value = false; userForm.reset(); } });
+}
 const roleLabel = (r: RoleRow) => r.label || r.name;
 const rolesOf = (u: UserRow) => props.roles.filter((r) => u.role_ids.includes(r.id));
 
@@ -84,7 +96,8 @@ const select = 'bg-background h-11 w-full rounded-md border px-2 text-sm sm:h-9'
                     <TabsTrigger value="org">{{ t('access.organisation') }}</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="users" class="mt-4">
+                <TabsContent value="users" class="mt-4 flex flex-col gap-3">
+                    <div class="flex justify-end"><Button size="sm" @click="newUser">{{ t('access.addUser') }}</Button></div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead><tr class="text-muted-foreground text-left"><th class="p-2">{{ t('access.person') }}</th><th class="p-2">{{ t('access.rolesCol') }}</th><th class="p-2">{{ t('access.department') }}</th><th class="p-2">{{ t('access.designation') }}</th><th class="p-2"></th></tr></thead>
@@ -132,10 +145,16 @@ const select = 'bg-background h-11 w-full rounded-md border px-2 text-sm sm:h-9'
             </Tabs>
         </div>
 
-        <!-- Edit a person -->
-        <Dialog :open="editing !== null" @update:open="(o: boolean) => !o && (editing = null)">
-            <DialogContent>
-                <DialogHeader><DialogTitle>{{ editing?.name }}</DialogTitle></DialogHeader>
+        <!-- Add or edit a person -->
+        <Dialog :open="userDialog" @update:open="(o: boolean) => (userDialog = o)">
+            <DialogContent class="max-h-[90vh] overflow-y-auto">
+                <DialogHeader><DialogTitle>{{ editing ? editing.name : t('access.addUser') }}</DialogTitle></DialogHeader>
+                <template v-if="!editing">
+                    <label class="grid gap-1 text-sm">{{ t('access.name') }}<Input v-model="userForm.name" autocomplete="off" /><span v-if="userForm.errors.name" class="text-destructive">{{ userForm.errors.name }}</span></label>
+                    <label class="grid gap-1 text-sm">{{ t('access.email') }}<Input v-model="userForm.email" type="email" autocomplete="off" /><span v-if="userForm.errors.email" class="text-destructive">{{ userForm.errors.email }}</span></label>
+                    <label class="grid gap-1 text-sm">{{ t('access.password') }}<Input v-model="userForm.password" type="password" autocomplete="new-password" /><span v-if="userForm.errors.password" class="text-destructive">{{ userForm.errors.password }}</span></label>
+                    <label class="grid gap-1 text-sm">{{ t('access.confirmPassword') }}<Input v-model="userForm.password_confirmation" type="password" autocomplete="new-password" /></label>
+                </template>
                 <fieldset class="grid gap-1 text-sm">
                     <legend class="mb-1 font-medium">{{ t('access.rolesCol') }}</legend>
                     <label v-for="r in roles" :key="r.id" class="flex items-center gap-2" :class="r.id === superRoleId && !canGrantSuper ? 'opacity-50' : ''">
@@ -145,7 +164,7 @@ const select = 'bg-background h-11 w-full rounded-md border px-2 text-sm sm:h-9'
                 </fieldset>
                 <label class="grid gap-1 text-sm">{{ t('access.department') }}<select v-model="userForm.department_id" :class="select"><option :value="null">—</option><option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option></select></label>
                 <label class="grid gap-1 text-sm">{{ t('access.designation') }}<select v-model="userForm.designation_id" :class="select"><option :value="null">—</option><option v-for="d in designations" :key="d.id" :value="d.id">{{ d.name }}</option></select></label>
-                <DialogFooter><Button variant="outline" @click="editing = null">{{ t('fulfillment.close') }}</Button><Button :disabled="userForm.processing" @click="saveUser">{{ t('common.actions.save') }}</Button></DialogFooter>
+                <DialogFooter><Button variant="outline" @click="userDialog = false">{{ t('fulfillment.close') }}</Button><Button :disabled="userForm.processing" @click="saveUser">{{ t('common.actions.save') }}</Button></DialogFooter>
             </DialogContent>
         </Dialog>
 
