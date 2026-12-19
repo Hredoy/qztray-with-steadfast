@@ -1,11 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import * as DocumentPicker from 'expo-document-picker'
 import * as Linking from 'expo-linking'
+import * as Notifications from 'expo-notifications'
 import React, { useEffect, useState } from 'react'
 import { BackHandler, Image, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { useAuth } from '../AuthContext'
 import { apiRequest } from '../api'
+import { registerPushToken } from '../push'
 import {
   AppModal,
   Button,
@@ -27,6 +29,7 @@ import { fulfillmentState } from '../fulfillment'
 import { InvoiceCard } from '../InvoiceCard'
 import { InvoiceDetail } from '../InvoiceDetail'
 import { num, ProductLines, SaleLine } from '../ProductLines'
+import { InboxModule } from './InboxModule'
 import { NewSaleModal } from './NewSaleModal'
 import { PreordersModule } from './PreordersModule'
 import { QuotationsModule } from './QuotationsModule'
@@ -50,12 +53,13 @@ function customerToOption(customer: Customer): SelectOption {
   }
 }
 
-type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'products' | 'imports' | 'settings'
+type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'products' | 'imports' | 'inbox' | 'settings'
 
 type MenuIconName = React.ComponentProps<typeof MaterialCommunityIcons>['name']
 
 const menuItems: Array<{ key: TabKey; label: string; icon: MenuIconName; description: string }> = [
   { key: 'dashboard', label: 'Home', icon: 'home-variant-outline', description: 'Live overview, fraud check, and recent activity.' },
+  { key: 'inbox', label: 'Inbox', icon: 'message-text-outline', description: 'WhatsApp chats, replies, and leads.' },
   { key: 'customers', label: 'Customers', icon: 'account-group-outline', description: 'Profiles, addresses, totals, and history.' },
   { key: 'orders', label: 'Quotations', icon: 'clipboard-text-outline', description: 'Quote customers, share on WhatsApp, convert to a sale.' },
   { key: 'invoices', label: 'Invoices', icon: 'file-document-outline', description: 'Billing, courier booking, and printing.' },
@@ -92,6 +96,23 @@ export function HomeScreen() {
   const [moreMenuVisible, setMoreMenuVisible] = useState(false)
   const [brandImageFailed, setBrandImageFailed] = useState(false)
   const styles = createStyles(colors)
+  const [openChat, setOpenChat] = useState<{ id: number; key: number }>()
+  const notification = Notifications.useLastNotificationResponse()
+
+  useEffect(() => {
+    if (token && user?.inbox) {
+      registerPushToken(token)
+    }
+  }, [token, user?.inbox])
+
+  // Covers a tap both while running and when it started the app.
+  useEffect(() => {
+    const id = Number(notification?.notification.request.content.data?.conversationId)
+    if (id && notification && user?.inbox) {
+      setOpenChat({ id, key: notification.notification.date })
+      setTab('inbox')
+    }
+  }, [notification, user?.inbox])
 
   useEffect(() => {
     if (!moreMenuVisible) {
@@ -114,6 +135,7 @@ export function HomeScreen() {
     <SafeAreaView style={styles.appShell}>
       <View style={styles.content}>
         {tab === 'dashboard' && <DashboardModule token={token} userName={user?.name ?? 'Team'} />}
+        {tab === 'inbox' && <InboxModule token={token} openConversation={openChat} />}
         {tab === 'customers' && <CustomersModule token={token} />}
         {tab === 'orders' && <QuotationsModule token={token} />}
         {tab === 'invoices' && <InvoicesModule token={token} />}
@@ -237,7 +259,7 @@ export function HomeScreen() {
               contentContainerStyle={styles.sideDrawerScrollContent}
               showsVerticalScrollIndicator={false}
             >
-              {menuItems.map((item) => (
+              {menuItems.filter((item) => item.key !== 'inbox' || user?.inbox).map((item) => (
                 <Pressable
                   key={item.key}
                   style={[styles.sideItem, tab === item.key && styles.sideItemActive]}
