@@ -107,10 +107,26 @@ class InvoiceFulfillment
         return $this->go($i, 'cancel', ['reason' => $reason]);
     }
 
+    /**
+     * A webhook is only a hint: $actual, read from the courier's API, decides. The claimed
+     * return event is kept when the API agrees, as a plain "Return" also means "on the way back".
+     */
+    public static function confirmedCourierStatus(?string $claimed, ?string $actual): ?string
+    {
+        $isReturn = in_array(self::normalizeCourierStatus($claimed), self::COURIER_RETURNED, true);
+
+        return $isReturn && str_contains(self::normalizeCourierStatus($actual), 'return') ? $claimed : $actual;
+    }
+
+    private static function normalizeCourierStatus(?string $status): string
+    {
+        return str_replace([' ', '.', '-'], '_', strtolower((string) $status));
+    }
+
     /** Courier updates move the invoice itself. Legacy rows (no fulfillment_status) already derive their state from delivery_status. */
     public function syncFromCourier(Invoice $invoice): void
     {
-        $status = str_replace([' ', '.', '-'], '_', strtolower((string) $invoice->delivery_status));
+        $status = self::normalizeCourierStatus($invoice->delivery_status);
         $delivered = in_array($status, self::COURIER_DELIVERED, true);
         if (! $invoice->fulfillment_status || ! ($delivered || in_array($status, self::COURIER_RETURNED, true))) {
             return;

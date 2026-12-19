@@ -5,6 +5,8 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\PathaoLog;
+use App\Services\PathaoCourierService;
+use App\Services\Sales\InvoiceFulfillment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -60,15 +62,21 @@ class PathaoWebhookController extends Controller
             return 'invoice_not_found';
         }
 
-        // A return event's order_status reads "Return", which also means "still on the way back": keep the event name.
-        $status = in_array($payload['event'] ?? null, ['order.returned', 'order.paid-return'], true)
-            ? $payload['event']
-            : ($payload['order_status']
-                ?? $payload['delivery_status']
-                ?? $payload['event'] // some Pathao events use the type itself as the status, e.g. "pickup_requested"
-                ?? null);
+        // Anyone can post here (the secret is echoed back to every caller), so ask Pathao itself.
+        // shortcut: synchronous API call, queue it if Pathao starts timing the webhook out.
+        try {
+            $actual = app(PathaoCourierService::class)->orderInfo($invoice->pathao_consignment_id)['order_status'] ?? null;
+        } catch (\Throwable) {
+            $actual = null;
+        }
 
-        if ($status && $status !== $invoice->delivery_status) {
+        if (! $actual) {
+            return 'unconfirmed';
+        }
+
+        $status = InvoiceFulfillment::confirmedCourierStatus($payload['event'] ?? null, $actual);
+
+        if ($status !== $invoice->delivery_status) {
             $invoice->tracking_logs = [
                 ...($invoice->tracking_logs ?? []),
                 [
@@ -79,7 +87,7 @@ class PathaoWebhookController extends Controller
             ];
         }
 
-        $invoice->delivery_status = $status ?? $invoice->delivery_status;
+        $invoice->delivery_status = $status;
         $invoice->delivery_status_checked_at = now();
         $invoice->save();
 

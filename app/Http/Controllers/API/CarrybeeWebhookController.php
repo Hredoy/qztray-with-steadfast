@@ -5,6 +5,8 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\CarrybeeLog;
 use App\Models\Invoice;
+use App\Services\CarrybeeCourierService;
+use App\Services\Sales\InvoiceFulfillment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -87,10 +89,22 @@ class CarrybeeWebhookController extends Controller
             return 'invoice_not_found';
         }
 
-        $event = $payload['event'] ?? null;
-        $status = self::EVENT_STATUS_MAP[$event] ?? $event;
+        // Anyone can post here (the secret is echoed back to every caller), so ask Carrybee itself.
+        // shortcut: synchronous API call, queue it if Carrybee starts timing the webhook out.
+        try {
+            $actual = app(CarrybeeCourierService::class)->orderInfo($invoice->carrybee_consignment_id)['transfer_status'] ?? null;
+        } catch (\Throwable) {
+            $actual = null;
+        }
 
-        if ($status && $status !== $invoice->delivery_status) {
+        if (! $actual) {
+            return 'unconfirmed';
+        }
+
+        $event = $payload['event'] ?? null;
+        $status = InvoiceFulfillment::confirmedCourierStatus(self::EVENT_STATUS_MAP[$event] ?? $event, $actual);
+
+        if ($status !== $invoice->delivery_status) {
             $invoice->tracking_logs = [
                 ...($invoice->tracking_logs ?? []),
                 [
@@ -101,7 +115,7 @@ class CarrybeeWebhookController extends Controller
             ];
         }
 
-        $invoice->delivery_status = $status ?? $invoice->delivery_status;
+        $invoice->delivery_status = $status;
         $invoice->delivery_status_checked_at = now();
         $invoice->save();
 
