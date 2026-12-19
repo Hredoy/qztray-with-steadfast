@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class InboxConversation extends Model
+{
+    public const LEAD_STATUSES = ['new', 'interested', 'won', 'lost'];
+
+    protected $fillable = [
+        'channel', 'external_id', 'name', 'phone', 'customer_id', 'lead_status', 'lead_note',
+        'last_message_at', 'last_inbound_at', 'unread_count',
+    ];
+
+    protected $casts = ['last_message_at' => 'datetime', 'last_inbound_at' => 'datetime', 'unread_count' => 'integer'];
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(InboxMessage::class, 'conversation_id');
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** WhatsApp allows free-form replies for 24 hours after the customer's last message. */
+    public function windowOpen(): bool
+    {
+        return (bool) $this->last_inbound_at?->gt(now()->subHours(24));
+    }
+}

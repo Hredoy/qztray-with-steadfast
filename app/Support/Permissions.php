@@ -18,6 +18,7 @@ class Permissions
         'customers' => ['customers.merge' => 'Merge duplicate customers', 'loyalty.adjust' => 'Adjust a customer’s loyalty points by hand'],
         'reports' => ['reports.view' => 'Open sales, purchase, inventory, customer and courier reports and the dashboard figures', 'reports.profit' => 'See profit, cost, cash and P&L figures'],
         'finance' => ['finance.manage' => 'Cash accounts, expenses, opening balances, receivables and reminders'],
+        'inbox' => ['inbox.use' => 'Read and reply to customer messages'],
         'inventory' => ['inventory.manage' => 'Count stock and apply stock-count adjustments'],
         'settings' => ['settings.manage' => 'Change business settings (tax, loyalty, pre-orders, discount limits, WhatsApp, courier integrations)'],
         'access' => ['roles.manage' => 'Manage users, roles, departments and permissions'],
