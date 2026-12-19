@@ -3,6 +3,7 @@
 namespace Tests\Feature\Inbox;
 
 use App\Jobs\DownloadInboxMedia;
+use App\Models\Customer;
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
 use App\Models\Integration;
@@ -129,6 +130,66 @@ class InboxChannelTest extends TestCase
         $this->getJson('/inbox/data/conversations')
             ->assertOk()->assertJsonCount(2, 'data')
             ->assertJsonFragment(['channel' => 'telegram', 'supports_templates' => false, 'window_open' => true]);
+    }
+
+    public function test_list_filters_by_channel(): void
+    {
+        $this->chat('whatsapp');
+        $this->chat('messenger', ['external_id' => 'P1']);
+        $this->chat('instagram', ['external_id' => 'I1']);
+
+        $this->getJson('/inbox/data/conversations?channel=messenger')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.channel', 'messenger');
+        $this->getJson('/inbox/data/conversations?channel=bogus')->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson('/inbox/data/conversations?channel=instagram&search=nobody')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_customer_for_messenger_chat_requires_phone(): void
+    {
+        $chat = $this->chat('messenger', ['external_id' => 'P1']);
+
+        $this->postJson("/inbox/data/conversations/{$chat->id}/customer", ['name' => 'Rahim'])->assertStatus(422)->assertJsonValidationErrors('phone');
+        $this->postJson("/inbox/data/conversations/{$chat->id}/customer", ['phone' => '01712345678'])->assertStatus(422)->assertJsonValidationErrors('name');
+
+        $this->postJson("/inbox/data/conversations/{$chat->id}/customer", ['name' => 'Rahim', 'phone' => '+880 1712-345678'])
+            ->assertOk()->assertJsonPath('conversation.customer.name', 'Rahim');
+        $this->assertSame('8801712345678', $chat->fresh()->phone);
+        $this->assertNotNull($chat->fresh()->customer_id);
+    }
+
+    public function test_customer_for_messenger_chat_reuses_existing_phone_match(): void
+    {
+        $existing = Customer::create(['name' => 'Old', 'phone' => '01712345678']);
+        $chat = $this->chat('instagram', ['external_id' => 'I1']);
+
+        $this->postJson("/inbox/data/conversations/{$chat->id}/customer", ['name' => 'New', 'phone' => '+8801712345678'])->assertOk();
+
+        $this->assertSame($existing->id, $chat->fresh()->customer_id);
+        $this->assertSame(1, Customer::count());
+    }
+
+    public function test_invalid_phone_is_422(): void
+    {
+        $chat = $this->chat('messenger', ['external_id' => 'P1']);
+
+        foreach (['12345', 'abcdefghijk', '1234567890123456'] as $phone) {
+            $this->postJson("/inbox/data/conversations/{$chat->id}/customer", ['name' => 'R', 'phone' => $phone])->assertStatus(422)->assertJsonValidationErrors('phone');
+        }
+        $this->assertNull($chat->fresh()->customer_id);
+    }
+
+    public function test_meta_rate_limit_on_send_is_saved_failed_without_retry(): void
+    {
+        Integration::upsertCredentials('meta_pages', 'Meta Pages', [
+            'page_id' => 'PAGE1', 'page_access_token' => 'SECRET-TOKEN', 'instagram_account_id' => 'IG1', 'app_secret' => 's', 'verify_token' => 'v',
+        ], true);
+        Http::fake(['*' => Http::response(['error' => ['message' => 'Too many calls', 'code' => 613]], 400)]);
+        $chat = $this->chat('messenger', ['external_id' => 'P1']);
+
+        $this->postJson("/inbox/data/conversations/{$chat->id}/messages", ['text' => 'Hi'])
+            ->assertCreated()->assertJsonPath('message.status', 'failed');
+
+        $this->assertSame('failed', $chat->messages()->first()->status);
+        Http::assertSentCount(1);
     }
 
     public function test_download_job_keeps_message_when_attachment_url_fails(): void

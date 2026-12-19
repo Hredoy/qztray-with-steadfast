@@ -25,6 +25,8 @@ import { useToast } from '../Toast'
 
 type Conversation = {
   id: number
+  channel: string
+  supports_templates: boolean
   name: string | null
   phone: string | null
   unread_count: number
@@ -51,6 +53,8 @@ type Attachment = { uri: string; name: string; type: string }
 
 const POLL_MS = 5000
 const LEAD_STATUSES = ['new', 'interested', 'won', 'lost']
+const CHANNEL_NAMES: Record<string, string> = { whatsapp: 'WhatsApp', messenger: 'Messenger', instagram: 'Instagram' }
+const channelName = (key: string) => CHANNEL_NAMES[key] ?? key
 const TICKS: Record<string, string> = { sending: 'Sending…', sent: '✓', delivered: '✓✓', read: '✓✓ Read', failed: 'Failed' }
 const EXTENSIONS: Record<string, string> = { image: '.jpg', audio: '.ogg', video: '.mp4' }
 const FILE_TYPES = [
@@ -141,16 +145,19 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
   const [unread, setUnread] = useState(false)
   const [lead, setLead] = useState('')
   const [search, setSearch] = useState('')
+  const [channel, setChannel] = useState('')
+  // Channels seen so far: the filter row stays once one is chosen and the list narrows.
+  const [seenChannels, setSeenChannels] = useState<string[]>([])
 
   const fetchPage = useCallback(
     (number: number) => {
-      const query = [`page=${number}`, unread && 'unread=1', lead && `lead_status=${lead}`, search && `search=${encodeURIComponent(search)}`]
+      const query = [`page=${number}`, unread && 'unread=1', lead && `lead_status=${lead}`, search && `search=${encodeURIComponent(search)}`, channel && `channel=${channel}`]
         .filter(Boolean)
         .join('&')
 
       return apiRequest<{ data: Conversation[]; last_page: number }>(`/inbox/conversations?${query}`, { token })
     },
-    [token, unread, lead, search],
+    [token, unread, lead, search, channel],
   )
 
   useEffect(() => {
@@ -163,6 +170,10 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
     useCallback(async () => {
       const result = await fetchPage(1)
       setFirst(result.data)
+      setSeenChannels((current) => {
+        const added = result.data.map((c) => c.channel).filter((k, i, all) => !current.includes(k) && all.indexOf(k) === i)
+        return added.length ? [...current, ...added] : current
+      })
       setLastPage(result.last_page)
     }, [fetchPage]),
   )
@@ -192,6 +203,14 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
           <Chip key={status} label={status} active={lead === status} onPress={() => setLead(lead === status ? '' : status)} />
         ))}
       </ScrollView>
+      {seenChannels.length > 1 && (
+        <ScrollView horizontal style={styles.chips} contentContainerStyle={styles.chipsRow} showsHorizontalScrollIndicator={false}>
+          <Chip label="All channels" active={!channel} onPress={() => setChannel('')} />
+          {seenChannels.map((key) => (
+            <Chip key={key} label={channelName(key)} active={channel === key} onPress={() => setChannel(channel === key ? '' : key)} />
+          ))}
+        </ScrollView>
+      )}
       {offline && <Text style={styles.error}>Not updating. Check the connection.</Text>}
       <FlatList
         data={chats}
@@ -202,6 +221,7 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
           <Pressable style={styles.row} onPress={() => onOpen(item.id)}>
             <View style={styles.rowTop}>
               <Text style={styles.name} numberOfLines={1}>{title(item)}</Text>
+              <Text style={styles.badge}>{channelName(item.channel)}</Text>
               {item.lead_status && <Text style={styles.badge}>{item.lead_status}</Text>}
               {item.unread_count > 0 && <Text style={styles.unread}>{item.unread_count}</Text>}
             </View>
@@ -228,6 +248,8 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
   const [showDetails, setShowDetails] = useState(false)
   const [leadStatus, setLeadStatus] = useState('')
   const [leadNote, setLeadNote] = useState('')
+  const [linkName, setLinkName] = useState('')
+  const [linkPhone, setLinkPhone] = useState('')
   const loaded = useRef(false)
 
   const merge = useCallback((incoming: Message[]) => {
@@ -261,11 +283,11 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
   const offline = usePolling(useCallback(() => load(), [load]))
 
   useEffect(() => {
-    if (chat?.window_open !== false || templates) return
+    if (chat?.window_open !== false || templates || !chat.supports_templates) return
     apiRequest<{ data: Template[] }>('/inbox/templates', { token })
       .then((result) => setTemplates(result.data))
       .catch((error) => toast.error('Templates not loaded', reason(error)))
-  }, [chat?.window_open])
+  }, [chat?.window_open, chat?.supports_templates])
 
   /** One action at a time; typed text stays when it fails. */
   const act = async (failure: string, run: () => Promise<void>) => {
@@ -315,7 +337,9 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
 
   const createCustomer = () =>
     act('Customer not created', async () => {
-      const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/customer`, { method: 'POST', token })
+      // Chats without a number (Messenger, Instagram) need one typed in.
+      const body = chat?.phone ? undefined : { name: linkName || chat?.name || '', phone: linkPhone }
+      const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/customer`, { method: 'POST', token, body })
       setChat(result.conversation)
     })
 
@@ -372,7 +396,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>{chat ? title(chat) : 'Loading…'}</Text>
-          <Text style={styles.small}>{offline ? 'Not updating. Check the connection.' : chat?.phone}</Text>
+          <Text style={styles.small}>{offline ? 'Not updating. Check the connection.' : [chat && channelName(chat.channel), chat?.phone].filter(Boolean).join(' · ')}</Text>
         </View>
         <Chip label="Lead" active={showDetails} onPress={() => setShowDetails(!showDetails)} />
       </View>
@@ -381,7 +405,17 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
         <ScrollView contentContainerStyle={styles.details} keyboardShouldPersistTaps="handled">
           {chat.customer
             ? <Text style={styles.body}>Customer: {chat.customer.name}</Text>
-            : <Button label="Create customer" variant="secondary" disabled={busy} onPress={createCustomer} />}
+            : (
+              <>
+                {!chat.phone && (
+                  <>
+                    <Input label="Name" value={linkName} onChangeText={setLinkName} placeholder={chat.name ?? ''} />
+                    <Input label="Phone" value={linkPhone} onChangeText={setLinkPhone} placeholder="01712345678" keyboardType="phone-pad" />
+                  </>
+                )}
+                <Button label={chat.phone ? 'Create customer' : 'Link customer'} variant="secondary" disabled={busy} onPress={createCustomer} />
+              </>
+            )}
           <View style={styles.wrap}>
             <Chip label="Not a lead" active={!leadStatus} onPress={() => setLeadStatus('')} />
             {LEAD_STATUSES.map((status) => (
@@ -428,7 +462,11 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
             </View>
           )}
 
-          {chat && !chat.window_open && (
+          {chat && !chat.window_open && !chat.supports_templates && (
+            <Text style={styles.muted}>The reply window has closed. You can answer when the customer writes again.</Text>
+          )}
+
+          {chat && !chat.window_open && chat.supports_templates && (
             <ScrollView style={styles.templates}>
               <Text style={styles.muted}>More than 24 hours since the customer wrote, so only an approved template can be sent.</Text>
               {templates?.length === 0 && <Text style={styles.muted}>No approved templates without variables.</Text>}

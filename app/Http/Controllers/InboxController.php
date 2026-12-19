@@ -29,6 +29,7 @@ class InboxController extends Controller
         $page = InboxConversation::query()
             ->with(['customer', 'latestMessage'])
             ->when($request->boolean('unread'), fn ($q) => $q->where('unread_count', '>', 0))
+            ->when(in_array($request->query('channel'), ['whatsapp', 'messenger', 'instagram'], true), fn ($q) => $q->where('channel', $request->query('channel')))
             ->when($request->query('lead_status'), fn ($q, $status) => $q->where('lead_status', $status))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', "%$search%")->orWhere('phone', 'like', "%$search%")))
             ->orderByDesc('last_message_at')->orderByDesc('id')
@@ -129,13 +130,25 @@ class InboxController extends Controller
 
     public function customer(Request $request, InboxConversation $conversation): JsonResponse
     {
-        $data = $request->validate(['name' => ['nullable', 'string', 'max:255']]);
+        // Messenger and Instagram chats carry no number: staff type it in.
+        $needsPhone = ! $conversation->phone;
+        $data = $request->validate([
+            'name' => [$needsPhone ? 'required' : 'nullable', 'string', 'max:255'],
+            'phone' => $needsPhone ? ['required', 'string', 'max:40', fn ($a, $v, $fail) => preg_match('/^\d{10,15}$/', preg_replace('/[\s\-+]/', '', (string) $v)) ?: $fail('Enter a phone number with 10 to 15 digits.')] : ['sometimes'],
+        ]);
 
         if (! $conversation->customer_id) {
-            $phone = Customer::localPhone($conversation->external_id);
+            if ($needsPhone) {
+                $digits = preg_replace('/[\s\-+]/', '', $data['phone']);
+                $phone = Customer::localPhone($digits);
+                $conversation->phone = $digits;
+            } else {
+                $phone = Customer::localPhone($conversation->external_id);
+            }
             $customer = Customer::matchingPhone($phone)
                 ?? Customer::create(['name' => ($data['name'] ?? null) ?: ($conversation->name ?: $phone), 'phone' => $phone]);
-            $conversation->update(['customer_id' => $customer->id]);
+            $conversation->customer_id = $customer->id;
+            $conversation->save();
         }
 
         return response()->json(['conversation' => $this->conversation($conversation->load('customer'))]);

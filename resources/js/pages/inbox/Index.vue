@@ -9,6 +9,8 @@ import AppLayout from '@/layouts/AppLayout.vue';
 
 type Conversation = {
     id: number;
+    channel: string;
+    supports_templates: boolean;
     name: string | null;
     phone: string | null;
     unread_count: number;
@@ -34,6 +36,9 @@ type Template = { name: string; language: string; body: string };
 
 const api = '/inbox/data';
 const leadStatuses = ['new', 'interested', 'won', 'lost'];
+const channelNames: Record<string, string> = { whatsapp: 'WhatsApp', messenger: 'Messenger', instagram: 'Instagram' };
+const channelColours: Record<string, string> = { whatsapp: 'bg-green-100 text-green-800', messenger: 'bg-blue-100 text-blue-800', instagram: 'bg-pink-100 text-pink-800' };
+const channelName = (key: string) => channelNames[key] ?? key;
 const ticks: Record<string, string> = { sending: 'Sending…', sent: '✓', delivered: '✓✓', read: '✓✓ Read', failed: 'Failed' };
 
 const chats = ref<Conversation[]>([]);
@@ -42,6 +47,9 @@ const lastPage = ref(1);
 const unreadOnly = ref(false);
 const leadFilter = ref('');
 const search = ref('');
+const channelFilter = ref('');
+// Channels seen so far: the filter row stays put once a channel is chosen and the list narrows.
+const seenChannels = ref<string[]>([]);
 
 const selectedId = ref<number | null>(null);
 const chat = ref<Conversation | null>(null);
@@ -71,16 +79,19 @@ function problem(e: unknown): string {
 }
 
 async function loadChats(pageNumber = 1) {
-    const filters = `${unreadOnly.value}|${leadFilter.value}|${search.value}`;
+    const filters = `${unreadOnly.value}|${leadFilter.value}|${search.value}|${channelFilter.value}`;
     const { data } = await axios.get(`${api}/conversations`, {
         params: {
             page: pageNumber,
             unread: unreadOnly.value ? 1 : undefined,
             lead_status: leadFilter.value || undefined,
             search: search.value || undefined,
+            channel: channelFilter.value || undefined,
         },
     });
-    if (filters !== `${unreadOnly.value}|${leadFilter.value}|${search.value}`) return;
+    if (filters !== `${unreadOnly.value}|${leadFilter.value}|${search.value}|${channelFilter.value}`) return;
+
+    for (const c of data.data as Conversation[]) if (!seenChannels.value.includes(c.channel)) seenChannels.value.push(c.channel);
 
     const ids = new Set<number>(data.data.map((c: Conversation) => c.id));
     if (pageNumber === 1) {
@@ -133,6 +144,7 @@ async function open(c: Conversation) {
     clearFile();
     error.value = '';
     showDetails.value = false;
+    linkName.value = linkPhone.value = '';
     try {
         await loadThread();
         if (c.unread_count) {
@@ -165,7 +177,7 @@ onBeforeUnmount(() => {
     window.clearTimeout(timer);
 });
 
-watch([unreadOnly, leadFilter, search], () => {
+watch([unreadOnly, leadFilter, search, channelFilter], () => {
     page.value = 1;
     chats.value = [];
     loadChats().catch(() => (offline.value = true));
@@ -174,7 +186,7 @@ watch([unreadOnly, leadFilter, search], () => {
 watch(
     () => chat.value?.window_open,
     async (isOpen) => {
-        if (isOpen !== false || templates.value) return;
+        if (isOpen !== false || templates.value || !chat.value?.supports_templates) return;
         try {
             templates.value = (await axios.get(`${api}/templates`)).data.data;
         } catch (e) {
@@ -246,9 +258,13 @@ const saveLead = () =>
         if (selectedId.value === id) chat.value = data.conversation;
     });
 
+const linkPhone = ref('');
+const linkName = ref('');
 const createCustomer = () =>
     act(async (id) => {
-        const { data } = await axios.post(`${api}/conversations/${id}/customer`);
+        // Chats without a number (Messenger, Instagram) need one typed in.
+        const body = chat.value?.phone ? {} : { name: linkName.value || chat.value?.name || '', phone: linkPhone.value };
+        const { data } = await axios.post(`${api}/conversations/${id}/customer`, body);
         if (selectedId.value === id) chat.value = data.conversation;
     });
 
@@ -271,6 +287,19 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                             <option v-for="s in leadStatuses" :key="s" :value="s">{{ s }}</option>
                         </select>
                     </div>
+                    <div v-if="seenChannels.length > 1" class="flex flex-wrap gap-1 text-xs" role="group" aria-label="Channel">
+                        <button
+                            v-for="k in ['', ...seenChannels]"
+                            :key="k"
+                            type="button"
+                            class="rounded-full border px-2 py-0.5"
+                            :class="{ 'bg-primary text-primary-foreground': channelFilter === k }"
+                            :aria-pressed="channelFilter === k"
+                            @click="channelFilter = k"
+                        >
+                            {{ k ? channelName(k) : 'All channels' }}
+                        </button>
+                    </div>
                     <p v-if="offline" class="text-destructive text-xs" role="status">Not updating. Check the connection or reload the page.</p>
                 </div>
                 <ul class="min-h-0 flex-1 overflow-y-auto">
@@ -278,6 +307,7 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                         <button type="button" class="hover:bg-muted w-full border-b px-3 py-2 text-left" :class="{ 'bg-muted': c.id === selectedId }" @click="open(c)">
                             <span class="flex items-center gap-2">
                                 <span class="truncate font-medium">{{ title(c) }}</span>
+                                <span class="rounded px-1 text-xs" :class="channelColours[c.channel]">{{ channelName(c.channel) }}</span>
                                 <span v-if="c.lead_status" class="bg-secondary rounded px-1 text-xs capitalize">{{ c.lead_status }}</span>
                                 <span v-if="c.unread_count" class="bg-primary text-primary-foreground ml-auto rounded-full px-2 text-xs">{{ c.unread_count }}</span>
                             </span>
@@ -298,7 +328,9 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                         <Button variant="ghost" size="icon" class="md:hidden" aria-label="Back to chats" @click="selectedId = null"><ArrowLeft class="size-4" /></Button>
                         <div class="min-w-0">
                             <p class="truncate font-medium">{{ title(chat) }}</p>
-                            <p class="text-muted-foreground text-xs">{{ chat.phone }}</p>
+                            <p class="text-muted-foreground text-xs">
+                                <span class="mr-1 rounded px-1" :class="channelColours[chat.channel]">{{ channelName(chat.channel) }}</span>{{ chat.phone }}
+                            </p>
                         </div>
                         <Button variant="outline" size="sm" class="ml-auto xl:hidden" @click="showDetails = !showDetails">{{ showDetails ? 'Chat' : 'Lead' }}</Button>
                     </header>
@@ -344,6 +376,9 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                                 <Button type="submit" :disabled="busy || (!text.trim() && !file)">Send</Button>
                             </div>
                         </form>
+                        <p v-else-if="!chat.supports_templates" class="text-muted-foreground text-sm">
+                            The reply window has closed. You can answer when the customer writes again.
+                        </p>
                         <div v-else class="space-y-2 text-sm">
                             <p class="text-muted-foreground">More than 24 hours since the customer wrote, so only an approved template can be sent.</p>
                             <div v-if="templates?.length" class="flex flex-wrap items-center gap-2">
@@ -364,7 +399,13 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                 <div>
                     <p class="text-sm font-medium">Customer</p>
                     <a v-if="chat.customer" href="/customers" class="text-sm underline">{{ chat.customer.name }}</a>
-                    <Button v-else variant="outline" size="sm" :disabled="busy" @click="createCustomer">Create customer</Button>
+                    <div v-else class="space-y-2">
+                        <template v-if="!chat.phone">
+                            <Input v-model="linkName" placeholder="Name" aria-label="Customer name" />
+                            <Input v-model="linkPhone" type="tel" placeholder="Phone, e.g. 01712345678" aria-label="Customer phone" />
+                        </template>
+                        <Button variant="outline" size="sm" :disabled="busy" @click="createCustomer">{{ chat.phone ? 'Create customer' : 'Link customer' }}</Button>
+                    </div>
                 </div>
                 <label class="block text-sm font-medium">
                     Lead
