@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -41,7 +41,18 @@ type CarrybeeCreds = {
     webhook_secret: string;
 };
 
+type WhatsappCreds = {
+    is_enabled: boolean;
+    access_token: string;
+    phone_number_id: string;
+    business_account_id: string;
+    app_secret: string;
+    verify_token: string;
+};
+
 const props = defineProps<{
+    whatsappCloud: WhatsappCreds;
+    whatsappWebhookUrl: string;
     steadfast: SteadfastCreds;
     pathaoCourier: PathaoCreds;
     carrybee: CarrybeeCreds;
@@ -92,6 +103,23 @@ const carrybeeForm = useForm({
 
 function submitCarrybee() {
     carrybeeForm.put(route('business-settings.integrations.carrybee'));
+}
+
+const whatsappForm = useForm({ ...props.whatsappCloud });
+const whatsappFields = [
+    { key: 'access_token', label: 'Access token (system user, permanent)', secret: true },
+    { key: 'phone_number_id', label: 'Phone number ID', secret: false },
+    { key: 'business_account_id', label: 'WhatsApp Business account ID', secret: false },
+    { key: 'app_secret', label: 'App secret', secret: true },
+    { key: 'verify_token', label: 'Webhook verify token (any long random text you choose)', secret: true },
+] as const;
+
+function submitWhatsapp() {
+    whatsappForm.put(route('business-settings.integrations.whatsapp'));
+}
+
+function testWhatsapp() {
+    router.post(route('business-settings.integrations.whatsapp.test'), {}, { preserveScroll: true });
 }
 
 const carrybeeWebhookUrl = `${window.location.origin}/api/webhooks/carrybee`;
@@ -304,6 +332,42 @@ const carrybeeWebhookUrl = `${window.location.origin}/api/webhooks/carrybee`;
                         <Button @click="submitCarrybee" :disabled="carrybeeForm.processing">Save</Button>
                         <p v-if="carrybeeForm.recentlySuccessful" class="text-sm text-green-600">Saved.</p>
                         <p v-if="status === 'carrybee-updated'" class="text-sm text-green-600">Settings updated.</p>
+                    </div>
+                </div>
+
+                <!-- WhatsApp Cloud API -->
+                <div class="flex flex-col space-y-6 border-t pt-12">
+                    <Heading
+                        variant="small"
+                        title="WhatsApp Cloud API"
+                        description="Receive and reply to WhatsApp messages in the Inbox"
+                    />
+
+                    <div class="flex items-center gap-2">
+                        <Checkbox id="whatsapp_enabled" v-model="whatsappForm.is_enabled" />
+                        <Label for="whatsapp_enabled">Enabled</Label>
+                    </div>
+
+                    <div v-for="field in whatsappFields" :key="field.key" class="grid gap-2">
+                        <Label :for="`whatsapp_${field.key}`">{{ field.label }}</Label>
+                        <Input
+                            :id="`whatsapp_${field.key}`"
+                            v-model="whatsappForm[field.key]"
+                            :type="field.secret ? 'password' : 'text'"
+                            autocomplete="off"
+                        />
+                        <InputError :message="whatsappForm.errors[field.key]" />
+                    </div>
+
+                    <div class="grid gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
+                        <span class="font-medium">Webhook callback URL to enter in the Meta app</span>
+                        <code class="break-all text-xs">{{ whatsappWebhookUrl }}</code>
+                    </div>
+
+                    <div class="flex items-center gap-4">
+                        <Button @click="submitWhatsapp" :disabled="whatsappForm.processing">Save</Button>
+                        <Button variant="outline" @click="testWhatsapp">Test connection</Button>
+                        <p v-if="whatsappForm.recentlySuccessful" class="text-sm text-green-600">Saved.</p>
                     </div>
                 </div>
             </div>

@@ -23,6 +23,10 @@ Route::middleware(['auth'])->group(function () {
             ->name('business-settings.integrations.pathao-courier');
         Route::put('business-settings/integrations/carrybee', [IntegrationController::class, 'updateCarrybee'])
             ->name('business-settings.integrations.carrybee');
+        Route::put('business-settings/integrations/whatsapp', [IntegrationController::class, 'updateWhatsappCloud'])
+            ->name('business-settings.integrations.whatsapp');
+        Route::post('business-settings/integrations/whatsapp/test', [IntegrationController::class, 'testWhatsappCloud'])
+            ->name('business-settings.integrations.whatsapp.test');
     });
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');

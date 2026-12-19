@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\Integration;
+use App\Services\Inbox\WhatsAppCloud;
+use App\Services\Inbox\WhatsAppException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,7 +17,7 @@ class IntegrationController extends Controller
      * Providers manageable from this page. More can be added here later
      * (e.g. pathao_commerce) without changing the page structure.
      */
-    private const PROVIDERS = ['steadfast', 'pathao_courier', 'carrybee'];
+    private const PROVIDERS = ['steadfast', 'pathao_courier', 'carrybee', 'whatsapp_cloud'];
 
     public function index(Request $request): Response
     {
@@ -35,6 +37,10 @@ class IntegrationController extends Controller
             'carrybee' => $this->maskedCredentials($integrations->get('carrybee'), [
                 'base_url', 'client_id', 'client_secret', 'client_context', 'store_id', 'store_name', 'webhook_secret',
             ]),
+            'whatsappCloud' => $this->maskedCredentials($integrations->get('whatsapp_cloud'), [
+                'access_token', 'phone_number_id', 'business_account_id', 'app_secret', 'verify_token',
+            ]),
+            'whatsappWebhookUrl' => url('/api/webhooks/whatsapp'),
         ]);
     }
 
@@ -91,6 +97,33 @@ class IntegrationController extends Controller
         return back()->with('status', 'carrybee-updated');
     }
 
+    public function updateWhatsappCloud(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'access_token' => ['nullable', 'string', 'max:1000'],
+            'phone_number_id' => ['nullable', 'string', 'max:255'],
+            'business_account_id' => ['nullable', 'string', 'max:255'],
+            'app_secret' => ['nullable', 'string', 'max:255'],
+            'verify_token' => ['nullable', 'string', 'max:255'],
+            'is_enabled' => ['boolean'],
+        ]);
+
+        $this->save('whatsapp_cloud', 'WhatsApp Cloud API', $data);
+
+        return back()->with('status', 'whatsapp-cloud-updated');
+    }
+
+    public function testWhatsappCloud(WhatsAppCloud $whatsApp): RedirectResponse
+    {
+        try {
+            $number = $whatsApp->connect();
+        } catch (WhatsAppException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Connected to '.($number['display_phone_number'] ?? 'WhatsApp').'.');
+    }
+
     /**
      * Persist only the fields the admin actually changed, so leaving a
      * masked secret field untouched does not overwrite the stored value.
@@ -117,7 +150,7 @@ class IntegrationController extends Controller
     private function maskedCredentials(?Integration $integration, array $fields): array
     {
         $credentials = $integration?->credentials ?? [];
-        $secretFields = ['api_key', 'secret_key', 'client_secret', 'client_context', 'password', 'webhook_secret'];
+        $secretFields = ['api_key', 'secret_key', 'client_secret', 'client_context', 'password', 'webhook_secret', 'access_token', 'app_secret', 'verify_token'];
 
         $result = ['is_enabled' => (bool) $integration?->is_enabled];
 
