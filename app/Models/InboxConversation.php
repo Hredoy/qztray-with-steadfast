@@ -15,9 +15,11 @@ class InboxConversation extends Model
     protected $fillable = [
         'channel', 'external_id', 'name', 'phone', 'customer_id', 'lead_status', 'lead_note',
         'last_message_at', 'last_inbound_at', 'unread_count',
+        'followup_at', 'marketing_opt_in_at', 'marketing_opt_in_source',
     ];
 
-    protected $casts = ['last_message_at' => 'datetime', 'last_inbound_at' => 'datetime', 'unread_count' => 'integer'];
+    protected $casts = ['last_message_at' => 'datetime', 'last_inbound_at' => 'datetime', 'unread_count' => 'integer',
+        'followup_at' => 'date', 'marketing_opt_in_at' => 'datetime'];
 
     public function messages(): HasMany
     {

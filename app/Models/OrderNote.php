@@ -17,17 +17,27 @@ class OrderNote extends Model
         'paid',
         'due',
         'total',
+        'thana',
+        'district',
+        'conversation_id',
+        'is_draft',
     ];
 
     protected $casts = [
         'paid' => 'decimal:2',
         'due' => 'decimal:2',
         'total' => 'decimal:2',
+        'is_draft' => 'boolean',
     ];
 
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function conversation(): BelongsTo
+    {
+        return $this->belongsTo(InboxConversation::class, 'conversation_id');
     }
 
     public function invoice(): BelongsTo
