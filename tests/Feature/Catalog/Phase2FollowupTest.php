@@ -74,7 +74,7 @@ class Phase2FollowupTest extends TestCase
     private function pendingHat(): array
     {
         $v = ProductVariant::create(['product_id' => Product::create(['name' => 'Hat'])->id, 'stock' => 0, 'avg_cost' => 40, 'last_cost' => 40, 'cost_price' => 40]);
-        app(\App\Services\InventoryService::class)->move($v, 'adjust', 10); // ledger-seeded opening stock
+        app(\App\Services\InventoryService::class)->move($v, 'purchase', 10); // earlier purchase: manual stock would be replaced on receipt, not averaged
         $pi = \App\Models\PurchaseImport::create(['original_filename' => 'x.pdf', 'status' => 'draft']);
         $item = $pi->items()->create(['product_name' => 'Hat', 'quantity' => 10, 'unit_cost' => 50, 'total_cost' => 500]);
         \App\Models\PurchaseCost::create(['purchase_import_id' => $pi->id, 'type' => 'freight', 'amount' => 100]);
