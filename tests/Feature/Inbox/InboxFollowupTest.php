@@ -66,9 +66,9 @@ class InboxFollowupTest extends TestCase
 
     public function test_due_filter_returns_today_and_overdue_only(): void
     {
-        $this->chat('1', today()->subDay()->toDateString(), 'Overdue');
-        $this->chat('2', today()->toDateString(), 'Today');
-        $this->chat('3', today()->addDay()->toDateString(), 'Later');
+        $this->chat('1', today(InboxConversation::FOLLOWUP_TIMEZONE)->subDay()->toDateString(), 'Overdue');
+        $this->chat('2', today(InboxConversation::FOLLOWUP_TIMEZONE)->toDateString(), 'Today');
+        $this->chat('3', today(InboxConversation::FOLLOWUP_TIMEZONE)->addDay()->toDateString(), 'Later');
         $this->chat('4', null, 'None');
         $this->actingAs($this->superAdmin());
 
@@ -79,7 +79,7 @@ class InboxFollowupTest extends TestCase
 
     public function test_unknown_followup_value_is_ignored(): void
     {
-        $this->chat('1', today()->addDay()->toDateString());
+        $this->chat('1', today(InboxConversation::FOLLOWUP_TIMEZONE)->addDay()->toDateString());
         $this->chat('2', null);
         $this->actingAs($this->superAdmin());
 
@@ -91,9 +91,9 @@ class InboxFollowupTest extends TestCase
         Http::fake(['*' => Http::response(['data' => [['status' => 'ok']]])]);
         $this->device($this->superAdmin(), 'boss');
         $this->device(User::factory()->create(), 'other');
-        $this->chat('1', today()->subDay()->toDateString(), 'Overdue');
-        $this->chat('2', today()->toDateString(), 'Today');
-        $this->chat('3', today()->addDay()->toDateString(), 'Later');
+        $this->chat('1', today(InboxConversation::FOLLOWUP_TIMEZONE)->subDay()->toDateString(), 'Overdue');
+        $this->chat('2', today(InboxConversation::FOLLOWUP_TIMEZONE)->toDateString(), 'Today');
+        $this->chat('3', today(InboxConversation::FOLLOWUP_TIMEZONE)->addDay()->toDateString(), 'Later');
 
         $this->artisan('inbox:followup-reminders')->assertSuccessful();
 
@@ -106,7 +106,7 @@ class InboxFollowupTest extends TestCase
     {
         Http::fake(['*' => Http::response(['data' => [['status' => 'ok']]])]);
         $this->device($this->superAdmin(), 'boss');
-        $this->chat('8801712345678', today()->toDateString(), 'Secret Customer');
+        $this->chat('8801712345678', today(InboxConversation::FOLLOWUP_TIMEZONE)->toDateString(), 'Secret Customer');
 
         $this->artisan('inbox:followup-reminders')->assertSuccessful();
 
@@ -163,7 +163,7 @@ class InboxFollowupTest extends TestCase
     {
         Http::fake(['*' => Http::response('boom', 500)]);
         $this->device($this->superAdmin(), 'boss');
-        $this->chat('1', today()->toDateString());
+        $this->chat('1', today(InboxConversation::FOLLOWUP_TIMEZONE)->toDateString());
 
         $this->artisan('inbox:followup-reminders')->assertFailed();
 
@@ -174,7 +174,7 @@ class InboxFollowupTest extends TestCase
     {
         Http::fake();
         $this->device($this->superAdmin(), 'boss');
-        $this->chat('1', today()->addDay()->toDateString());
+        $this->chat('1', today(InboxConversation::FOLLOWUP_TIMEZONE)->addDay()->toDateString());
         $this->chat('2', null);
 
         $this->artisan('inbox:followup-reminders')->assertSuccessful();
