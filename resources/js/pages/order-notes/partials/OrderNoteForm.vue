@@ -76,6 +76,18 @@ watch(
             <div v-if="form.errors.address" class="mt-1 text-sm text-red-600">{{ form.errors.address }}</div>
         </div>
 
+        <div>
+            <label class="mb-1 block text-sm font-medium">Thana</label>
+            <input v-model="form.thana" maxlength="100" class="w-full rounded-lg border p-2" />
+            <div v-if="form.errors.thana" class="mt-1 text-sm text-red-600">{{ form.errors.thana }}</div>
+        </div>
+
+        <div>
+            <label class="mb-1 block text-sm font-medium">District</label>
+            <input v-model="form.district" maxlength="100" class="w-full rounded-lg border p-2" />
+            <div v-if="form.errors.district" class="mt-1 text-sm text-red-600">{{ form.errors.district }}</div>
+        </div>
+
         <div class="md:col-span-2">
             <label class="mb-1 block text-sm font-medium">Product List</label>
             <ProductSelect mode="sale" allow-preorder @select="addLine" />

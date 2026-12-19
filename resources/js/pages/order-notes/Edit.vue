@@ -17,6 +17,8 @@ const form = useForm({
     name: props.orderNote.name ?? "",
     phone: props.orderNote.phone ?? "",
     address: props.orderNote.address ?? "",
+    thana: props.orderNote.thana ?? "",
+    district: props.orderNote.district ?? "",
     product_list: props.orderNote.product_list ?? "",
     paid: props.orderNote.paid ?? 0,
     due: props.orderNote.due ?? 0,

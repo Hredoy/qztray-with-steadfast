@@ -49,6 +49,8 @@ class OrderNoteApiController extends Controller
                 'phone' => $data['phone'],
                 'address' => $data['address'],
                 'product_list' => $data['product_list'],
+                'thana' => $data['thana'] ?? null,
+                'district' => $data['district'] ?? null,
                 'paid' => $data['paid'],
                 'due' => $data['due'],
                 'total' => $data['paid'] + $data['due'],
@@ -74,7 +76,7 @@ class OrderNoteApiController extends Controller
 
     public function update(Request $request, OrderNote $orderNote)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, $orderNote);
 
         DB::transaction(function () use ($data, $orderNote) {
             $customer = $this->resolveCustomer($data);
@@ -85,9 +87,13 @@ class OrderNoteApiController extends Controller
                 'phone' => $data['phone'],
                 'address' => $data['address'],
                 'product_list' => $data['product_list'],
+                'thana' => $data['thana'] ?? null,
+                'district' => $data['district'] ?? null,
                 'paid' => $data['paid'],
                 'due' => $data['due'],
                 'total' => $data['paid'] + $data['due'],
+                // a draft becomes a normal order note once staff fill in the products
+                'is_draft' => $orderNote->is_draft && $data['product_list'] === '',
             ]);
 
             $customer->addresses()->firstOrCreate(['address' => $data['address']]);
@@ -119,6 +125,10 @@ class OrderNoteApiController extends Controller
             ]);
         }
 
+        if ($orderNote->is_draft && trim($orderNote->product_list) === '') {
+            return response()->json(['message' => 'Add the products to this draft before converting it to an invoice.'], 422);
+        }
+
         $invoice = DB::transaction(function () use ($orderNote, $idGenerateService) {
             $invoice = Invoice::create([
                 'customer_id' => $orderNote->customer_id,
@@ -146,17 +156,23 @@ class OrderNoteApiController extends Controller
         ]);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?OrderNote $orderNote = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'customer_id' => ['nullable', 'exists:customers,id'],
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:255'],
             'address' => ['required', 'string', 'max:255'],
-            'product_list' => ['required', 'string', 'max:5000'],
+            // only a stored draft may have no products yet (empty string is converted to null by the middleware)
+            'product_list' => [$orderNote?->is_draft ? 'nullable' : 'required', 'string', 'max:5000'],
+            'thana' => ['nullable', 'string', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100'],
             'paid' => ['required', 'numeric', 'min:0'],
             'due' => ['required', 'numeric', 'min:0'],
         ]);
+        $data['product_list'] ??= '';
+
+        return $data;
     }
 
     private function resolveCustomer(array $data): Customer

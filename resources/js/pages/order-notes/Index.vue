@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from "@inertiajs/vue3";
+import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
 import { ref, watch } from "vue";
@@ -17,6 +17,9 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: "Dashboard", href: route("dashboard") },
     { title: "Order Notes", href: route("order-notes.index") },
 ];
+
+// the chat link only makes sense for users who can open the inbox
+const canInbox = !!usePage().props.inbox;
 
 const q = ref(props.filters.q ?? "");
 
@@ -57,7 +60,11 @@ function destroyOrderNote(id: number) {
                     <tbody>
                         <tr v-for="row in orderNotes.data" :key="row.id" class="border-b">
                             <td class="p-3">{{ row.id }}</td>
-                            <td class="p-3">{{ row.name }}</td>
+                            <td class="p-3">
+                                {{ row.name }}
+                                <span v-if="row.is_draft" class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">Draft</span>
+                                <Link v-if="row.is_draft && row.conversation_id && canInbox" href="/inbox" class="ml-1 text-xs underline">Chat</Link>
+                            </td>
                             <td class="p-3">{{ row.phone }}</td>
                             <td class="p-3">{{ row.address }}</td>
                             <td class="p-3">{{ Number(row.paid).toFixed(2) }}</td>
