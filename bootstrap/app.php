@@ -36,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('invoices:sync-delivery-status')
             ->daily()
             ->withoutOverlapping();
+        $schedule->command('inbox:followup-reminders')->dailyAt('09:00')->timezone(\App\Models\InboxConversation::FOLLOWUP_TIMEZONE)->withoutOverlapping();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

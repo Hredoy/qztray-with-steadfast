@@ -27,6 +27,10 @@ Route::middleware(['auth'])->group(function () {
             ->name('business-settings.integrations.whatsapp');
         Route::post('business-settings/integrations/whatsapp/test', [IntegrationController::class, 'testWhatsappCloud'])
             ->name('business-settings.integrations.whatsapp.test');
+        Route::put('business-settings/integrations/meta', [IntegrationController::class, 'updateMetaPages'])
+            ->name('business-settings.integrations.meta');
+        Route::post('business-settings/integrations/meta/test', [IntegrationController::class, 'testMetaPages'])
+            ->name('business-settings.integrations.meta.test');
     });
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');

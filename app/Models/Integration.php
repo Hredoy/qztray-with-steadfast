@@ -18,6 +18,13 @@ class Integration extends Model
         'is_enabled',
     ];
 
+    protected static function booted(): void
+    {
+        $forget = fn () => app('request')->attributes->remove(\App\Services\Inbox\Channels\ChannelRegistry::MEMO);
+        static::saved($forget);
+        static::deleted($forget);
+    }
+
     protected $casts = [
         'credentials' => 'encrypted:array',
         'is_enabled' => 'boolean',

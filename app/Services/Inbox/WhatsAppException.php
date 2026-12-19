@@ -2,4 +2,4 @@
 
 namespace App\Services\Inbox;
 
-class WhatsAppException extends \RuntimeException {}
+class WhatsAppException extends ChannelException {}

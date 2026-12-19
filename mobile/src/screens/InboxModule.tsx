@@ -12,6 +12,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -25,6 +26,8 @@ import { useToast } from '../Toast'
 
 type Conversation = {
   id: number
+  channel: string
+  supports_templates: boolean
   name: string | null
   phone: string | null
   unread_count: number
@@ -32,6 +35,9 @@ type Conversation = {
   window_open: boolean
   lead_status: string | null
   lead_note: string | null
+  followup_at: string | null
+  marketing_opt_in: boolean
+  marketing_opt_in_source: string | null
   customer: { id: number; name: string } | null
   preview: string
 }
@@ -51,6 +57,11 @@ type Attachment = { uri: string; name: string; type: string }
 
 const POLL_MS = 5000
 const LEAD_STATUSES = ['new', 'interested', 'won', 'lost']
+
+// Local date as Y-m-d, compared as text with the server's Y-m-d.
+const isDue = (c: Conversation) => !!c.followup_at && c.followup_at <= new Date().toLocaleDateString('en-CA')
+const CHANNEL_NAMES: Record<string, string> = { whatsapp: 'WhatsApp', messenger: 'Messenger', instagram: 'Instagram' }
+const channelName = (key: string) => CHANNEL_NAMES[key] ?? key
 const TICKS: Record<string, string> = { sending: 'Sending…', sent: '✓', delivered: '✓✓', read: '✓✓ Read', failed: 'Failed' }
 const EXTENSIONS: Record<string, string> = { image: '.jpg', audio: '.ogg', video: '.mp4' }
 const FILE_TYPES = [
@@ -64,6 +75,8 @@ const FILE_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]
 
+// Same rule as the server: only non-WhatsApp chats without a number ask for one.
+const needsPhone = (c: Conversation | null) => !!c && c.channel !== 'whatsapp' && !c.phone
 const title = (c: Conversation) => c.name || c.phone || 'Unknown'
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '')
 const reason = (error: unknown) => (error instanceof Error ? error.message : 'Try again.')
@@ -139,18 +152,22 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
   const [page, setPage] = useState(1)
   const [lastPage, setLastPage] = useState(1)
   const [unread, setUnread] = useState(false)
+  const [due, setDue] = useState(false)
   const [lead, setLead] = useState('')
   const [search, setSearch] = useState('')
+  const [channel, setChannel] = useState('')
+  // Channels seen so far: the filter row stays once one is chosen and the list narrows.
+  const [seenChannels, setSeenChannels] = useState<string[]>([])
 
   const fetchPage = useCallback(
     (number: number) => {
-      const query = [`page=${number}`, unread && 'unread=1', lead && `lead_status=${lead}`, search && `search=${encodeURIComponent(search)}`]
+      const query = [`page=${number}`, unread && 'unread=1', due && 'followup=due', lead && `lead_status=${lead}`, search && `search=${encodeURIComponent(search)}`, channel && `channel=${channel}`]
         .filter(Boolean)
         .join('&')
 
       return apiRequest<{ data: Conversation[]; last_page: number }>(`/inbox/conversations?${query}`, { token })
     },
-    [token, unread, lead, search],
+    [token, unread, due, lead, search, channel],
   )
 
   useEffect(() => {
@@ -163,6 +180,10 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
     useCallback(async () => {
       const result = await fetchPage(1)
       setFirst(result.data)
+      setSeenChannels((current) => {
+        const added = result.data.map((c) => c.channel).filter((k, i, all) => !current.includes(k) && all.indexOf(k) === i)
+        return added.length ? [...current, ...added] : current
+      })
       setLastPage(result.last_page)
     }, [fetchPage]),
   )
@@ -188,10 +209,19 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
       <Input label="Search" value={search} onChangeText={setSearch} placeholder="Name or number" />
       <ScrollView horizontal style={styles.chips} contentContainerStyle={styles.chipsRow} showsHorizontalScrollIndicator={false}>
         <Chip label="Unread" active={unread} onPress={() => setUnread(!unread)} />
+        <Chip label="Due" active={due} onPress={() => setDue(!due)} />
         {LEAD_STATUSES.map((status) => (
           <Chip key={status} label={status} active={lead === status} onPress={() => setLead(lead === status ? '' : status)} />
         ))}
       </ScrollView>
+      {seenChannels.length > 1 && (
+        <ScrollView horizontal style={styles.chips} contentContainerStyle={styles.chipsRow} showsHorizontalScrollIndicator={false}>
+          <Chip label="All channels" active={!channel} onPress={() => setChannel('')} />
+          {seenChannels.map((key) => (
+            <Chip key={key} label={channelName(key)} active={channel === key} onPress={() => setChannel(channel === key ? '' : key)} />
+          ))}
+        </ScrollView>
+      )}
       {offline && <Text style={styles.error}>Not updating. Check the connection.</Text>}
       <FlatList
         data={chats}
@@ -202,7 +232,9 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
           <Pressable style={styles.row} onPress={() => onOpen(item.id)}>
             <View style={styles.rowTop}>
               <Text style={styles.name} numberOfLines={1}>{title(item)}</Text>
+              <Text style={styles.badge}>{channelName(item.channel)}</Text>
               {item.lead_status && <Text style={styles.badge}>{item.lead_status}</Text>}
+              {isDue(item) && <Text style={styles.due}>Due</Text>}
               {item.unread_count > 0 && <Text style={styles.unread}>{item.unread_count}</Text>}
             </View>
             <Text style={styles.muted} numberOfLines={1}>{item.preview}</Text>
@@ -228,6 +260,9 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
   const [showDetails, setShowDetails] = useState(false)
   const [leadStatus, setLeadStatus] = useState('')
   const [leadNote, setLeadNote] = useState('')
+  const [followupAt, setFollowupAt] = useState('')
+  const [linkName, setLinkName] = useState('')
+  const [linkPhone, setLinkPhone] = useState('')
   const loaded = useRef(false)
 
   const merge = useCallback((incoming: Message[]) => {
@@ -251,6 +286,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
       if (!loaded.current) {
         setLeadStatus(result.conversation.lead_status ?? '')
         setLeadNote(result.conversation.lead_note ?? '')
+        setFollowupAt(result.conversation.followup_at ?? '')
         loaded.current = true
       }
       merge(result.messages)
@@ -261,11 +297,11 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
   const offline = usePolling(useCallback(() => load(), [load]))
 
   useEffect(() => {
-    if (chat?.window_open !== false || templates) return
+    if (chat?.window_open !== false || templates || !chat.supports_templates) return
     apiRequest<{ data: Template[] }>('/inbox/templates', { token })
       .then((result) => setTemplates(result.data))
       .catch((error) => toast.error('Templates not loaded', reason(error)))
-  }, [chat?.window_open])
+  }, [chat?.window_open, chat?.supports_templates])
 
   /** One action at a time; typed text stays when it fails. */
   const act = async (failure: string, run: () => Promise<void>) => {
@@ -307,15 +343,27 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
       const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/lead`, {
         method: 'PUT',
         token,
-        body: { lead_status: leadStatus || null, lead_note: leadNote || null },
+        body: { lead_status: leadStatus || null, lead_note: leadNote || null, followup_at: followupAt || null },
       })
       setChat(result.conversation)
       toast.success('Lead saved', '')
     })
 
+  const setMarketing = (optIn: boolean) =>
+    act('Not saved', async () => {
+      const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/marketing`, {
+        method: 'PUT',
+        token,
+        body: { opt_in: optIn },
+      })
+      setChat(result.conversation)
+    })
+
   const createCustomer = () =>
     act('Customer not created', async () => {
-      const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/customer`, { method: 'POST', token })
+      // Chats without a number (Messenger, Instagram) need one typed in.
+      const body = !needsPhone(chat) ? undefined : { name: linkName || chat?.name || '', phone: linkPhone }
+      const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/customer`, { method: 'POST', token, body })
       setChat(result.conversation)
     })
 
@@ -372,7 +420,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>{chat ? title(chat) : 'Loading…'}</Text>
-          <Text style={styles.small}>{offline ? 'Not updating. Check the connection.' : chat?.phone}</Text>
+          <Text style={styles.small}>{offline ? 'Not updating. Check the connection.' : [chat && channelName(chat.channel), chat?.phone].filter(Boolean).join(' · ')}</Text>
         </View>
         <Chip label="Lead" active={showDetails} onPress={() => setShowDetails(!showDetails)} />
       </View>
@@ -381,15 +429,36 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
         <ScrollView contentContainerStyle={styles.details} keyboardShouldPersistTaps="handled">
           {chat.customer
             ? <Text style={styles.body}>Customer: {chat.customer.name}</Text>
-            : <Button label="Create customer" variant="secondary" disabled={busy} onPress={createCustomer} />}
+            : (
+              <>
+                {needsPhone(chat) && (
+                  <>
+                    <Input label="Name" value={linkName} onChangeText={setLinkName} placeholder={chat.name ?? ''} />
+                    <Input label="Phone" value={linkPhone} onChangeText={setLinkPhone} placeholder="01712345678" keyboardType="phone-pad" />
+                  </>
+                )}
+                <Button label={needsPhone(chat) ? 'Link customer' : 'Create customer'} variant="secondary" disabled={busy} onPress={createCustomer} />
+              </>
+            )}
           <View style={styles.wrap}>
             <Chip label="Not a lead" active={!leadStatus} onPress={() => setLeadStatus('')} />
             {LEAD_STATUSES.map((status) => (
               <Chip key={status} label={status} active={leadStatus === status} onPress={() => setLeadStatus(status)} />
             ))}
           </View>
+          <Input label="Follow-up date (YYYY-MM-DD)" value={followupAt} onChangeText={setFollowupAt} placeholder="2026-12-25" keyboardType="numbers-and-punctuation" />
           <Input label="Note" value={leadNote} onChangeText={setLeadNote} multiline />
           <Button label="Save lead" disabled={busy} onPress={saveLead} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text>Customer agreed to receive offers</Text>
+              {chat.marketing_opt_in && (
+                <Text style={styles.muted}>{chat.marketing_opt_in_source === 'delivery_form' ? 'via delivery form' : 'recorded by staff'}</Text>
+              )}
+              <Text style={styles.muted}>Recording only. Nothing is sent automatically.</Text>
+            </View>
+            <Switch value={chat.marketing_opt_in} disabled={busy} onValueChange={setMarketing} />
+          </View>
         </ScrollView>
       ) : (
         <>
@@ -428,7 +497,11 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
             </View>
           )}
 
-          {chat && !chat.window_open && (
+          {chat && !chat.window_open && !chat.supports_templates && (
+            <Text style={styles.muted}>The reply window has closed. You can answer when the customer writes again.</Text>
+          )}
+
+          {chat && !chat.window_open && chat.supports_templates && (
             <ScrollView style={styles.templates}>
               <Text style={styles.muted}>More than 24 hours since the customer wrote, so only an approved template can be sent.</Text>
               {templates?.length === 0 && <Text style={styles.muted}>No approved templates without variables.</Text>}
@@ -461,6 +534,7 @@ function createStyles(colors: ThemeColors) {
     row: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 2 },
     rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     name: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: colors.textStrong },
+    due: { fontSize: 12, color: colors.danger, fontWeight: '700' },
     badge: { fontSize: 12, color: colors.textMuted, textTransform: 'capitalize' },
     unread: { marginLeft: 'auto', backgroundColor: colors.brand, color: colors.onBrand, borderRadius: 999, paddingHorizontal: 8, fontWeight: '700' },
     body: { color: colors.text, fontSize: 15 },

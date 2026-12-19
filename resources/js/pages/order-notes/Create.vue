@@ -17,6 +17,8 @@ const form = useForm({
     name: "",
     phone: "",
     address: "",
+    thana: "",
+    district: "",
     product_list: "",
     paid: 0,
     due: 0,

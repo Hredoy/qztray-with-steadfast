@@ -39,7 +39,7 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        $inbox = (bool) $request->user()?->can('inbox.use') && Integration::isEnabled('whatsapp_cloud');
+        $inbox = (bool) $request->user()?->can('inbox.use') && app(\App\Services\Inbox\Channels\ChannelRegistry::class)->connected() !== [];
 
         return [
             ...parent::share($request),

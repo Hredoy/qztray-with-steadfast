@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router } from "@inertiajs/vue3";
+import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import AppLayout from "@/layouts/AppLayout.vue";
 import type { BreadcrumbItem } from "@/types";
 
 const props = defineProps<{ orderNote: any }>();
+
+// the chat link only makes sense for users who can open the inbox
+const canInbox = !!usePage().props.inbox;
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: "Dashboard", href: route("dashboard") },
@@ -26,7 +29,11 @@ function destroyOrderNote() {
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="space-y-4 p-4">
             <div class="flex items-center justify-between">
-                <h2 class="text-lg font-semibold">Order Note #{{ orderNote.id }}</h2>
+                <h2 class="text-lg font-semibold">
+                    Order Note #{{ orderNote.id }}
+                    <span v-if="orderNote.is_draft" class="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-normal text-amber-800">Draft</span>
+                    <Link v-if="orderNote.is_draft && orderNote.conversation_id && canInbox" href="/inbox" class="ml-2 text-sm font-normal underline">Open chat</Link>
+                </h2>
                 <div class="flex gap-3">
                     <button v-if="!orderNote.invoice_id" class="rounded-lg bg-black px-4 py-2 text-white" @click="convertToInvoice">
                         Convert to Invoice
@@ -48,6 +55,8 @@ function destroyOrderNote() {
                     <div><span class="font-medium">Phone:</span> {{ orderNote.phone }}</div>
                     <div><span class="font-medium">Name:</span> {{ orderNote.name }}</div>
                     <div><span class="font-medium">Address:</span> {{ orderNote.address }}</div>
+                    <div><span class="font-medium">Thana:</span> {{ orderNote.thana || '-' }}</div>
+                    <div><span class="font-medium">District:</span> {{ orderNote.district || '-' }}</div>
                     <div><span class="font-medium">Paid:</span> {{ Number(orderNote.paid).toFixed(2) }}</div>
                     <div><span class="font-medium">Due:</span> {{ Number(orderNote.due).toFixed(2) }}</div>
                     <div><span class="font-medium">Total:</span> {{ Number(orderNote.total).toFixed(2) }}</div>

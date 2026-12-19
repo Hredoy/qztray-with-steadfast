@@ -50,9 +50,20 @@ type WhatsappCreds = {
     verify_token: string;
 };
 
+type MetaCreds = {
+    is_enabled: boolean;
+    page_access_token: string;
+    page_id: string;
+    instagram_account_id: string;
+    app_secret: string;
+    verify_token: string;
+};
+
 const props = defineProps<{
     whatsappCloud: WhatsappCreds;
     whatsappWebhookUrl: string;
+    metaPages: MetaCreds;
+    metaWebhookUrl: string;
     steadfast: SteadfastCreds;
     pathaoCourier: PathaoCreds;
     carrybee: CarrybeeCreds;
@@ -120,6 +131,23 @@ function submitWhatsapp() {
 
 function testWhatsapp() {
     router.post(route('business-settings.integrations.whatsapp.test'), {}, { preserveScroll: true });
+}
+
+const metaForm = useForm({ ...props.metaPages });
+const metaFields = [
+    { key: 'page_access_token', label: 'Page access token (long-lived)', secret: true },
+    { key: 'page_id', label: 'Facebook Page ID', secret: false },
+    { key: 'instagram_account_id', label: 'Instagram account ID (optional, turns on Instagram messages)', secret: false },
+    { key: 'app_secret', label: 'App secret', secret: true },
+    { key: 'verify_token', label: 'Webhook verify token (any long random text you choose)', secret: true },
+] as const;
+
+function submitMeta() {
+    metaForm.put(route('business-settings.integrations.meta'));
+}
+
+function testMeta() {
+    router.post(route('business-settings.integrations.meta.test'), {}, { preserveScroll: true });
 }
 
 const carrybeeWebhookUrl = `${window.location.origin}/api/webhooks/carrybee`;
@@ -368,6 +396,42 @@ const carrybeeWebhookUrl = `${window.location.origin}/api/webhooks/carrybee`;
                         <Button @click="submitWhatsapp" :disabled="whatsappForm.processing">Save</Button>
                         <Button variant="outline" @click="testWhatsapp">Test connection</Button>
                         <p v-if="whatsappForm.recentlySuccessful" class="text-sm text-green-600">Saved.</p>
+                    </div>
+                </div>
+
+                <!-- Facebook & Instagram -->
+                <div class="flex flex-col space-y-6 border-t pt-12">
+                    <Heading
+                        variant="small"
+                        title="Facebook & Instagram"
+                        description="Receive and reply to Messenger and Instagram messages in the Inbox"
+                    />
+
+                    <div class="flex items-center gap-2">
+                        <Checkbox id="meta_enabled" v-model="metaForm.is_enabled" />
+                        <Label for="meta_enabled">Enabled</Label>
+                    </div>
+
+                    <div v-for="field in metaFields" :key="field.key" class="grid gap-2">
+                        <Label :for="`meta_${field.key}`">{{ field.label }}</Label>
+                        <Input
+                            :id="`meta_${field.key}`"
+                            v-model="metaForm[field.key]"
+                            :type="field.secret ? 'password' : 'text'"
+                            autocomplete="off"
+                        />
+                        <InputError :message="metaForm.errors[field.key]" />
+                    </div>
+
+                    <div class="grid gap-2 rounded-lg border bg-muted/40 p-3 text-sm">
+                        <span class="font-medium">Webhook callback URL to enter in the Meta app</span>
+                        <code class="break-all text-xs">{{ metaWebhookUrl }}</code>
+                    </div>
+
+                    <div class="flex items-center gap-4">
+                        <Button @click="submitMeta" :disabled="metaForm.processing">Save</Button>
+                        <Button variant="outline" @click="testMeta">Test connection</Button>
+                        <p v-if="metaForm.recentlySuccessful" class="text-sm text-green-600">Saved.</p>
                     </div>
                 </div>
             </div>

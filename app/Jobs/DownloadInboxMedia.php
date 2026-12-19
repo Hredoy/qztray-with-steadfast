@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\InboxMessage;
-use App\Services\Inbox\WhatsAppCloud;
+use App\Services\Inbox\Channels\ChannelRegistry;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\File;
@@ -23,7 +23,7 @@ class DownloadInboxMedia implements ShouldQueue
 
     public function __construct(public int $messageId) {}
 
-    public function handle(WhatsAppCloud $whatsApp): void
+    public function handle(ChannelRegistry $channels): void
     {
         $message = InboxMessage::find($this->messageId);
         if (! $message?->media_id || $message->media_path) {
@@ -32,7 +32,7 @@ class DownloadInboxMedia implements ShouldQueue
 
         $temp = tempnam(sys_get_temp_dir(), 'inbox');
         try {
-            $mime = $whatsApp->downloadMedia($message->media_id, $temp);
+            $mime = $channels->for($message->conversation->channel)->downloadMedia($message, $temp);
             // The queue worker runs as root and Apache does not: its own folder, readable by others.
             $path = Storage::disk('local')->putFileAs('inbox-in', new File($temp), (string) $message->id, ['directory_visibility' => 'public']);
             if (! $path) {

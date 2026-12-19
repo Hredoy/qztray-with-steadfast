@@ -30,13 +30,18 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard'])->name('customer-dashboard');
 Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/d/{token}', [\App\Http\Controllers\PublicDeliveryController::class, 'show']);
+    Route::post('/d/{token}', [\App\Http\Controllers\PublicDeliveryController::class, 'store']);
+});
+
 Route::get('/i/{invoice}/pdf', [InvoiceController::class, 'publicPdf'])
     ->middleware('signed')->name('invoices.public.pdf');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
     Route::get('inbox', function () {
-        abort_unless(\App\Models\Integration::isEnabled('whatsapp_cloud'), 404);
+        abort_unless(app(\App\Services\Inbox\Channels\ChannelRegistry::class)->connected() !== [], 404);
 
         return \Inertia\Inertia::render('inbox/Index');
     })->middleware('can:inbox.use')->name('inbox.index');
