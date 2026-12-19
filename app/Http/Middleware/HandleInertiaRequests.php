@@ -49,7 +49,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'locale' => app()->getLocale(),
             'availableLocales' => ['en' => 'English', 'bn' => 'বাংলা'],
-            'flags' => [...Feature::all(), 'inbox' => $inbox],
+            'flags' => Feature::all(),
+            'inbox' => $inbox,
             'inboxUnread' => fn () => $inbox ? InboxConversation::where('unread_count', '>', 0)->count() : 0,
             'can' => [
                 'prices_view' => (bool) $request->user()?->can('prices.view'),

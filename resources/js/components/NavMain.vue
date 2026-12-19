@@ -24,7 +24,8 @@ import { visibleNavGroups } from '@/navigation/nav';
 const { t } = useI18n();
 const { isCurrentUrl } = useCurrentUrl();
 const page = usePage();
-const groups = computed(() => visibleNavGroups(page.props.flags));
+// The inbox is not an env flag: it appears once a channel is connected and the user may use it.
+const groups = computed(() => visibleNavGroups({ ...page.props.flags, inbox: page.props.inbox === true }));
 const unread = computed(() => Number(page.props.inboxUnread ?? 0));
 </script>
 

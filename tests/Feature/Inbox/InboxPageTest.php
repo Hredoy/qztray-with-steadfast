@@ -25,7 +25,7 @@ class InboxPageTest extends TestCase
 
         $this->actingAs($this->superAdmin())->get('/inbox')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
             ->component('inbox/Index')
-            ->where('flags.inbox', true)
+            ->where('inbox', true)
             ->where('inboxUnread', 1));
     }
 
@@ -33,7 +33,7 @@ class InboxPageTest extends TestCase
     {
         $this->actingAs($this->superAdmin());
         $this->get('/inbox')->assertNotFound();
-        $this->get('/business-settings/integrations')->assertInertia(fn (AssertableInertia $p) => $p->where('flags.inbox', false));
+        $this->get('/business-settings/integrations')->assertInertia(fn (AssertableInertia $p) => $p->where('inbox', false));
     }
 
     public function test_hidden_without_permission(): void
@@ -41,6 +41,6 @@ class InboxPageTest extends TestCase
         $this->connect();
         $this->actingAs(User::factory()->create());
         $this->get('/inbox')->assertForbidden();
-        $this->get('/settings/profile')->assertInertia(fn (AssertableInertia $p) => $p->where('flags.inbox', false)->where('inboxUnread', 0));
+        $this->get('/settings/profile')->assertInertia(fn (AssertableInertia $p) => $p->where('inbox', false)->where('inboxUnread', 0));
     }
 }
