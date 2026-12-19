@@ -25,6 +25,8 @@ Route::post('/webhooks/carrybee', [CarrybeeWebhookController::class, 'handle'])-
 // Public: Meta verifies with our token, then signs every delivery with the app secret.
 Route::get('/webhooks/whatsapp', [\App\Http\Controllers\API\WhatsAppWebhookController::class, 'verify']);
 Route::post('/webhooks/whatsapp', [\App\Http\Controllers\API\WhatsAppWebhookController::class, 'handle'])->name('webhooks.whatsapp');
+Route::get('/webhooks/meta', [\App\Http\Controllers\API\MetaWebhookController::class, 'verify']);
+Route::post('/webhooks/meta', [\App\Http\Controllers\API\MetaWebhookController::class, 'handle'])->name('webhooks.meta');
 
 Route::prefix('mobile')->name('mobile.')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login']);
