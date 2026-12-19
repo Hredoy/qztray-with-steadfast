@@ -19,7 +19,6 @@ return new class extends Migration
             $t->string('district')->nullable();
             $t->foreignId('conversation_id')->nullable()->constrained('inbox_conversations')->nullOnDelete();
             $t->boolean('is_draft')->default(false);
-            $t->text('product_list')->default('')->change();
         });
 
         Schema::create('delivery_requests', function (Blueprint $t) {
@@ -40,7 +39,6 @@ return new class extends Migration
         Schema::table('order_notes', function (Blueprint $t) {
             $t->dropConstrainedForeignId('conversation_id');
             $t->dropColumn(['thana', 'district', 'is_draft']);
-            $t->text('product_list')->change(); // default '' is not removed on rollback
         });
 
         Schema::table('inbox_conversations', function (Blueprint $t) {

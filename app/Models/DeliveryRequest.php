@@ -9,6 +9,8 @@ class DeliveryRequest extends Model
 {
     protected $fillable = ['conversation_id', 'token_hash', 'expires_at', 'used_at', 'created_by'];
 
+    protected $hidden = ['token_hash'];
+
     protected $casts = ['expires_at' => 'datetime', 'used_at' => 'datetime'];
 
     public function conversation(): BelongsTo
