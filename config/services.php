@@ -73,6 +73,11 @@ return [
         'graph_url' => env('WHATSAPP_GRAPH_URL', 'https://graph.facebook.com/v23.0'),
     ],
 
+    'meta' => [
+        // Messenger and Instagram; keep in step with the version shown in the Meta app dashboard.
+        'graph_url' => env('META_GRAPH_URL', 'https://graph.facebook.com/v23.0'),
+    ],
+
     'movedrop' => [
         'base_url' => env('MOVEDROP_BASE_URL'),
         'api_token' => env('MOVEDROP_API_TOKEN'),
