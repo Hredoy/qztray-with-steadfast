@@ -31,7 +31,7 @@ class WhatsAppCloud
     public function sendMedia(string $to, string $type, string $path, string $mime, string $name, ?string $caption): string
     {
         $mediaId = $this->call(fn ($http) => $http
-            ->attach('file', file_get_contents($path), $name, ['Content-Type' => $mime])
+            ->attach('file', fopen($path, 'r'), $name, ['Content-Type' => $mime])
             ->post($this->setting('phone_number_id').'/media', ['messaging_product' => 'whatsapp', 'type' => $mime]))->json('id');
 
         return $this->send($to, $type, array_filter([

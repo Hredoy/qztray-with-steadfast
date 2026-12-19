@@ -36,6 +36,8 @@ return new class extends Migration
             $table->string('media_path')->nullable();
             $table->string('media_mime', 100)->nullable();
             $table->string('media_name')->nullable();
+            $table->string('template_name')->nullable();
+            $table->string('template_language', 20)->nullable();
             $table->string('status', 20);
             $table->string('error', 500)->nullable();
             $table->foreignId('sent_by')->nullable()->constrained('users')->nullOnDelete();

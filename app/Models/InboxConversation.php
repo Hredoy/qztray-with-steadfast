@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class InboxConversation extends Model
 {
@@ -20,6 +21,11 @@ class InboxConversation extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(InboxMessage::class, 'conversation_id');
+    }
+
+    public function latestMessage(): HasOne
+    {
+        return $this->hasOne(InboxMessage::class, 'conversation_id')->latestOfMany();
     }
 
     public function customer(): BelongsTo

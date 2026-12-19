@@ -38,6 +38,7 @@ Route::get('/i/{invoice}/pdf', [InvoiceController::class, 'publicPdf'])
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
+    Route::middleware('can:inbox.use')->prefix('inbox/data')->group(base_path('routes/inbox.php'));
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Component gallery: local development only.

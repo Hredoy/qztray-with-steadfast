@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\InboxConversation;
+use App\Models\InboxMessage;
+use App\Services\Inbox\WhatsAppCloud;
+use App\Services\Inbox\WhatsAppException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/** JSON behind both inboxes: the web page and the mobile app. */
+class InboxController extends Controller
+{
+    public function __construct(private WhatsAppCloud $whatsApp) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search'));
+
+        $page = InboxConversation::query()
+            ->with(['customer', 'latestMessage'])
+            ->when($request->boolean('unread'), fn ($q) => $q->where('unread_count', '>', 0))
+            ->when($request->query('lead_status'), fn ($q, $status) => $q->where('lead_status', $status))
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', "%$search%")->orWhere('phone', 'like', "%$search%")))
+            ->orderByDesc('last_message_at')->orderByDesc('id')
+            ->paginate(30)
+            ->through(fn ($c) => $this->conversation($c));
+
+        return response()->json($page);
+    }
+
+    public function show(Request $request, InboxConversation $conversation): JsonResponse
+    {
+        $messages = $conversation->messages()
+            ->when($request->integer('before'), fn ($q, $before) => $q->where('id', '<', $before))
+            ->orderByDesc('id')->limit(50)->get()->reverse()->values();
+
+        if ($conversation->unread_count) {
+            $conversation->update(['unread_count' => 0]);
+        }
+
+        return response()->json([
+            'conversation' => $this->conversation($conversation),
+            'messages' => $messages->map(fn ($m) => $this->message($m)),
+        ]);
+    }
+
+    public function store(Request $request, InboxConversation $conversation): JsonResponse
+    {
+        $file = $request->file('file');
+        $isImage = $file && in_array(strtolower($file->getClientOriginalExtension()), ['jpg', 'jpeg', 'png'], true);
+        $data = $request->validate([
+            'text' => ['required_without:file', 'nullable', 'string', 'max:4096'],
+            'file' => $isImage ? ['file', 'mimes:jpg,jpeg,png', 'max:5120'] : ['nullable', 'file', 'mimes:pdf,doc,docx,xls,xlsx,txt', 'max:16384'],
+        ]);
+        abort_unless($conversation->windowOpen(), 422, 'More than 24 hours since the customer wrote. Send a template instead.');
+
+        $message = $this->outgoing($request, $conversation, [
+            'type' => $file ? ($isImage ? 'image' : 'document') : 'text',
+            'body' => $data['text'] ?? null,
+            'media_mime' => $file?->getMimeType(),
+            'media_name' => $file ? Str::limit($file->getClientOriginalName(), 200, '') : null,
+        ]);
+        if ($file) {
+            $path = $file->storeAs("inbox/{$conversation->id}", (string) $message->id, 'local');
+            abort_unless($path, 500, 'Could not save the file.');
+            $message->update(['media_path' => $path]);
+        }
+
+        return response()->json(['message' => $this->message($this->deliver($message))], 201);
+    }
+
+    public function template(Request $request, InboxConversation $conversation): JsonResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string'], 'language' => ['required', 'string', 'max:20']]);
+        $template = collect($this->approvedTemplates())->first(fn ($t) => $t['name'] === $data['name'] && $t['language'] === $data['language']);
+        abort_unless($template, 422, 'That template is not available.');
+
+        $message = $this->outgoing($request, $conversation, [
+            'type' => 'template',
+            'body' => $template['body'],
+            'template_name' => $template['name'],
+            'template_language' => $template['language'],
+        ]);
+
+        return response()->json(['message' => $this->message($this->deliver($message))], 201);
+    }
+
+    public function templates(): JsonResponse
+    {
+        return response()->json(['data' => $this->approvedTemplates()]);
+    }
+
+    public function retry(InboxMessage $message): JsonResponse
+    {
+        abort_unless($message->type === 'template' || $message->conversation->windowOpen(), 422, 'More than 24 hours since the customer wrote. Send a template instead.');
+
+        // Claim atomically so a double tap sends once.
+        $claimed = InboxMessage::whereKey($message->id)->where('direction', 'out')->where('status', 'failed')->update(['status' => 'sending', 'error' => null]);
+        abort_unless($claimed, 422, 'Only a failed message can be sent again.');
+
+        return response()->json(['message' => $this->message($this->deliver($message->fresh()))]);
+    }
+
+    public function media(InboxMessage $message)
+    {
+        $disk = Storage::disk('local');
+        abort_unless($message->media_path && $disk->exists($message->media_path), 404);
+
+        // Customers choose these files: only types a browser cannot run script from are shown in place.
+        $mime = (string) $message->media_mime;
+        $inline = in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true)
+            || str_starts_with($mime, 'audio/') || str_starts_with($mime, 'video/');
+
+        return $disk->response(
+            $message->media_path,
+            str_replace(['/', '\\', '%'], '-', $message->media_name ?: 'file-'.$message->id),
+            ['Content-Type' => $inline ? $mime : 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff'],
+            $inline ? 'inline' : 'attachment',
+        );
+    }
+
+    private function approvedTemplates(): array
+    {
+        try {
+            return $this->whatsApp->templates();
+        } catch (WhatsAppException $e) {
+            abort(422, $e->getMessage());
+        }
+    }
+
+    private function outgoing(Request $request, InboxConversation $conversation, array $attributes): InboxMessage
+    {
+        $message = $conversation->messages()->create($attributes + [
+            'direction' => 'out', 'status' => 'sending', 'sent_by' => $request->user()->id, 'sent_at' => now(),
+        ]);
+        $conversation->update(['last_message_at' => now()]);
+
+        return $message;
+    }
+
+    /** The row exists as "sending" before Meta is called, so nothing is lost or shown as sent when it was not. */
+    private function deliver(InboxMessage $message): InboxMessage
+    {
+        $to = $message->conversation->external_id;
+
+        try {
+            $id = match ($message->type) {
+                'text' => $this->whatsApp->sendText($to, $message->body),
+                'template' => $this->whatsApp->sendTemplate($to, $message->template_name, $message->template_language),
+                default => $this->whatsApp->sendMedia($to, $message->type, Storage::disk('local')->path($message->media_path), $message->media_mime, $message->media_name, $message->body),
+            };
+            $message->update(['external_id' => $id, 'status' => 'sent']);
+        } catch (\Throwable $e) {
+            if (! $e instanceof WhatsAppException) {
+                report($e);
+            }
+            $message->update(['status' => 'failed', 'error' => mb_substr($e instanceof WhatsAppException ? $e->getMessage() : 'Could not send.', 0, 500)]);
+        }
+
+        return $message;
+    }
+
+    private function conversation(InboxConversation $c): array
+    {
+        $last = $c->latestMessage;
+
+        return [
+            'id' => $c->id,
+            'name' => $c->name,
+            'phone' => $c->phone,
+            'unread_count' => $c->unread_count,
+            'last_message_at' => $c->last_message_at?->toISOString(),
+            'window_open' => $c->windowOpen(),
+            'lead_status' => $c->lead_status,
+            'lead_note' => $c->lead_note,
+            'customer' => $c->customer ? ['id' => $c->customer->id, 'name' => $c->customer->name] : null,
+            'preview' => $last ? Str::limit($last->body ?? '['.$last->type.']', 80) : '',
+        ];
+    }
+
+    private function message(InboxMessage $m): array
+    {
+        return [
+            'id' => $m->id,
+            'direction' => $m->direction,
+            'type' => $m->type,
+            'body' => $m->body,
+            'status' => $m->status,
+            'error' => $m->error,
+            'has_media' => (bool) $m->media_path,
+            'media_name' => $m->media_name,
+            'sent_at' => $m->sent_at?->toISOString(),
+        ];
+    }
+}

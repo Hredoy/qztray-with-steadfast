@@ -9,7 +9,7 @@ class InboxMessage extends Model
 {
     protected $fillable = [
         'conversation_id', 'external_id', 'direction', 'type', 'body', 'media_id', 'media_path',
-        'media_mime', 'media_name', 'status', 'error', 'sent_by', 'sent_at',
+        'media_mime', 'media_name', 'template_name', 'template_language', 'status', 'error', 'sent_by', 'sent_at',
     ];
 
     protected $casts = ['sent_at' => 'datetime'];
