@@ -32,6 +32,7 @@ class InboxController extends Controller
             ->when($request->boolean('unread'), fn ($q) => $q->where('unread_count', '>', 0))
             ->when(in_array($request->query('channel'), ['whatsapp', 'messenger', 'instagram'], true), fn ($q) => $q->where('channel', $request->query('channel')))
             ->when($request->query('lead_status'), fn ($q, $status) => $q->where('lead_status', $status))
+            ->when($request->query('followup') === 'due', fn ($q) => $q->whereDate('followup_at', '<=', today()))
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', "%$search%")->orWhere('phone', 'like', "%$search%")))
             ->orderByDesc('last_message_at')->orderByDesc('id')
             ->paginate(30)
@@ -135,6 +136,8 @@ class InboxController extends Controller
         $data = $request->validate([
             'lead_status' => ['present', 'nullable', Rule::in(InboxConversation::LEAD_STATUSES)],
             'lead_note' => ['nullable', 'string', 'max:2000'],
+            // Absent key leaves the date alone so older clients keep working.
+            'followup_at' => ['nullable', 'date_format:Y-m-d'],
         ]);
         $conversation->update($data);
 
@@ -262,6 +265,7 @@ class InboxController extends Controller
             'window_open' => $c->windowOpen(),
             'lead_status' => $c->lead_status,
             'lead_note' => $c->lead_note,
+            'followup_at' => $c->followup_at?->toDateString(),
             'customer' => $c->customer ? ['id' => $c->customer->id, 'name' => $c->customer->name] : null,
             'preview' => $last ? Str::limit($last->body ?? '['.$last->type.']', 80) : '',
         ];

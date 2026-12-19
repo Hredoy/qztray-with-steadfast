@@ -18,6 +18,7 @@ type Conversation = {
     window_open: boolean;
     lead_status: string | null;
     lead_note: string | null;
+    followup_at: string | null;
     customer: { id: number; name: string } | null;
     preview: string;
 };
@@ -45,6 +46,7 @@ const chats = ref<Conversation[]>([]);
 const page = ref(1);
 const lastPage = ref(1);
 const unreadOnly = ref(false);
+const dueOnly = ref(false);
 const leadFilter = ref('');
 const search = ref('');
 const channelFilter = ref('');
@@ -67,6 +69,7 @@ const busy = ref(false);
 const error = ref('');
 const offline = ref(false);
 const leadStatus = ref('');
+const followupAt = ref('');
 const leadNote = ref('');
 
 const template = computed(() => templates.value?.[templateIndex.value]);
@@ -79,17 +82,18 @@ function problem(e: unknown): string {
 }
 
 async function loadChats(pageNumber = 1) {
-    const filters = `${unreadOnly.value}|${leadFilter.value}|${search.value}|${channelFilter.value}`;
+    const filters = `${unreadOnly.value}|${dueOnly.value}|${leadFilter.value}|${search.value}|${channelFilter.value}`;
     const { data } = await axios.get(`${api}/conversations`, {
         params: {
             page: pageNumber,
             unread: unreadOnly.value ? 1 : undefined,
+            followup: dueOnly.value ? 'due' : undefined,
             lead_status: leadFilter.value || undefined,
             search: search.value || undefined,
             channel: channelFilter.value || undefined,
         },
     });
-    if (filters !== `${unreadOnly.value}|${leadFilter.value}|${search.value}|${channelFilter.value}`) return;
+    if (filters !== `${unreadOnly.value}|${dueOnly.value}|${leadFilter.value}|${search.value}|${channelFilter.value}`) return;
 
     for (const c of data.data as Conversation[]) if (!seenChannels.value.includes(c.channel)) seenChannels.value.push(c.channel);
 
@@ -130,6 +134,7 @@ async function loadThread(before?: number) {
     if (first) {
         leadStatus.value = data.conversation.lead_status ?? '';
         leadNote.value = data.conversation.lead_note ?? '';
+        followupAt.value = data.conversation.followup_at ?? '';
     }
     if (first || before) hasOlder.value = data.messages.length === 50;
     merge(data.messages);
@@ -177,7 +182,7 @@ onBeforeUnmount(() => {
     window.clearTimeout(timer);
 });
 
-watch([unreadOnly, leadFilter, search, channelFilter], () => {
+watch([unreadOnly, dueOnly, leadFilter, search, channelFilter], () => {
     page.value = 1;
     chats.value = [];
     loadChats().catch(() => (offline.value = true));
@@ -254,9 +259,13 @@ const saveLead = () =>
         const { data } = await axios.put(`${api}/conversations/${id}/lead`, {
             lead_status: leadStatus.value || null,
             lead_note: leadNote.value || null,
+            followup_at: followupAt.value || null,
         });
         if (selectedId.value === id) chat.value = data.conversation;
     });
+
+// Local date as Y-m-d, compared as text with the server's Y-m-d.
+const isDue = (c: Conversation) => !!c.followup_at && c.followup_at <= new Date().toLocaleDateString('en-CA');
 
 // Same rule as the server: only non-WhatsApp chats without a number ask for one.
 const needsPhone = (c: Conversation | null) => !!c && c.channel !== 'whatsapp' && !c.phone;
@@ -284,6 +293,7 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                     <Input v-model="search" placeholder="Search name or number" aria-label="Search chats" />
                     <div class="flex items-center gap-2 text-sm">
                         <label class="flex items-center gap-1"><input v-model="unreadOnly" type="checkbox" /> Unread</label>
+                        <label class="flex items-center gap-1"><input v-model="dueOnly" type="checkbox" /> Due</label>
                         <select v-model="leadFilter" :class="[selectClass, 'ml-auto capitalize']" aria-label="Lead status">
                             <option value="">All chats</option>
                             <option v-for="s in leadStatuses" :key="s" :value="s">{{ s }}</option>
@@ -311,6 +321,7 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                                 <span class="truncate font-medium">{{ title(c) }}</span>
                                 <span class="rounded px-1 text-xs" :class="channelColours[c.channel]">{{ channelName(c.channel) }}</span>
                                 <span v-if="c.lead_status" class="bg-secondary rounded px-1 text-xs capitalize">{{ c.lead_status }}</span>
+                                <span v-if="isDue(c)" class="bg-destructive text-destructive-foreground rounded px-1 text-xs">Due</span>
                                 <span v-if="c.unread_count" class="bg-primary text-primary-foreground ml-auto rounded-full px-2 text-xs">{{ c.unread_count }}</span>
                             </span>
                             <span class="text-muted-foreground block truncate text-sm">{{ c.preview }}</span>
@@ -415,6 +426,10 @@ const selectClass = 'border-input bg-background h-9 rounded-md border px-2 text-
                         <option value="">Not a lead</option>
                         <option v-for="s in leadStatuses" :key="s" :value="s">{{ s }}</option>
                     </select>
+                </label>
+                <label class="block text-sm font-medium">
+                    Follow-up date
+                    <Input v-model="followupAt" type="date" class="mt-1" />
                 </label>
                 <label class="block text-sm font-medium">
                     Note

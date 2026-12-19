@@ -34,6 +34,7 @@ type Conversation = {
   window_open: boolean
   lead_status: string | null
   lead_note: string | null
+  followup_at: string | null
   customer: { id: number; name: string } | null
   preview: string
 }
@@ -53,6 +54,9 @@ type Attachment = { uri: string; name: string; type: string }
 
 const POLL_MS = 5000
 const LEAD_STATUSES = ['new', 'interested', 'won', 'lost']
+
+// Local date as Y-m-d, compared as text with the server's Y-m-d.
+const isDue = (c: Conversation) => !!c.followup_at && c.followup_at <= new Date().toLocaleDateString('en-CA')
 const CHANNEL_NAMES: Record<string, string> = { whatsapp: 'WhatsApp', messenger: 'Messenger', instagram: 'Instagram' }
 const channelName = (key: string) => CHANNEL_NAMES[key] ?? key
 const TICKS: Record<string, string> = { sending: 'Sending…', sent: '✓', delivered: '✓✓', read: '✓✓ Read', failed: 'Failed' }
@@ -145,6 +149,7 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
   const [page, setPage] = useState(1)
   const [lastPage, setLastPage] = useState(1)
   const [unread, setUnread] = useState(false)
+  const [due, setDue] = useState(false)
   const [lead, setLead] = useState('')
   const [search, setSearch] = useState('')
   const [channel, setChannel] = useState('')
@@ -153,13 +158,13 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
 
   const fetchPage = useCallback(
     (number: number) => {
-      const query = [`page=${number}`, unread && 'unread=1', lead && `lead_status=${lead}`, search && `search=${encodeURIComponent(search)}`, channel && `channel=${channel}`]
+      const query = [`page=${number}`, unread && 'unread=1', due && 'followup=due', lead && `lead_status=${lead}`, search && `search=${encodeURIComponent(search)}`, channel && `channel=${channel}`]
         .filter(Boolean)
         .join('&')
 
       return apiRequest<{ data: Conversation[]; last_page: number }>(`/inbox/conversations?${query}`, { token })
     },
-    [token, unread, lead, search, channel],
+    [token, unread, due, lead, search, channel],
   )
 
   useEffect(() => {
@@ -201,6 +206,7 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
       <Input label="Search" value={search} onChangeText={setSearch} placeholder="Name or number" />
       <ScrollView horizontal style={styles.chips} contentContainerStyle={styles.chipsRow} showsHorizontalScrollIndicator={false}>
         <Chip label="Unread" active={unread} onPress={() => setUnread(!unread)} />
+        <Chip label="Due" active={due} onPress={() => setDue(!due)} />
         {LEAD_STATUSES.map((status) => (
           <Chip key={status} label={status} active={lead === status} onPress={() => setLead(lead === status ? '' : status)} />
         ))}
@@ -225,6 +231,7 @@ function ChatList({ token, onOpen }: { token: string; onOpen: (id: number) => vo
               <Text style={styles.name} numberOfLines={1}>{title(item)}</Text>
               <Text style={styles.badge}>{channelName(item.channel)}</Text>
               {item.lead_status && <Text style={styles.badge}>{item.lead_status}</Text>}
+              {isDue(item) && <Text style={styles.due}>Due</Text>}
               {item.unread_count > 0 && <Text style={styles.unread}>{item.unread_count}</Text>}
             </View>
             <Text style={styles.muted} numberOfLines={1}>{item.preview}</Text>
@@ -250,6 +257,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
   const [showDetails, setShowDetails] = useState(false)
   const [leadStatus, setLeadStatus] = useState('')
   const [leadNote, setLeadNote] = useState('')
+  const [followupAt, setFollowupAt] = useState('')
   const [linkName, setLinkName] = useState('')
   const [linkPhone, setLinkPhone] = useState('')
   const loaded = useRef(false)
@@ -275,6 +283,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
       if (!loaded.current) {
         setLeadStatus(result.conversation.lead_status ?? '')
         setLeadNote(result.conversation.lead_note ?? '')
+        setFollowupAt(result.conversation.followup_at ?? '')
         loaded.current = true
       }
       merge(result.messages)
@@ -331,7 +340,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
       const result = await apiRequest<{ conversation: Conversation }>(`/inbox/conversations/${id}/lead`, {
         method: 'PUT',
         token,
-        body: { lead_status: leadStatus || null, lead_note: leadNote || null },
+        body: { lead_status: leadStatus || null, lead_note: leadNote || null, followup_at: followupAt || null },
       })
       setChat(result.conversation)
       toast.success('Lead saved', '')
@@ -424,6 +433,7 @@ function Thread({ token, id, onBack }: { token: string; id: number; onBack: () =
               <Chip key={status} label={status} active={leadStatus === status} onPress={() => setLeadStatus(status)} />
             ))}
           </View>
+          <Input label="Follow-up date (YYYY-MM-DD)" value={followupAt} onChangeText={setFollowupAt} placeholder="2026-12-25" keyboardType="numbers-and-punctuation" />
           <Input label="Note" value={leadNote} onChangeText={setLeadNote} multiline />
           <Button label="Save lead" disabled={busy} onPress={saveLead} />
         </ScrollView>
@@ -501,6 +511,7 @@ function createStyles(colors: ThemeColors) {
     row: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 2 },
     rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     name: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: colors.textStrong },
+    due: { fontSize: 12, color: colors.danger, fontWeight: '700' },
     badge: { fontSize: 12, color: colors.textMuted, textTransform: 'capitalize' },
     unread: { marginLeft: 'auto', backgroundColor: colors.brand, color: colors.onBrand, borderRadius: 999, paddingHorizontal: 8, fontWeight: '700' },
     body: { color: colors.text, fontSize: 15 },
