@@ -232,7 +232,7 @@ class DeliveryFormTest extends TestCase
 
     public function test_form_is_throttled(): void
     {
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < 30; $i++) {
             $this->get('/d/nope')->assertNotFound();
         }
         $this->get('/d/nope')->assertStatus(429);

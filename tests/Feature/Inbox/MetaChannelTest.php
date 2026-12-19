@@ -218,4 +218,74 @@ class MetaChannelTest extends TestCase
         }
         Http::assertNothingSent();
     }
+
+    public function test_download_redirect_is_refused_and_leaves_no_file(): void
+    {
+        $this->connect();
+        Http::fake(['scontent.fbcdn.net/*' => Http::response('', 302, ['Location' => 'http://169.254.169.254/x'])]);
+        $to = tempnam(sys_get_temp_dir(), 'd');
+
+        try {
+            app(MessengerChannel::class)->downloadMedia(new \App\Models\InboxMessage(['media_id' => 'https://scontent.fbcdn.net/a.jpg']), $to);
+            $this->fail('Expected MetaException');
+        } catch (MetaException $e) {
+            $this->assertStringContainsString('redirected', $e->getMessage());
+            $this->assertStringNotContainsString('169.254', $e->getMessage());
+        }
+        $this->assertFileDoesNotExist($to);
+        Http::assertSentCount(1);
+    }
+
+    public function test_failed_download_leaves_no_partial_file(): void
+    {
+        $this->connect();
+        Http::fake(['scontent.fbcdn.net/*' => Http::response('partial', 500)]);
+        $to = tempnam(sys_get_temp_dir(), 'd');
+
+        $this->expectException(MetaException::class);
+        try {
+            app(MessengerChannel::class)->downloadMedia(new \App\Models\InboxMessage(['media_id' => 'https://scontent.fbcdn.net/a.jpg']), $to);
+        } finally {
+            $this->assertFileDoesNotExist($to);
+        }
+    }
+
+    public function test_messenger_outside_window_gets_no_template_text(): void
+    {
+        $this->connect();
+        $this->actingAs($this->superAdmin());
+        $chat = InboxConversation::create(['channel' => 'messenger', 'external_id' => 'P', 'name' => 'R', 'last_inbound_at' => now()->subHours(30), 'last_message_at' => now()]);
+
+        foreach (['messages' => ['text' => 'Hi'], 'delivery-form' => []] as $path => $body) {
+            $res = $this->postJson("/inbox/data/conversations/{$chat->id}/$path", $body)->assertStatus(422);
+            $this->assertStringContainsString('reply window', $res->json('message'));
+            $this->assertStringContainsString('customer must message first', $res->json('message'));
+            $this->assertStringNotContainsString('template', strtolower($res->json('message')));
+        }
+    }
+
+    public function test_connected_reflects_integration_changes_and_costs_one_query_per_request(): void
+    {
+        $registry = app(\App\Services\Inbox\Channels\ChannelRegistry::class);
+        $this->assertSame([], $registry->connected());
+
+        Integration::upsertCredentials('meta_pages', 'Meta Pages', ['page_id' => 'P', 'page_access_token' => 'T'], true);
+        $this->assertSame(['messenger'], $registry->connected());
+
+        Integration::upsertCredentials('meta_pages', 'Meta Pages', ['page_id' => 'P', 'page_access_token' => 'T', 'instagram_account_id' => 'IG'], true);
+        $this->assertSame(['messenger', 'instagram'], $registry->connected());
+
+        \Illuminate\Support\Facades\DB::enableQueryLog();
+        \Illuminate\Support\Facades\DB::flushQueryLog();
+        $registry->connected();
+        $registry->connected();
+        $registry->isConnected('messenger');
+        $this->assertCount(0, \Illuminate\Support\Facades\DB::getQueryLog()); // memoised after the save-time reads above
+
+        app('request')->attributes->remove(\App\Services\Inbox\Channels\ChannelRegistry::MEMO);
+        \Illuminate\Support\Facades\DB::flushQueryLog();
+        $registry->connected();
+        $registry->connected();
+        $this->assertCount(1, \Illuminate\Support\Facades\DB::getQueryLog());
+    }
 }

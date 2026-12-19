@@ -68,7 +68,7 @@ class InboxController extends Controller
             'text' => ['required_without:file', 'nullable', 'string', 'max:4096'],
             'file' => $isImage ? ['file', 'mimes:jpg,jpeg,png', 'max:5120'] : ['nullable', 'file', 'mimes:pdf,doc,docx,xls,xlsx,txt', 'max:16384'],
         ]);
-        abort_unless($conversation->windowOpen(), 422, 'More than 24 hours since the customer wrote. Send a template instead.');
+        abort_unless($conversation->windowOpen(), 422, $this->windowClosedText($conversation));
 
         $message = $this->outgoing($request, $conversation, [
             'type' => $file ? ($isImage ? 'image' : 'document') : 'text',
@@ -110,7 +110,7 @@ class InboxController extends Controller
     /** Sends a one-time delivery-details link as a normal reply; the window check and failure handling are the ones store() uses. */
     public function deliveryForm(Request $request, InboxConversation $conversation, DeliveryRequestService $requests): JsonResponse
     {
-        abort_unless($conversation->windowOpen(), 422, 'More than 24 hours since the customer wrote. Send a template instead.');
+        abort_unless($conversation->windowOpen(), 422, $this->windowClosedText($conversation));
 
         $url = $requests->issue($conversation, $request->user());
         // A failed send keeps the link in the message body so Retry resends a live link (it expires in 72h).
@@ -122,7 +122,7 @@ class InboxController extends Controller
     public function retry(InboxMessage $message): JsonResponse
     {
         abort_if($message->type === 'template' && $message->conversation->channel !== 'whatsapp', 422, 'Templates are only for WhatsApp chats.');
-        abort_unless($message->type === 'template' || $message->conversation->windowOpen(), 422, 'More than 24 hours since the customer wrote. Send a template instead.');
+        abort_unless($message->type === 'template' || $message->conversation->windowOpen(), 422, $this->windowClosedText($message->conversation));
 
         // Claim atomically so a double tap sends once.
         $claimed = InboxMessage::whereKey($message->id)->where('direction', 'out')->where('status', 'failed')->update(['status' => 'sending', 'error' => null]);
@@ -219,6 +219,16 @@ class InboxController extends Controller
             ['Content-Type' => $inline ? $mime : 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff'],
             $inline ? 'inline' : 'attachment',
         );
+    }
+
+    private function windowClosedText(InboxConversation $conversation): string
+    {
+        $channel = $this->channels->find($conversation->channel);
+        if ($channel && ! $channel->supportsTemplates()) {
+            return "The {$channel->windowHours()}-hour reply window has closed. The customer must message first.";
+        }
+
+        return 'More than 24 hours since the customer wrote. Send a template instead.';
     }
 
     private function approvedTemplates(): array

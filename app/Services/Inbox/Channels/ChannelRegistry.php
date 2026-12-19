@@ -7,6 +7,8 @@ use InvalidArgumentException;
 
 class ChannelRegistry
 {
+    public const MEMO = 'inbox.connected_channels';
+
     /** channel key => integration key that enables it */
     private const INTEGRATIONS = ['whatsapp' => 'whatsapp_cloud', 'messenger' => 'meta_pages', 'instagram' => 'meta_pages'];
 
@@ -33,8 +35,16 @@ class ChannelRegistry
     /** @return list<string> */
     public function connected(): array
     {
-        return array_keys(array_filter(self::INTEGRATIONS, fn ($integration, $channel) => Integration::isEnabled($integration)
-            && ($channel !== 'instagram' || filled(Integration::credentials($integration)['instagram_account_id'] ?? null)), ARRAY_FILTER_USE_BOTH));
+        // Memo lives on the current request (not the container), so it cannot outlive a request or leak across tests;
+        // Integration saves clear it (see Integration::booted).
+        $attributes = app('request')->attributes;
+        if (! $attributes->has(self::MEMO)) {
+            $rows = Integration::query()->whereIn('key', array_unique(array_values(self::INTEGRATIONS)))->get()->keyBy('key');
+            $attributes->set(self::MEMO, array_keys(array_filter(self::INTEGRATIONS, fn ($integration, $channel) => (bool) $rows->get($integration)?->is_enabled
+                && ($channel !== 'instagram' || filled($rows->get($integration)->credentials['instagram_account_id'] ?? null)), ARRAY_FILTER_USE_BOTH)));
+        }
+
+        return $attributes->get(self::MEMO);
     }
 
     public function isConnected(string $channel): bool

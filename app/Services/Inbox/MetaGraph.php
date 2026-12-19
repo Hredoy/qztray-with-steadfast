@@ -74,12 +74,15 @@ class MetaGraph
         }
 
         try {
-            $response = Http::connectTimeout(5)->timeout(300)->sink($toPath)->get($url);
-        } catch (ConnectionException) {
-            throw new MetaException('Could not reach Meta. Check the internet connection.');
+            // No redirects: an allowlisted host must not be able to bounce us to an internal address.
+            $response = Http::connectTimeout(5)->timeout(300)->withoutRedirecting()->sink($toPath)->get($url);
+        } catch (\Throwable $e) {
+            @unlink($toPath);
+            throw $e instanceof ConnectionException ? new MetaException('Could not reach Meta. Check the internet connection.') : $e;
         }
-        if ($response->failed()) {
-            throw new MetaException('Meta media download failed ('.$response->status().').');
+        if ($response->redirect() || $response->failed()) {
+            @unlink($toPath);
+            throw new MetaException($response->redirect() ? 'Meta media download was redirected and refused.' : 'Meta media download failed ('.$response->status().').');
         }
 
         return (string) ($response->header('Content-Type') ?: 'application/octet-stream');
