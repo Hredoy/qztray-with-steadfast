@@ -161,4 +161,44 @@ class MetaWebhookTest extends TestCase
         $this->assertNull(InboxConversation::where('external_id', 'PSID2')->value('name'));
         $this->assertSame(1, InboxMessage::where('external_id', 'm.9')->count());
     }
+
+    public function test_malformed_payloads_return_200_and_store_nothing(): void
+    {
+        $ev = fn (array $message) => $this->incoming($message);
+        $bad = [
+            ['object' => 'page', 'entry' => 'x'],
+            ['object' => 'page', 'entry' => [['id' => 'PAGE1', 'messaging' => 'x']]],
+            ['object' => ['page'], 'entry' => [['id' => 'PAGE1']]],
+            ['object' => 'page', 'entry' => ['x']],
+            $ev(['mid' => ['a']]),
+            $ev(['mid' => str_repeat('a', 192)]),
+            $ev(['mid' => 'm.n', 'text' => null, 'attachments' => null]) + [],
+            $this->incoming([], ['message' => 'x']),
+        ];
+        foreach ($bad as $payload) {
+            $this->deliver($payload)->assertOk();
+        }
+
+        $this->assertSame(0, InboxMessage::where('external_id', '!=', 'm.n')->count());
+        $this->assertSame(0, InboxMessage::where('external_id', 'm.1')->count());
+    }
+
+    public function test_one_poison_event_does_not_block_a_valid_one(): void
+    {
+        $payload = $this->incoming(['mid' => 'm.ok']);
+        array_unshift($payload['entry'][0]['messaging'], ['sender' => ['id' => 'PSID9'], 'message' => ['mid' => 'm.bad', 'attachments' => [['type' => ['x'], 'payload' => 'y']]]]);
+
+        $this->deliver($payload)->assertOk();
+
+        $this->assertSame(1, InboxMessage::where('external_id', 'm.ok')->count());
+    }
+
+    public function test_jobs_are_queued_once_per_new_message_not_for_repeats(): void
+    {
+        $this->deliver($this->incoming(['attachments' => [['type' => 'image', 'payload' => ['url' => 'https://scontent.xx.fbcdn.net/a.jpg']]]]))->assertOk();
+        $this->deliver($this->incoming(['attachments' => [['type' => 'image', 'payload' => ['url' => 'https://scontent.xx.fbcdn.net/a.jpg']]]]))->assertOk();
+
+        Queue::assertPushed(SendInboxPush::class, 1);
+        Queue::assertPushed(DownloadInboxMedia::class, 1);
+    }
 }
