@@ -43,6 +43,19 @@ class Customer extends Model
         return strlen($digits) >= 10 ? substr($digits, -10) : ($digits !== '' ? $digits : null);
     }
 
+    /** A WhatsApp id (country code and digits) as the shop writes phone numbers: 01… at home, +… abroad. */
+    public static function localPhone(string $waId): string
+    {
+        return str_starts_with($waId, '880') ? '0'.substr($waId, 3) : '+'.$waId;
+    }
+
+    public static function matchingPhone(string $phone): ?self
+    {
+        $key = static::phoneKey($phone);
+
+        return $key === null ? null : static::where('phone_key', $key)->oldest('id')->first();
+    }
+
     public function group(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(CustomerGroup::class, 'customer_group_id');

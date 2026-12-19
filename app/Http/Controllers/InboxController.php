@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
 use App\Services\Inbox\WhatsAppCloud;
@@ -10,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /** JSON behind both inboxes: the web page and the mobile app. */
 class InboxController extends Controller
@@ -103,6 +105,31 @@ class InboxController extends Controller
         abort_unless($claimed, 422, 'Only a failed message can be sent again.');
 
         return response()->json(['message' => $this->message($this->deliver($message->fresh()))]);
+    }
+
+    public function lead(Request $request, InboxConversation $conversation): JsonResponse
+    {
+        $data = $request->validate([
+            'lead_status' => ['present', 'nullable', Rule::in(InboxConversation::LEAD_STATUSES)],
+            'lead_note' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $conversation->update($data);
+
+        return response()->json(['conversation' => $this->conversation($conversation)]);
+    }
+
+    public function customer(Request $request, InboxConversation $conversation): JsonResponse
+    {
+        $data = $request->validate(['name' => ['nullable', 'string', 'max:255']]);
+
+        if (! $conversation->customer_id) {
+            $phone = Customer::localPhone($conversation->external_id);
+            $customer = Customer::matchingPhone($phone)
+                ?? Customer::create(['name' => ($data['name'] ?? null) ?: ($conversation->name ?: $phone), 'phone' => $phone]);
+            $conversation->update(['customer_id' => $customer->id]);
+        }
+
+        return response()->json(['conversation' => $this->conversation($conversation->load('customer'))]);
     }
 
     public function media(InboxMessage $message)

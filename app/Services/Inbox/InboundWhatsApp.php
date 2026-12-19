@@ -3,6 +3,7 @@
 namespace App\Services\Inbox;
 
 use App\Jobs\DownloadInboxMedia;
+use App\Models\Customer;
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
 use App\Models\Integration;
@@ -44,6 +45,9 @@ class InboundWhatsApp
                 ['channel' => 'whatsapp', 'external_id' => $data['from']],
                 ['name' => $name, 'phone' => $data['from']],
             );
+            if ($conversation->wasRecentlyCreated) {
+                $conversation->update(['customer_id' => Customer::matchingPhone(Customer::localPhone($data['from']))?->id]);
+            }
             $at = CarbonImmutable::createFromTimestamp((int) ($data['timestamp'] ?? time()), config('app.timezone'));
 
             $message = InboxMessage::createOrFirst(
