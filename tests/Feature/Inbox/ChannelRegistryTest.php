@@ -65,4 +65,22 @@ class ChannelRegistryTest extends TestCase
             'messaging_product' => 'whatsapp', 'to' => '8801712345678', 'type' => 'text', 'text' => ['body' => 'Hi'],
         ]);
     }
+
+    public function test_meta_channels_resolve_and_connect_by_saved_ids(): void
+    {
+        $registry = app(ChannelRegistry::class);
+        $this->assertInstanceOf(\App\Services\Inbox\Channels\MessengerChannel::class, $registry->for('messenger'));
+        $this->assertInstanceOf(\App\Services\Inbox\Channels\InstagramChannel::class, $registry->for('instagram'));
+
+        Integration::upsertCredentials('meta_pages', 'Facebook & Instagram', ['page_id' => '333'], true);
+        $this->assertSame(['messenger'], $registry->connected());
+
+        Integration::upsertCredentials('meta_pages', 'Facebook & Instagram', ['page_id' => '333', 'instagram_account_id' => '444'], true);
+        $this->enableWhatsApp();
+        $this->assertSame(['whatsapp', 'messenger', 'instagram'], $registry->connected());
+        $this->assertTrue($registry->isConnected('instagram'));
+
+        Integration::upsertCredentials('meta_pages', 'Facebook & Instagram', ['page_id' => '333'], false);
+        $this->assertSame(['whatsapp'], $registry->connected());
+    }
 }

@@ -36,7 +36,7 @@ Route::get('/i/{invoice}/pdf', [InvoiceController::class, 'publicPdf'])
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('locale', [LocaleController::class, 'update'])->name('locale.update');
     Route::get('inbox', function () {
-        abort_unless(\App\Models\Integration::isEnabled('whatsapp_cloud'), 404);
+        abort_unless(app(\App\Services\Inbox\Channels\ChannelRegistry::class)->connected() !== [], 404);
 
         return \Inertia\Inertia::render('inbox/Index');
     })->middleware('can:inbox.use')->name('inbox.index');

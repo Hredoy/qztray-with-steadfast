@@ -43,4 +43,11 @@ class InboxPageTest extends TestCase
         $this->get('/inbox')->assertForbidden();
         $this->get('/settings/profile')->assertInertia(fn (AssertableInertia $p) => $p->where('inbox', false)->where('inboxUnread', 0));
     }
+
+    public function test_menu_flag_is_on_when_only_meta_is_connected(): void
+    {
+        Integration::upsertCredentials('meta_pages', 'M', ['page_id' => '333'], true);
+
+        $this->actingAs($this->superAdmin())->get('/business-settings/integrations')->assertInertia(fn (AssertableInertia $p) => $p->where('inbox', true));
+    }
 }

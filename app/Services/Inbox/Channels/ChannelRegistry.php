@@ -8,12 +8,14 @@ use InvalidArgumentException;
 class ChannelRegistry
 {
     /** channel key => integration key that enables it */
-    private const INTEGRATIONS = ['whatsapp' => 'whatsapp_cloud'];
+    private const INTEGRATIONS = ['whatsapp' => 'whatsapp_cloud', 'messenger' => 'meta_pages', 'instagram' => 'meta_pages'];
 
     public function for(string $channel): Channel
     {
         return match ($channel) {
             'whatsapp' => app(WhatsAppChannel::class),
+            'messenger' => app(MessengerChannel::class),
+            'instagram' => app(InstagramChannel::class),
             default => throw new InvalidArgumentException("Unknown inbox channel [$channel]."),
         };
     }
@@ -31,7 +33,8 @@ class ChannelRegistry
     /** @return list<string> */
     public function connected(): array
     {
-        return array_keys(array_filter(self::INTEGRATIONS, fn ($integration) => Integration::isEnabled($integration)));
+        return array_keys(array_filter(self::INTEGRATIONS, fn ($integration, $channel) => Integration::isEnabled($integration)
+            && ($channel !== 'instagram' || filled(Integration::credentials($integration)['instagram_account_id'] ?? null)), ARRAY_FILTER_USE_BOTH));
     }
 
     public function isConnected(string $channel): bool
