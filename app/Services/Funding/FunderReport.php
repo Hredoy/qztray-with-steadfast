@@ -2,6 +2,7 @@
 
 namespace App\Services\Funding;
 
+use App\Models\Expense;
 use App\Models\Funder;
 use App\Models\FunderLedgerEntry;
 use App\Models\InvoiceItem;
@@ -40,12 +41,19 @@ class FunderReport
         $ledger = $this->ledger($from, $to);
         $invested = $this->invested($ownerId);
         $stock = $this->inStock($ownerId);
+        // whereDate for the same SQLite reason as ledger()
+        $spent = Expense::query()->whereNotNull('funder_id')
+            ->when($from, fn ($q) => $q->whereDate('date', '>=', $from->toDateString()))
+            ->when($to, fn ($q) => $q->whereDate('date', '<=', $to->toDateString()))
+            ->selectRaw('funder_id, SUM(amount) as total')->groupBy('funder_id')->pluck('total', 'funder_id');
 
-        return Funder::orderByDesc('is_owner')->orderBy('name')->get()->map(function (Funder $f) use ($sales, $ledger, $invested, $stock) {
+        return Funder::orderByDesc('is_owner')->orderBy('name')->get()->map(function (Funder $f) use ($sales, $ledger, $invested, $stock, $spent) {
             $m = $this->money($sales->get($f->id));
             $l = $ledger->get($f->id, collect());
             $capitalDue = $f->return_capital ? $m['cost'] : 0.0;
-            $profitDue = round(max(0, $m['profit']) * (float) $f->profit_share_pct / 100, 2);
+            $expenses = round((float) $spent->get($f->id, 0), 2);
+            // tagged expenses are shared: they come off the profit before it is split
+            $profitDue = round(max(0, $m['profit'] - $expenses) * (float) $f->profit_share_pct / 100, 2);
             $paid = round((float) $l->get(FunderLedgerEntry::TYPE_CAPITAL_RETURNED, 0) + (float) $l->get(FunderLedgerEntry::TYPE_PROFIT_PAID, 0), 2);
             $adjust = (float) $l->get(FunderLedgerEntry::TYPE_ADJUSTMENT, 0);
 
@@ -59,6 +67,7 @@ class FunderReport
                 'revenue' => $m['revenue'],
                 'cost' => $m['cost'],
                 'profit' => $m['profit'],
+                'expenses' => $expenses,
                 'capital_due' => $capitalDue,
                 'profit_due' => $profitDue,
                 'contributed' => round((float) $l->get(FunderLedgerEntry::TYPE_CAPITAL_IN, 0), 2),
@@ -80,7 +89,7 @@ class FunderReport
     /**
      * Plain-language position for the detail page, derived ONLY from one summary() row (no new money rules):
      *  recovered = cost of goods sold, out of money spent on stock (`invested`) as recovered_pct (null if nothing spent);
-     *  money_back = sales revenue; not_yet_spent = max(0, contributed - invested), overspent = the other side.
+     *  money_back = sales revenue; not_yet_spent = max(0, contributed - invested - expenses), overspent = the other side.
      *  `bar` splits the money into recovered / still in unsold stock / not yet spent (segments never negative); the
      *  shares are of the bar's own total because in_stock_cost uses average cost, a different basis from `invested`.
      *
@@ -93,9 +102,10 @@ class FunderReport
         $spent = (float) ($r['invested'] ?? 0);
         $cost = (float) ($r['cost'] ?? 0);
         $stock = (float) ($r['in_stock_cost'] ?? 0);
-        $notYetSpent = round(max(0, $contributed - $spent), 2);
+        $expenses = (float) ($r['expenses'] ?? 0);
+        $notYetSpent = round(max(0, $contributed - $spent - $expenses), 2);
 
-        $parts = ['recovered' => max(0, $cost), 'in_stock' => max(0, $stock), 'not_yet_spent' => $notYetSpent];
+        $parts = ['recovered' => max(0, $cost), 'in_stock' => max(0, $stock), 'expenses' => max(0, $expenses), 'not_yet_spent' => $notYetSpent];
         $total = round(array_sum($parts), 2);
         $bar = [];
         foreach ($parts as $key => $amount) {
@@ -109,7 +119,8 @@ class FunderReport
             'profit' => round((float) ($r['profit'] ?? 0), 2),
             'in_stock' => round($stock, 2),
             'not_yet_spent' => $notYetSpent,
-            'overspent' => round(max(0, $spent - $contributed), 2),
+            'overspent' => round(max(0, $spent + $expenses - $contributed), 2),
+            'expenses' => round($expenses, 2),
             'bar' => $bar,
             'bar_total' => $total,
         ];
@@ -232,6 +243,12 @@ class FunderReport
             $rows->push($row($e->date->toDateString(), $kind, '#'.$e->id, trim(($labels[$e->type] ?? $e->type).($e->notes ? ': '.$e->notes : '')), null, $amount, null, null, $kind === 'investment' ? $amount : 0, 0, $e->id));
         }
 
+        foreach (Expense::where('funder_id', $f->id)->get() as $x) {
+            $label = str_replace('_', ' ', $x->category).($x->description ? ': '.$x->description : '');
+            // money_in/out stay 0 so the "stock bought" totals are not changed by expenses
+            $rows->push($row($x->date->toDateString(), 'expense', '#'.$x->id, $label, null, (float) $x->amount, null, null, 0, 0, $x->id));
+        }
+
         $purchases = $this->receivedLines()
             ->selectRaw('purchase_imports.id, purchase_imports.supplier, purchase_imports.invoice_number, purchase_imports.invoice_date, purchase_imports.received_at, purchase_imports.created_at, '
                 .'SUM(COALESCE(received.qty, CASE WHEN purchase_imports.status = ? THEN purchase_import_items.quantity ELSE 0 END)) as qty, SUM('.$this->receivedValue().') as total', ['received', 'received'])
@@ -260,7 +277,7 @@ class FunderReport
             $rows->push($row(substr((string) $s->sold_at, 0, 10), 'sale', $s->number ?: '#'.$s->id, 'Sale', $m['qty'], $m['revenue'], $m['cost'], $m['profit'], 0, 0, (int) $s->id));
         }
 
-        $order = ['investment' => 0, 'purchase' => 1, 'sale' => 2, 'payout' => 3, 'adjustment' => 3];
+        $order = ['investment' => 0, 'purchase' => 1, 'expense' => 1, 'sale' => 2, 'payout' => 3, 'adjustment' => 3];
         $invested = 0.0;
         $bought = 0.0;
 

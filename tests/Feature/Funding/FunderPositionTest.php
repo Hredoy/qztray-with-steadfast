@@ -48,9 +48,9 @@ class FunderPositionTest extends TestCase
     {
         $p = FunderReport::position($this->row());
 
-        $this->assertSame(['recovered', 'in_stock', 'not_yet_spent'], array_column($p['bar'], 'key'));
-        $this->assertEquals([200, 600, 200], array_column($p['bar'], 'amount'));
-        $this->assertEquals([20.0, 60.0, 20.0], array_column($p['bar'], 'pct'));
+        $this->assertSame(['recovered', 'in_stock', 'expenses', 'not_yet_spent'], array_column($p['bar'], 'key'));
+        $this->assertEquals([200, 600, 0, 200], array_column($p['bar'], 'amount'));
+        $this->assertEquals([20.0, 60.0, 0.0, 20.0], array_column($p['bar'], 'pct'));
         $this->assertEquals(1000, $p['bar_total']);
     }
 
@@ -58,7 +58,7 @@ class FunderPositionTest extends TestCase
     {
         $p = FunderReport::position($this->row(['contributed' => 0, 'invested' => 0, 'cost' => 0, 'revenue' => 0, 'profit' => 0, 'in_stock_cost' => 0]));
 
-        $this->assertEquals([0, 0, 0], array_column($p['bar'], 'pct'));
+        $this->assertEquals([0, 0, 0, 0], array_column($p['bar'], 'pct'));
         $this->assertEquals(0, $p['bar_total']);
     }
 
@@ -66,6 +66,6 @@ class FunderPositionTest extends TestCase
     {
         $p = FunderReport::position($this->row(['cost' => -50, 'in_stock_cost' => -10]));
 
-        $this->assertEquals([0, 0, 200], array_column($p['bar'], 'amount'));
+        $this->assertEquals([0, 0, 0, 200], array_column($p['bar'], 'amount'));
     }
 }
