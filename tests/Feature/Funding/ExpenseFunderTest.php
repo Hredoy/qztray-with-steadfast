@@ -97,6 +97,22 @@ class ExpenseFunderTest extends TestCase
         $this->assertEquals(5000, $a->fresh()->current_balance);
     }
 
+    /** Before this fix an edit changed the amount without posting, so cash must be corrected from the ledger. */
+    public function test_cash_is_right_for_an_expense_edited_before_the_fix(): void
+    {
+        $a = $this->account();
+        $this->post(route('expenses.store'), $this->data(['cash_account_id' => $a->id]));
+        $e = Expense::firstOrFail();
+        $e->update(['amount' => 1000]);
+
+        $this->put(route('expenses.update', $e), $this->data(['amount' => 1200]));
+        $this->assertEquals(3800, $a->fresh()->current_balance);
+
+        $e->update(['amount' => 500]);
+        $this->delete(route('expenses.destroy', $e));
+        $this->assertEquals(5000, $a->fresh()->current_balance);
+    }
+
     public function test_untracked_expense_posts_nothing(): void
     {
         $this->post(route('expenses.store'), $this->data());

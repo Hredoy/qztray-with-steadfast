@@ -63,18 +63,19 @@ class ExpenseController extends Controller
 
     public function update(Request $request, Expense $expense, CashLedgerService $ledger)
     {
-        // Cash-account-linked expenses are not editable post-hoc to keep the ledger's
-        // audit trail simple — delete and re-log instead if a mistake needs correcting.
+        // The cash account is fixed once saved; a changed amount is corrected with a new ledger row.
         $data = $this->validated($request, $expense->funder_id);
         unset($data['cash_account_id']);
 
         DB::transaction(function () use ($expense, $data, $ledger) {
             $current = Expense::lockForUpdate()->findOrFail($expense->id);
-            $diff = round((float) $current->amount - (float) $data['amount'], 2);
             $current->update($data);
 
-            if ($current->cash_account_id && $diff != 0) {
-                $ledger->post($current->cashAccount, CashLedgerEntry::SOURCE_EXPENSE, $current->id, $diff);
+            if ($current->cash_account_id) {
+                $diff = round(-(float) $current->amount - $this->posted($current), 2);
+                if ($diff != 0) {
+                    $ledger->post($current->cashAccount, CashLedgerEntry::SOURCE_EXPENSE, $current->id, $diff);
+                }
             }
         });
 
@@ -87,12 +88,18 @@ class ExpenseController extends Controller
             $current = Expense::lockForUpdate()->findOrFail($expense->id);
 
             if ($current->cash_account_id) {
-                $ledger->post($current->cashAccount, CashLedgerEntry::SOURCE_EXPENSE, $current->id, (float) $current->amount);
+                $ledger->post($current->cashAccount, CashLedgerEntry::SOURCE_EXPENSE, $current->id, -$this->posted($current));
             }
             $current->delete();
         });
 
         return redirect()->route('expenses.index')->with('success', 'Expense deleted.');
+    }
+
+    /** What cash has actually moved for this expense; old edits changed the amount without posting. */
+    private function posted(Expense $expense): float
+    {
+        return (float) CashLedgerEntry::where('source_type', CashLedgerEntry::SOURCE_EXPENSE)->where('source_id', $expense->id)->sum('amount');
     }
 
     private function validated(Request $request, ?int $currentFunderId = null): array
