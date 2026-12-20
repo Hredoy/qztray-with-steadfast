@@ -3,6 +3,7 @@ defineProps<{
     form: any;
     categories: string[];
     cashAccounts: { id: number; name: string; type: string }[];
+    funders: { id: number; name: string }[];
     lockCashAccount?: boolean;
 }>();
 </script>
@@ -37,6 +38,15 @@ defineProps<{
                 <option v-for="acc in cashAccounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
             </select>
             <div v-if="form.errors.cash_account_id" class="mt-1 text-sm text-red-600">{{ form.errors.cash_account_id }}</div>
+        </div>
+
+        <div>
+            <label for="funder_id" class="mb-1 block text-sm font-medium">Investor (optional)</label>
+            <select id="funder_id" v-model="form.funder_id" class="w-full rounded-lg border bg-background p-2 text-foreground">
+                <option :value="null">— None —</option>
+                <option v-for="f in funders" :key="f.id" :value="f.id">{{ f.name }}</option>
+            </select>
+            <div v-if="form.errors.funder_id" class="mt-1 text-sm text-red-600">{{ form.errors.funder_id }}</div>
         </div>
 
         <div class="md:col-span-2">

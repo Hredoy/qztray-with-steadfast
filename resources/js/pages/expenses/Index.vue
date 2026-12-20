@@ -12,6 +12,7 @@ interface Expense {
     is_recurring: boolean;
     recurrence_interval: string | null;
     cash_account: { id: number; name: string } | null;
+    funder: { id: number; name: string } | null;
 }
 
 defineProps<{
@@ -55,6 +56,7 @@ function destroyExpense(id: number) {
                             <th class="p-3 text-left">Category</th>
                             <th class="p-3 text-left">Description</th>
                             <th class="p-3 text-left">Cash Account</th>
+                            <th class="p-3 text-left">Investor</th>
                             <th class="p-3 text-center">Recurring</th>
                             <th class="p-3 text-right">Amount</th>
                             <th class="p-3 text-left">Actions</th>
@@ -66,6 +68,7 @@ function destroyExpense(id: number) {
                             <td class="p-3 capitalize">{{ row.category.replace('_', ' ') }}</td>
                             <td class="p-3 text-gray-500">{{ row.description ?? '—' }}</td>
                             <td class="p-3 text-gray-500">{{ row.cash_account?.name ?? '—' }}</td>
+                            <td class="p-3 text-gray-500">{{ row.funder?.name ?? '—' }}</td>
                             <td class="p-3 text-center">
                                 <span v-if="row.is_recurring" class="rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
                                     {{ row.recurrence_interval }}
@@ -79,7 +82,7 @@ function destroyExpense(id: number) {
                             </td>
                         </tr>
                         <tr v-if="!expenses.data.length">
-                            <td colspan="7" class="p-4 text-center text-gray-500">No expenses logged yet.</td>
+                            <td colspan="8" class="p-4 text-center text-gray-500">No expenses logged yet.</td>
                         </tr>
                     </tbody>
                 </table>

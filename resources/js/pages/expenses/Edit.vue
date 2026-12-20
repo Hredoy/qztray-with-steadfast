@@ -8,6 +8,7 @@ const props = defineProps<{
     expense: any;
     categories: string[];
     cashAccounts: { id: number; name: string; type: string }[];
+    funders: { id: number; name: string }[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -24,6 +25,7 @@ const form = useForm({
     is_recurring: props.expense.is_recurring,
     recurrence_interval: props.expense.recurrence_interval ?? "monthly",
     cash_account_id: props.expense.cash_account_id,
+    funder_id: props.expense.funder_id,
 });
 
 function submit() {
@@ -41,7 +43,7 @@ function submit() {
             </div>
 
             <div class="rounded-xl border p-4">
-                <ExpenseForm :form="form" :categories="categories" :cash-accounts="cashAccounts" :lock-cash-account="!!expense.cash_account_id" />
+                <ExpenseForm :form="form" :categories="categories" :cash-accounts="cashAccounts" :funders="funders" :lock-cash-account="!!expense.cash_account_id" />
                 <p v-if="expense.cash_account_id" class="mt-2 text-xs text-gray-500">
                     Cash account is locked after saving to keep the ledger audit trail simple.
                 </p>
