@@ -242,7 +242,7 @@ class FunderPagesTest extends TestCase
             ->where('position.profit', 40)
             ->where('position.not_yet_spent', 500)
             ->where('position.recovered_pct', null)
-            ->has('position.bar', 3));
+            ->has('position.bar', 4));
 
         // a range excluding the sale: period report drops, the all-time overview does not
         $today = now()->toDateString();
@@ -255,7 +255,7 @@ class FunderPagesTest extends TestCase
     public function test_show_renders_for_owner_without_pay_framing(): void
     {
         $this->get(route('funders.show', Funder::owner()))->assertOk()->assertInertia(fn ($page) => $page
-            ->component('funders/Show')->where('canPay', false)->has('position.bar', 3)->has('overall'));
+            ->component('funders/Show')->where('canPay', false)->has('position.bar', 4)->has('overall'));
     }
 
     public function test_show_passes_server_today(): void

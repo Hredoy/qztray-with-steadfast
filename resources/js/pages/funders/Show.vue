@@ -35,6 +35,7 @@ interface Report {
     revenue: number;
     cost: number;
     profit: number;
+    expenses: number;
     capital_due: number;
     profit_due: number;
     contributed: number;
@@ -48,11 +49,12 @@ interface Position {
     recovered_pct: number | null;
     money_back: number;
     profit: number;
+    expenses: number;
     in_stock: number;
     not_yet_spent: number;
     overspent: number;
     bar: {
-        key: 'recovered' | 'in_stock' | 'not_yet_spent';
+        key: 'recovered' | 'in_stock' | 'expenses' | 'not_yet_spent';
         amount: number;
         pct: number;
     }[];
@@ -83,7 +85,7 @@ const props = defineProps<{
     }[];
     statement: {
         date: string;
-        kind: 'investment' | 'purchase' | 'sale' | 'payout' | 'adjustment';
+        kind: 'investment' | 'purchase' | 'sale' | 'payout' | 'adjustment' | 'expense';
         ref: string;
         description: string;
         qty: number | null;
@@ -167,7 +169,7 @@ const cards = computed(() => [
         value: o.value.profit,
         caption: owner.value
             ? 'Sales minus cost of goods sold'
-            : `Sales minus cost · his ${share.value}% share = ${bdt(o.value.profit_due)}`,
+            : `Sales minus cost · his ${share.value}% share${o.value.expenses > 0 ? ` after ${bdt(o.value.expenses)} expenses` : ''} = ${bdt(o.value.profit_due)}`,
         tone: o.value.profit < 0 ? 'text-destructive' : '',
     },
     {
@@ -205,6 +207,7 @@ const segMeta: Record<
         bn: 'অবিক্রিত স্টকে আছে',
         swatch: 'bg-info',
     },
+    expenses: { label: 'Expenses', bn: 'খরচ', swatch: 'bg-destructive/60' },
     not_yet_spent: {
         label: 'Not yet spent on stock',
         bn: 'এখনো খরচ হয়নি',
@@ -242,7 +245,10 @@ const owedRows = computed(() => [
         sign: '+',
     },
     {
-        label: `Profit share (${share.value}% of profit)`,
+        label:
+            o.value.expenses > 0
+                ? `Profit share (${share.value}% of profit after ${bdt(o.value.expenses)} expenses)`
+                : `Profit share (${share.value}% of profit)`,
         value: o.value.profit_due,
         sign: '+',
     },
@@ -271,6 +277,7 @@ const kindLabels: Record<string, string> = {
     sale: 'Sale',
     payout: 'Payout',
     adjustment: 'Adjustment',
+    expense: 'Expense',
 };
 // tinted fill + dot carry the tone, text stays foreground (AA in both themes), like StatusBadge
 const kindFill: Record<string, string> = {
@@ -279,6 +286,7 @@ const kindFill: Record<string, string> = {
     sale: 'bg-success/15',
     payout: 'bg-primary/10',
     adjustment: 'bg-muted',
+    expense: 'bg-destructive/15',
 };
 const kindDot: Record<string, string> = {
     investment: 'bg-info',
@@ -286,12 +294,16 @@ const kindDot: Record<string, string> = {
     sale: 'bg-success',
     payout: 'bg-primary',
     adjustment: 'bg-muted-foreground',
+    expense: 'bg-destructive',
 };
 const stmtTotals = computed(() => {
-    const t = { invested: 0, bought: 0, sold: 0, profit: 0 };
+    const t = { invested: 0, bought: 0, expenses: 0, sold: 0, profit: 0 };
     for (const r of props.statement) {
         t.invested += r.money_in;
         t.bought += r.money_out;
+        if (r.kind === 'expense') {
+            t.expenses += r.amount;
+        }
         if (r.kind === 'sale') {
             t.sold += r.amount;
             t.profit += r.profit ?? 0;
@@ -335,6 +347,7 @@ const periodCards = computed(() => [
     { label: 'Sold', value: props.report.revenue },
     { label: 'Cost of goods sold', value: props.report.cost },
     { label: 'Profit', value: props.report.profit },
+    { label: 'Expenses', value: props.report.expenses },
     { label: 'Capital received', value: props.report.contributed },
     ...(owner.value
         ? []
@@ -595,7 +608,7 @@ const th =
                                         :style="{ width: `${s.pct}%` }"
                                     />
                                 </div>
-                                <ul class="grid gap-2 sm:grid-cols-3">
+                                <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                                     <li
                                         v-for="s in segments"
                                         :key="s.key"
@@ -645,8 +658,9 @@ const th =
                                     aria-hidden="true"
                                 />
                                 <span>
-                                    Stock bought ({{ bdt(overall.invested) }})
-                                    is {{ bdt(position.overspent) }} more than
+                                    Stock bought and expenses ({{
+                                        bdt(overall.invested + overall.expenses)
+                                    }}) are {{ bdt(position.overspent) }} more than
                                     the cash recorded as put in ({{
                                         bdt(overall.contributed)
                                     }}). That is fine if the shop covered the
@@ -855,7 +869,7 @@ const th =
                             >
                             <CardDescription
                                 >Every investment, stock purchase, sale and
-                                payout in date order, with running
+                                payout and expense in date order, with running
                                 totals.</CardDescription
                             >
                         </CardHeader>
@@ -882,6 +896,9 @@ const th =
                                         </th>
                                         <th :class="[th, 'text-right']">
                                             Stock bought
+                                        </th>
+                                        <th :class="[th, 'text-right']">
+                                            Expense
                                         </th>
                                         <th :class="[th, 'text-right']">
                                             Sold (revenue)
@@ -961,6 +978,15 @@ const th =
                                             class="px-3 py-2 text-right tabular-nums"
                                         >
                                             {{
+                                                r.kind === 'expense'
+                                                    ? money(r.amount)
+                                                    : '—'
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right tabular-nums"
+                                        >
+                                            {{
                                                 r.kind === 'sale'
                                                     ? money(r.amount)
                                                     : '—'
@@ -1019,6 +1045,11 @@ const th =
                                             class="px-3 py-2 text-right tabular-nums"
                                         >
                                             {{ money(stmtTotals.bought) }}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right tabular-nums"
+                                        >
+                                            {{ money(stmtTotals.expenses) }}
                                         </td>
                                         <td
                                             class="px-3 py-2 text-right tabular-nums"
