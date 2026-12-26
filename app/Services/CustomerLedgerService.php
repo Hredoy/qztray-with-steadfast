@@ -144,7 +144,9 @@ class CustomerLedgerService
             $old = round((float) $payment->amount, 2);
             $delta = round($amount - $old, 2);
 
-            if ($payment->type !== 'payment' || $payment->method === 'loyalty' || $invoice->stock_state === 'legacy' || in_array($invoice->fulfillment_status, ['cancelled', 'returned'], true)) {
+            // A return recomputes the balance itself, so payments are frozen after one.
+            if ($payment->type !== 'payment' || ! in_array($payment->method, [null, 'cash', 'bkash', 'nagad', 'bank', 'cod'], true)
+                || \App\Models\SaleReturn::where('invoice_id', $invoice->id)->exists() || $invoice->stock_state === 'legacy' || in_array($invoice->fulfillment_status, ['cancelled', 'returned'], true)) {
                 throw ValidationException::withMessages(['amount' => 'This payment cannot be edited.']);
             }
             if ($amount < 0 || $delta > (float) $invoice->due_amount + 0.001) {
@@ -159,11 +161,12 @@ class CustomerLedgerService
                 $this->post($invoice->customer, 'payment', max(-$delta, 0), max($delta, 0), 'invoice_payment', $payment->id, $invoice->invoice_id.' payment edited');
             }
 
+            $was = [$payment->method, $payment->cash_account_id];
             $payment->update(['amount' => $amount, 'method' => $method, 'cash_account_id' => $account?->id]);
             $paid = round((float) $invoice->paid_amount + $delta, 2);
             $due = round((float) $invoice->due_amount - $delta, 2);
             $invoice->forceFill(['paid_amount' => $paid, 'due_amount' => $due, 'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid')])->save();
-            InvoiceEvent::create(['invoice_id' => $invoice->id, 'type' => 'payment.edited', 'payload' => ['payment_id' => $payment->id, 'from' => $old, 'to' => $amount], 'user_id' => auth()->id(), 'created_at' => now()]);
+            InvoiceEvent::create(['invoice_id' => $invoice->id, 'type' => 'payment.edited', 'payload' => ['payment_id' => $payment->id, 'from' => $old, 'to' => $amount, 'was' => $was, 'now' => [$method, $account?->id]], 'user_id' => auth()->id(), 'created_at' => now()]);
         });
     }
 

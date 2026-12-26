@@ -72,7 +72,7 @@ const canPay = computed(() => {
     if (busy.value || pay.value.amount === '' || amount > payMax.value + 0.001) return false;
     return editing.value ? amount >= 0 : amount > 0 && !!pay.value.cash_account_id;
 });
-const canEdit = (p: any) => p.type === 'payment' && p.method !== 'loyalty' && props.invoice.stock_state !== 'legacy' && !['cancelled', 'returned'].includes(props.fulfillment);
+const canEdit = (p: any) => p.type === 'payment' && [null, 'cash', 'bkash', 'nagad', 'bank', 'cod'].includes(p.method) && props.invoice.stock_state !== 'legacy' && !['cancelled', 'returned'].includes(props.fulfillment);
 function openEdit(p: any) {
     editing.value = p;
     pay.value = { amount: Number(p.amount), method: p.method ?? 'cash', cash_account_id: p.cash_account_id ?? null };
