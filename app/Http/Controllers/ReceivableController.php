@@ -49,6 +49,19 @@ class ReceivableController extends Controller
     }
 
     /** Day 72: records a WhatsApp reminder for this customer's open dues and returns the wa.me link to open. */
+    /** "Add payment" on the invoice page. */
+    public function payInvoice(Request $request, \App\Models\Invoice $invoice, \App\Services\CustomerLedgerService $ledger)
+    {
+        $d = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0'],
+            'method' => ['required', 'in:cash,bkash,nagad,bank'],
+            'cash_account_id' => ['required', 'exists:cash_accounts,id'],
+        ]);
+        $ledger->payInvoice($invoice, (float) $d['amount'], \App\Models\CashAccount::findOrFail($d['cash_account_id']), $d['method']);
+
+        return back()->with('success', 'Payment recorded.');
+    }
+
     public function remind(Request $request, Customer $customer, \App\Services\Customers\DueReminders $reminders)
     {
         $sent = $reminders->send($customer, $request->user()?->id);

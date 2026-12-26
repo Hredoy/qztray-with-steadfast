@@ -144,6 +144,7 @@
         "notes": "Notes",
         "none": "None",
         "payments": "Payments",
+        "addPayment": "Add payment",
         "noPayments": "No payments recorded.",
         "method": "Method",
         "account": "Account",
