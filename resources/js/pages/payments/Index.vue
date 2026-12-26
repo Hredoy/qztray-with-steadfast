@@ -17,13 +17,13 @@ const props = defineProps<{
     payments: { data: any[]; links: any[] };
     customers: { id: number; name: string; phone?: string | null }[];
     cashAccounts: { id: number; name: string }[];
-    selected: { id: number; invoices: any[]; balance: number } | null;
+    selected: { id: number; invoices: any[]; advance: number } | null;
 }>();
 
 const { t } = useI18n();
 const { money } = useLocale();
 const page = usePage<any>();
-const canDelete = computed(() => !!page.props.auth?.can?.finance_manage);
+const canDelete = computed(() => !!page.props.can?.finance_manage);
 const methods = ['cash', 'bkash', 'nagad', 'bank'];
 const busy = ref(false);
 const send = (method: 'post' | 'put' | 'delete', url: string, data: Record<string, any>, done: () => void) => {
@@ -50,6 +50,8 @@ function submit() {
     send('post', route('payments.store'), { ...form.value, customer_id: customerId.value }, () => (form.value = { ...form.value, amount: '', ref: '' }));
 }
 
+const useAdvance = () => send('post', route('payments.apply-advance'), { customer_id: customerId.value }, () => {});
+
 const editing = ref<any>(null);
 const edit = ref({ amount: '' as number | string, method: 'cash', cash_account_id: null as number | null });
 function openEdit(p: any) {
@@ -59,7 +61,8 @@ function openEdit(p: any) {
 const saveEdit = () => send('put', route('payments.update', editing.value.id), edit.value, () => (editing.value = null));
 const deleting = ref<any>(null);
 const remove = () => send('delete', route('payments.destroy', deleting.value.id), {}, () => (deleting.value = null));
-const canChange = (p: any) => p.type !== 'deposit' && [null, 'cash', 'bkash', 'nagad', 'bank', 'cod'].includes(p.method);
+const canEdit = (p: any) => p.type !== 'deposit' && [null, 'cash', 'bkash', 'nagad', 'bank', 'cod'].includes(p.method);
+const canRemove = (p: any) => canDelete.value && (canEdit(p) || p.method === 'advance');
 </script>
 
 <template>
@@ -74,7 +77,8 @@ const canChange = (p: any) => p.type !== 'deposit' && [null, 'cash', 'bkash', 'n
                 <template v-if="selected">
                     <p class="font-semibold">
                         {{ t('payments.totalDue') }}: <span class="tabular-nums" :class="totalDue > 0 ? 'text-destructive' : ''">{{ money(totalDue) }}</span>
-                        <span v-if="selected.balance < 0" class="ml-4">{{ t('payments.advance') }}: <span class="tabular-nums">{{ money(-selected.balance) }}</span></span>
+                        <span v-if="selected.advance > 0" class="ml-4">{{ t('payments.advance') }}: <span class="tabular-nums">{{ money(selected.advance) }}</span></span>
+                        <Button v-if="selected.advance > 0 && totalDue > 0" type="button" variant="outline" class="ml-3 h-11 sm:h-9" :disabled="busy" @click="useAdvance">{{ t('payments.useAdvance') }}</Button>
                     </p>
 
                     <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" @submit.prevent="submit">
@@ -119,10 +123,8 @@ const canChange = (p: any) => p.type !== 'deposit' && [null, 'cash', 'bkash', 'n
                             <td class="p-3">{{ p.method ? formatStatus(p.method) : '—' }}<span v-if="p.cash_account" class="text-muted-foreground"> · {{ p.cash_account.name }}</span></td>
                             <td class="p-3 text-right font-semibold tabular-nums">{{ money(p.amount) }}</td>
                             <td class="p-3 text-right whitespace-nowrap">
-                                <template v-if="canChange(p)">
-                                    <Button variant="ghost" class="h-11 sm:h-9" @click="openEdit(p)">{{ t('payments.edit') }}</Button>
-                                    <Button v-if="canDelete" variant="ghost" class="text-destructive h-11 sm:h-9" @click="deleting = p">{{ t('payments.delete') }}</Button>
-                                </template>
+                                <Button v-if="canEdit(p)" variant="ghost" class="h-11 sm:h-9" @click="openEdit(p)">{{ t('payments.edit') }}</Button>
+                                <Button v-if="canRemove(p)" variant="ghost" class="text-destructive h-11 sm:h-9" @click="deleting = p">{{ t('payments.delete') }}</Button>
                             </td>
                         </tr>
                         <tr v-if="!payments.data.length"><td colspan="6" class="text-muted-foreground p-4 text-center">{{ t('payments.empty') }}</td></tr>

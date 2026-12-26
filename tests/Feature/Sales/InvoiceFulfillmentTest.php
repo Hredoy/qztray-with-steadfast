@@ -198,6 +198,30 @@ class InvoiceFulfillmentTest extends TestCase
         $this->assertSame(0, \App\Models\InvoicePayment::count());
     }
 
+    public function test_use_advance_moves_money_without_new_cash_and_delete_returns_it(): void
+    {
+        $customer = \App\Models\Customer::create(['name' => 'A', 'phone' => '01700000010']);
+        $account = \App\Models\CashAccount::create(['name' => 'Till', 'type' => 'cash_in_hand', 'current_balance' => 0]);
+        $this->actingAs(\App\Models\User::factory()->create());
+        $ledger = app(\App\Services\CustomerLedgerService::class);
+        $this->post(route('payments.store'), ['customer_id' => $customer->id, 'amount' => 250, 'method' => 'cash', 'cash_account_id' => $account->id]);
+        $inv = $this->owing('delivered', 1);
+        $inv->forceFill(['customer_id' => $customer->id])->save();
+        $balance = $ledger->balance($customer);
+
+        $this->post(route('payments.apply-advance'), ['customer_id' => $customer->id, 'invoice_id' => $inv->id])->assertSessionHasNoErrors();
+        $this->assertEquals(0, $inv->fresh()->due_amount);
+        $this->assertEquals(50, $ledger->availableAdvance($customer->id));
+        $this->assertEquals(250, $account->fresh()->current_balance);
+        $this->assertEquals($balance, $ledger->balance($customer));
+
+        \Illuminate\Support\Facades\Gate::before(fn () => true);
+        $this->delete(route('payments.destroy', $inv->payments()->firstOrFail()))->assertSessionHasNoErrors();
+        $this->assertEquals(200, $inv->fresh()->due_amount);
+        $this->assertEquals(250, $ledger->availableAdvance($customer->id));
+        $this->assertEquals(250, $account->fresh()->current_balance);
+    }
+
     public function test_customer_list_shows_and_filters_dues(): void
     {
         $owes = \App\Models\Customer::create(['name' => 'Owes', 'phone' => '01700000001']);

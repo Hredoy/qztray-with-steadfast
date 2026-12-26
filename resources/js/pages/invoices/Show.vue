@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ChevronDown, Copy, MoreHorizontal, Phone, RefreshCw } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -25,6 +25,7 @@ const props = defineProps<{
     couriers: { id: number; code: string; name: string; driver: string }[];
     shipments: any[];
     cashAccounts: { id: number; name: string }[];
+    advance: number;
     preorder?: { held: number; default: string; cashAccounts: { id: number; name: string }[]; targets: { id: number; invoice_id: string; grand_total: number }[] } | null;
 }>();
 
@@ -66,6 +67,13 @@ const pay = ref({ amount: '' as number | string, method: 'cash', cash_account_id
 // Open pre-orders use the deposit button instead; legacy, cancelled and returned invoices take no payment.
 const canAddPayment = computed(() => due.value > 0 && !props.preorder && props.invoice.stock_state !== 'legacy' && !['cancelled', 'returned'].includes(props.fulfillment));
 const editing = ref<any>(null);
+const page = usePage<any>();
+const deletingPayment = ref<any>(null);
+const canRemove = (p: any) => !!page.props.can?.finance_manage && (canEdit(p) || p.method === 'advance') && !['cancelled', 'returned'].includes(props.fulfillment);
+function removePayment() {
+    router.delete(route('payments.destroy', deletingPayment.value.id), { preserveScroll: true, onSuccess: () => (deletingPayment.value = null), onError: (e) => toast.error(Object.values(e)[0]) });
+}
+const useAdvance = () => post(route('payments.apply-advance'), { customer_id: props.invoice.customer_id, invoice_id: props.invoice.id });
 const payMax = computed(() => due.value + Number(editing.value?.amount ?? 0));
 const canPay = computed(() => {
     const amount = Number(pay.value.amount);
@@ -419,10 +427,12 @@ const summaryRow = 'focus-visible:ring-ring min-h-11 cursor-pointer rounded px-4
                                 </div>
                                 <p :class="['shrink-0 font-semibold tabular-nums', p.type === 'refund' ? 'text-destructive' : '']">{{ p.type === 'refund' ? '-' : '' }}{{ money(p.amount) }}</p>
                                 <Button v-if="canEdit(p)" variant="ghost" class="h-11 shrink-0 sm:h-9" @click="openEdit(p)">{{ t('fulfillment.show.editPayment') }}</Button>
+                                <Button v-if="canRemove(p)" variant="ghost" class="text-destructive h-11 shrink-0 sm:h-9" @click="deletingPayment = p">{{ t('payments.delete') }}</Button>
                             </li>
                         </ul>
                         <Button v-if="preorder && due > 0" variant="outline" class="mt-2 h-11 w-full sm:h-9" @click="depositOpen = true">{{ t('preorder.deposit.add') }}</Button>
                         <Button v-if="canAddPayment" variant="outline" class="mt-2 h-11 w-full sm:h-9" @click="openPay">{{ t('fulfillment.show.addPayment') }}</Button>
+                        <Button v-if="canAddPayment && advance > 0" variant="outline" class="mt-2 h-11 w-full sm:h-9" :disabled="busy" @click="useAdvance">{{ t('payments.useAdvance') }} ({{ money(advance) }})</Button>
                     </section>
 
                     <details v-if="events.length" :class="panel">
@@ -441,6 +451,8 @@ const summaryRow = 'focus-visible:ring-ring min-h-11 cursor-pointer rounded px-4
         <ShipDialog v-model:open="shipOpen" :invoice="invoice" :couriers="couriers" />
         <PreorderDialogs v-if="preorder" v-model:deposit="depositOpen" v-model:cancel="preCancelOpen" :invoice="invoice" :preorder="preorder" />
         <ConfirmDialog v-model:open="deleteOpen" :title="t('fulfillment.show.confirmDelete')" :confirm-label="t('fulfillment.show.delete')" destructive @confirm="router.delete(`/invoices/${invoice.id}`)" />
+
+        <ConfirmDialog :open="deletingPayment !== null" :title="t('payments.confirmDelete')" :confirm-label="t('payments.delete')" destructive @update:open="(o: boolean) => !o && (deletingPayment = null)" @confirm="removePayment" />
 
         <Dialog v-model:open="payOpen">
             <DialogContent class="max-h-[90dvh] overflow-y-auto">
