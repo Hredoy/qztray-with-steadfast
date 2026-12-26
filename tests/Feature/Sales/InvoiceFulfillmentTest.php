@@ -214,6 +214,11 @@ class InvoiceFulfillmentTest extends TestCase
         $this->assertEquals(50, $ledger->availableAdvance($customer->id));
         $this->assertEquals(250, $account->fresh()->current_balance);
         $this->assertEquals($balance, $ledger->balance($customer));
+        $this->artisan('erp:backfill-customer-ledger --apply')->assertSuccessful();
+        $this->assertEquals($balance + 240, $ledger->balance($customer)); // adds the missing sale only, no second credit
+
+        // Removal returns the money to whoever paid the advance, even if the invoice was moved since.
+        $inv->forceFill(['customer_id' => \App\Models\Customer::create(['name' => 'B', 'phone' => '01700000011'])->id])->save();
 
         \Illuminate\Support\Facades\Gate::before(fn () => true);
         $this->delete(route('payments.destroy', $inv->payments()->firstOrFail()))->assertSessionHasNoErrors();
