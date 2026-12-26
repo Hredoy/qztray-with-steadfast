@@ -215,7 +215,7 @@ class CustomerLedgerService
                     if ($take <= 0) {
                         continue;
                     }
-                    $invoice->payments()->create(['type' => 'payment', 'amount' => $take, 'cash_account_id' => $advance->cash_account_id,
+                    $invoice->payments()->create(['type' => 'payment', 'amount' => $take, 'customer_id' => $customer->id, 'cash_account_id' => $advance->cash_account_id,
                         'method' => 'advance', 'ref' => $advance->method, 'paid_at' => now(), 'user_id' => auth()->id()]);
                     $this->moveBalance($invoice, $take);
                     $advance->amount = round((float) $advance->amount - $take, 2);
@@ -243,7 +243,7 @@ class CustomerLedgerService
             }
             $this->moveBalance($invoice, -(float) $payment->amount);
             InvoiceEvent::create(['invoice_id' => $invoice->id, 'type' => 'payment.removed', 'payload' => ['payment_id' => $payment->id, 'amount' => (float) $payment->amount], 'user_id' => auth()->id(), 'created_at' => now()]);
-            $payment->update(['invoice_id' => null, 'customer_id' => $invoice->customer_id, 'type' => 'advance', 'method' => $payment->ref, 'ref' => null]);
+            $payment->update(['invoice_id' => null, 'type' => 'advance', 'method' => $payment->ref, 'ref' => null]);
         });
     }
 

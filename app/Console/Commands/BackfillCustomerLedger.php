@@ -44,7 +44,9 @@ class BackfillCustomerLedger extends Command
 
                 return;
             }
-            foreach ($inv->payments()->where('type', 'payment')->orderBy('id')->get() as $p) {
+            foreach ($inv->payments()->where('type', 'payment')
+                // Paid from advance: the advance already credited the ledger.
+                ->where(fn ($q) => $q->whereNull('method')->orWhere('method', '!=', 'advance'))->orderBy('id')->get() as $p) {
                 $payments++;
                 $apply && $ledger->postPayment($inv, $p);
             }
