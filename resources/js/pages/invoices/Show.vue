@@ -24,6 +24,7 @@ const props = defineProps<{
     fulfillment: string;
     couriers: { id: number; code: string; name: string; driver: string }[];
     shipments: any[];
+    cashAccounts: { id: number; name: string }[];
     preorder?: { held: number; default: string; cashAccounts: { id: number; name: string }[]; targets: { id: number; invoice_id: string; grand_total: number }[] } | null;
 }>();
 
@@ -60,6 +61,19 @@ const failedJobs = computed(() => props.printJobs.filter((j) => j.status === 'fa
 
 const shipOpen = ref(false);
 const depositOpen = ref(false);
+const payOpen = ref(false);
+const pay = ref({ amount: '' as number | string, method: 'cash', cash_account_id: null as number | null });
+// Open pre-orders use the deposit button instead; legacy, cancelled and returned invoices take no payment.
+const canAddPayment = computed(() => due.value > 0 && !props.preorder && props.invoice.stock_state !== 'legacy' && !['cancelled', 'returned'].includes(props.fulfillment));
+const canPay = computed(() => Number(pay.value.amount) > 0 && Number(pay.value.amount) <= due.value + 0.001 && !!pay.value.cash_account_id && !busy.value);
+function openPay() {
+    pay.value = { amount: due.value, method: 'cash', cash_account_id: props.cashAccounts[0]?.id ?? null };
+    payOpen.value = true;
+}
+function submitPay() {
+    if (!canPay.value) return;
+    post(route('invoices.payments.store', props.invoice.id), pay.value, () => (payOpen.value = false));
+}
 const preCancelOpen = ref(false);
 const deleteOpen = ref(false);
 const reasonAction = ref<'return' | 'cancel' | null>(null);
@@ -392,6 +406,7 @@ const summaryRow = 'focus-visible:ring-ring min-h-11 cursor-pointer rounded px-4
                             </li>
                         </ul>
                         <Button v-if="preorder && due > 0" variant="outline" class="mt-2 h-11 w-full sm:h-9" @click="depositOpen = true">{{ t('preorder.deposit.add') }}</Button>
+                        <Button v-if="canAddPayment" variant="outline" class="mt-2 h-11 w-full sm:h-9" @click="openPay">{{ t('fulfillment.show.addPayment') }}</Button>
                     </section>
 
                     <details v-if="events.length" :class="panel">
@@ -410,6 +425,24 @@ const summaryRow = 'focus-visible:ring-ring min-h-11 cursor-pointer rounded px-4
         <ShipDialog v-model:open="shipOpen" :invoice="invoice" :couriers="couriers" />
         <PreorderDialogs v-if="preorder" v-model:deposit="depositOpen" v-model:cancel="preCancelOpen" :invoice="invoice" :preorder="preorder" />
         <ConfirmDialog v-model:open="deleteOpen" :title="t('fulfillment.show.confirmDelete')" :confirm-label="t('fulfillment.show.delete')" destructive @confirm="router.delete(`/invoices/${invoice.id}`)" />
+
+        <Dialog v-model:open="payOpen">
+            <DialogContent class="max-h-[90dvh] overflow-y-auto">
+                <DialogHeader><DialogTitle>{{ t('fulfillment.show.addPayment') }}</DialogTitle></DialogHeader>
+                <p class="text-sm">{{ t('fulfillment.show.due') }}: {{ money(due) }}</p>
+                <label class="grid gap-1 text-sm">{{ t('preorder.deposit.amount') }}<input v-model="pay.amount" type="number" inputmode="decimal" min="0.01" step="0.01" :class="field" /></label>
+                <label class="grid gap-1 text-sm">{{ t('preorder.deposit.method') }}
+                    <select v-model="pay.method" :class="field"><option v-for="m in ['cash', 'bkash', 'nagad', 'bank']" :key="m" :value="m">{{ t(`sales.${m}`) }}</option></select>
+                </label>
+                <label class="grid gap-1 text-sm">{{ t('preorder.deposit.account') }}
+                    <select v-model="pay.cash_account_id" :class="field"><option v-for="a in cashAccounts" :key="a.id" :value="a.id">{{ a.name }}</option></select>
+                </label>
+                <DialogFooter class="gap-2">
+                    <Button variant="outline" class="h-11 sm:h-9" @click="payOpen = false">{{ t('fulfillment.close') }}</Button>
+                    <Button class="h-11 sm:h-9" :disabled="!canPay" @click="submitPay">{{ t('fulfillment.confirm') }}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         <Dialog :open="reasonAction !== null" @update:open="(o: boolean) => !o && (reasonAction = null)">
             <DialogContent>

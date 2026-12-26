@@ -120,17 +120,41 @@ class InvoiceFulfillmentTest extends TestCase
         $this->assertSame('none', $inv->fresh()->stock_state);
     }
 
-    public function test_deliver_and_pickup_clear_the_due_as_paid(): void
+    private function owing(string $from, int $deliveryType): Invoice
     {
-        foreach (['shipped' => 'deliver', 'fulfilling' => 'pickup'] as $from => $action) {
-            [$inv] = $this->invoice($from, 'deducted');
-            $inv->forceFill(['grand_total' => 240, 'paid_amount' => 40, 'due_amount' => 200, 'payment_status' => 'partial'])->save();
-            $out = app(F::class)->{$action}($inv);
-            $this->assertSame('paid', $out->payment_status);
-            $this->assertEquals(0, $out->due_amount);
-            $this->assertEquals(240, $out->paid_amount);
-            $this->assertEquals(200, $inv->payments()->sum('amount'));
-        }
+        [$inv] = $this->invoice($from, 'deducted');
+        $inv->forceFill(['delivery_type' => $deliveryType, 'grand_total' => 240, 'paid_amount' => 40, 'due_amount' => 200, 'payment_status' => 'partial'])->save();
+
+        return $inv;
+    }
+
+    public function test_courier_delivery_clears_the_due_as_collected(): void
+    {
+        $inv = $this->owing('shipped', 2);
+        $out = app(F::class)->deliver($inv);
+        $this->assertSame('paid', $out->payment_status);
+        $this->assertEquals(0, $out->due_amount);
+        $this->assertEquals(200, $inv->payments()->sum('amount'));
+    }
+
+    public function test_pickup_stays_due_until_payment_is_added(): void
+    {
+        $inv = app(F::class)->pickup($this->owing('fulfilling', 1));
+        $this->assertEquals(200, $inv->due_amount);
+        $this->assertSame('partial', $inv->payment_status);
+        $this->assertSame(0, $inv->payments()->count());
+
+        $account = \App\Models\CashAccount::create(['name' => 'Till', 'type' => 'cash_in_hand', 'current_balance' => 0]);
+        $this->actingAs(\App\Models\User::factory()->create());
+        $pay = fn ($amount) => $this->post(route('invoices.payments.store', $inv), ['amount' => $amount, 'method' => 'cash', 'cash_account_id' => $account->id]);
+
+        $pay(201)->assertSessionHasErrors('amount');
+        $pay(50)->assertSessionHasNoErrors();
+        $this->assertEquals(150, $inv->fresh()->due_amount);
+        $pay(150)->assertSessionHasNoErrors();
+        $this->assertSame('paid', $inv->fresh()->payment_status);
+        $this->assertEquals(200, $account->fresh()->current_balance);
+        $pay(1)->assertSessionHasErrors('amount');
     }
 
     public function test_cancel_releases_reservation(): void

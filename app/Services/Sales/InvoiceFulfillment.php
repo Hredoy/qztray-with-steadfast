@@ -186,12 +186,12 @@ class InvoiceFulfillment
         });
     }
 
-    /** Delivered / picked up means the money is in: record whatever is still due as paid (collected on delivery) so due clears to 0. */
+    /** Courier delivery means the courier collected the cash: record what is still due as paid. */
     private function settleDue(Invoice $invoice): void
     {
         $due = round((float) $invoice->due_amount, 2);
-        // POS sales on credit are deliberately left owing: the customer pays the balance later.
-        if ($due <= 0 || $invoice->register_session_id) {
+        // Pickup / local sales (POS included) stay owing until a payment is actually added.
+        if ($due <= 0 || (int) $invoice->delivery_type === 1) {
             return;
         }
         $payment = $invoice->payments()->create([

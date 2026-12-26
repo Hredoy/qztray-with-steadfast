@@ -11,6 +11,8 @@ use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use App\Services\Sales\InvoiceFulfillment;
 
 /**
  * Day 54: the one writer of customer_ledger. balance = debits - credits (positive = customer owes us, negative = customer credit).
@@ -100,12 +102,7 @@ class CustomerLedgerService
                     break;
                 }
                 $take = min($remaining, (float) $invoice->due_amount);
-                $payment = $invoice->payments()->create(['type' => 'payment', 'amount' => $take, 'cash_account_id' => $account->id,
-                    'method' => $method, 'ref' => $ref, 'paid_at' => now(), 'user_id' => auth()->id()]);
-                $due = round((float) $invoice->due_amount - $take, 2);
-                $invoice->forceFill(['paid_amount' => round((float) $invoice->paid_amount + $take, 2), 'due_amount' => $due,
-                    'payment_status' => $due <= 0 ? 'paid' : 'partial'])->save();
-                $this->postPayment($invoice, $payment);
+                $this->applyPayment($invoice, $take, $account, $method, $ref);
                 $allocations[$invoice->id] = $take;
                 $remaining = round($remaining - $take, 2);
             }
@@ -116,6 +113,34 @@ class CustomerLedgerService
 
             return [$allocations, $remaining];
         });
+    }
+
+    /** A payment against one chosen invoice. Also works with no saved customer (cash ledger only). */
+    public function payInvoice(Invoice $invoice, float $amount, CashAccount $account, string $method): void
+    {
+        DB::transaction(function () use ($invoice, $amount, $account, $method) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            $amount = round($amount, 2);
+            // Open pre-orders take money through their deposit flow.
+            if ($invoice->stock_state === 'legacy' || in_array($invoice->fulfillment_status, ['cancelled', 'returned', ...InvoiceFulfillment::PREORDER_STATES], true)) {
+                throw ValidationException::withMessages(['amount' => 'This invoice cannot take a payment.']);
+            }
+            if ($amount <= 0 || $amount > (float) $invoice->due_amount + 0.001) {
+                throw ValidationException::withMessages(['amount' => "Enter an amount up to the balance due ({$invoice->due_amount})."]);
+            }
+            $this->cash->post($account, CashLedgerEntry::SOURCE_SALE, $invoice->id, $amount);
+            $this->applyPayment($invoice, $amount, $account, $method);
+        });
+    }
+
+    private function applyPayment(Invoice $invoice, float $amount, CashAccount $account, ?string $method, ?string $ref = null): void
+    {
+        $payment = $invoice->payments()->create(['type' => 'payment', 'amount' => $amount, 'cash_account_id' => $account->id,
+            'method' => $method, 'ref' => $ref, 'paid_at' => now(), 'user_id' => auth()->id()]);
+        $due = round((float) $invoice->due_amount - $amount, 2);
+        $invoice->forceFill(['paid_amount' => round((float) $invoice->paid_amount + $amount, 2), 'due_amount' => $due,
+            'payment_status' => $due <= 0 ? 'paid' : 'partial'])->save();
+        $this->postPayment($invoice, $payment);
     }
 
     /** @return array{opening: float, rows: array, closing: float, from: ?string, to: ?string} */

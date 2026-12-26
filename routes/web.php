@@ -231,6 +231,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
     Route::post('/invoices/{invoice}/fulfillment/{action}', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'transition'])->name('invoices.fulfillment');
+    Route::post('/invoices/{invoice}/payments', [\App\Http\Controllers\ReceivableController::class, 'payInvoice'])->name('invoices.payments.store');
     Route::post('/invoices/{invoice}/ship', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'ship'])->name('invoices.ship');
     Route::post('/shipments/{shipment}/track', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'track'])->name('shipments.track');
 
