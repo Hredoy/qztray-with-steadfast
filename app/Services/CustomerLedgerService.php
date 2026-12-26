@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\InvoiceEvent;
 use App\Models\BusinessSetting;
 use App\Models\CashAccount;
 use App\Models\CashLedgerEntry;
@@ -130,6 +131,39 @@ class CustomerLedgerService
             }
             $this->cash->post($account, CashLedgerEntry::SOURCE_SALE, $invoice->id, $amount);
             $this->applyPayment($invoice, $amount, $account, $method);
+        });
+    }
+
+    /** Correct a recorded payment: only the difference moves cash, the invoice and the customer ledger. */
+    public function updatePayment(InvoicePayment $payment, float $amount, ?string $method, ?CashAccount $account): void
+    {
+        DB::transaction(function () use ($payment, $amount, $method, $account) {
+            $invoice = Invoice::whereKey($payment->invoice_id)->lockForUpdate()->firstOrFail();
+            $payment = InvoicePayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $amount = round($amount, 2);
+            $old = round((float) $payment->amount, 2);
+            $delta = round($amount - $old, 2);
+
+            if ($payment->type !== 'payment' || $payment->method === 'loyalty' || $invoice->stock_state === 'legacy' || in_array($invoice->fulfillment_status, ['cancelled', 'returned'], true)) {
+                throw ValidationException::withMessages(['amount' => 'This payment cannot be edited.']);
+            }
+            if ($amount < 0 || $delta > (float) $invoice->due_amount + 0.001) {
+                throw ValidationException::withMessages(['amount' => 'The amount cannot exceed '.round($old + (float) $invoice->due_amount, 2).'.']);
+            }
+
+            if ($delta != 0.0 || (int) $payment->cash_account_id !== (int) $account?->id) {
+                $payment->cash_account_id && $this->cash->post(CashAccount::findOrFail($payment->cash_account_id), CashLedgerEntry::SOURCE_SALE, $invoice->id, -$old);
+                $account && $this->cash->post($account, CashLedgerEntry::SOURCE_SALE, $invoice->id, $amount);
+            }
+            if ($delta != 0.0 && $invoice->customer_id && CustomerLedgerEntry::where(['ref_type' => 'invoice_payment', 'ref_id' => $payment->id])->exists()) {
+                $this->post($invoice->customer, 'payment', max(-$delta, 0), max($delta, 0), 'invoice_payment', $payment->id, $invoice->invoice_id.' payment edited');
+            }
+
+            $payment->update(['amount' => $amount, 'method' => $method, 'cash_account_id' => $account?->id]);
+            $paid = round((float) $invoice->paid_amount + $delta, 2);
+            $due = round((float) $invoice->due_amount - $delta, 2);
+            $invoice->forceFill(['paid_amount' => $paid, 'due_amount' => $due, 'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid')])->save();
+            InvoiceEvent::create(['invoice_id' => $invoice->id, 'type' => 'payment.edited', 'payload' => ['payment_id' => $payment->id, 'from' => $old, 'to' => $amount], 'user_id' => auth()->id(), 'created_at' => now()]);
         });
     }
 

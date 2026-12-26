@@ -1,4 +1,7 @@
 {
+    "due": "Due",
+    "totalDue": "Total due remaining",
+    "dueOnly": "Due customers only",
     "group": "Group",
     "noGroup": "No group",
     "groups": {

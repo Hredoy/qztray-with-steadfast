@@ -155,6 +155,25 @@ class InvoiceFulfillmentTest extends TestCase
         $this->assertSame('paid', $inv->fresh()->payment_status);
         $this->assertEquals(200, $account->fresh()->current_balance);
         $pay(1)->assertSessionHasErrors('amount');
+
+        $payment = $inv->payments()->orderBy('id')->first();
+        $edit = fn ($amount) => $this->put(route('invoices.payments.update', [$inv, $payment]), ['amount' => $amount, 'method' => 'cash', 'cash_account_id' => $account->id]);
+        $edit(51)->assertSessionHasErrors('amount');
+        $edit(30)->assertSessionHasNoErrors();
+        $this->assertEquals(20, $inv->fresh()->due_amount);
+        $this->assertSame('partial', $inv->fresh()->payment_status);
+        $this->assertEquals(180, $account->fresh()->current_balance);
+    }
+
+    public function test_customer_list_shows_and_filters_dues(): void
+    {
+        $owes = \App\Models\Customer::create(['name' => 'Owes', 'phone' => '01700000001']);
+        \App\Models\Customer::create(['name' => 'Clear', 'phone' => '01700000002']);
+        $this->owing('delivered', 1)->forceFill(['customer_id' => $owes->id])->save();
+        $this->actingAs(\App\Models\User::factory()->create());
+
+        $this->get(route('customers.index', ['due' => 1]))->assertInertia(fn ($page) => $page
+            ->has('customers.data', 1)->where('customers.data.0.name', 'Owes')->where('totalDue', 200));
     }
 
     public function test_cancel_releases_reservation(): void
