@@ -163,6 +163,9 @@ class InvoiceFulfillmentTest extends TestCase
         $this->assertEquals(20, $inv->fresh()->due_amount);
         $this->assertSame('partial', $inv->fresh()->payment_status);
         $this->assertEquals(180, $account->fresh()->current_balance);
+
+        $payment->update(['method' => 'exchange']);
+        $edit(10)->assertSessionHasErrors('amount');
     }
 
     public function test_customer_list_shows_and_filters_dues(): void
