@@ -31,6 +31,7 @@ import { InvoiceDetail } from '../InvoiceDetail'
 import { num, ProductLines, SaleLine } from '../ProductLines'
 import { InboxModule } from './InboxModule'
 import { NewSaleModal } from './NewSaleModal'
+import { PaymentsModule } from './PaymentsModule'
 import { PreordersModule } from './PreordersModule'
 import { QuotationsModule } from './QuotationsModule'
 import type {
@@ -53,7 +54,7 @@ function customerToOption(customer: Customer): SelectOption {
   }
 }
 
-type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'products' | 'imports' | 'inbox' | 'settings'
+type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'payments' | 'products' | 'imports' | 'inbox' | 'settings'
 
 type MenuIconName = React.ComponentProps<typeof MaterialCommunityIcons>['name']
 
@@ -63,6 +64,7 @@ const menuItems: Array<{ key: TabKey; label: string; icon: MenuIconName; descrip
   { key: 'customers', label: 'Customers', icon: 'account-group-outline', description: 'Profiles, addresses, totals, and history.' },
   { key: 'orders', label: 'Quotations', icon: 'clipboard-text-outline', description: 'Quote customers, share on WhatsApp, convert to a sale.' },
   { key: 'invoices', label: 'Invoices', icon: 'file-document-outline', description: 'Billing, courier booking, and printing.' },
+  { key: 'payments', label: 'Payments', icon: 'cash-multiple', description: 'Collect dues, advances, and fix entries.' },
   { key: 'preorders', label: 'Pre-orders', icon: 'package-variant-closed-plus', description: 'Deposits, goods on the way, and ready-to-ship orders.' },
   { key: 'products', label: 'Products', icon: 'package-variant-closed', description: 'Search catalog, variants, SKU, and stock.' },
   { key: 'imports', label: 'Imports', icon: 'database-import-outline', description: 'Upload supplier PDFs and confirm stock.' },
@@ -140,6 +142,7 @@ export function HomeScreen() {
         {tab === 'orders' && <QuotationsModule token={token} />}
         {tab === 'invoices' && <InvoicesModule token={token} />}
         {tab === 'preorders' && <PreordersModule token={token} />}
+        {tab === 'payments' && <PaymentsModule token={token} />}
         {tab === 'products' && <ProductsModule token={token} />}
         {tab === 'imports' && <ImportsModule token={token} />}
         {tab === 'settings' && <SettingsModule token={token} refreshUser={refreshUser} signOut={signOut} />}
@@ -1140,6 +1143,12 @@ function InvoicesModule({ token }: { token: string }) {
         onServerPrint={() => selectedInvoice && directPrint(selectedInvoice.id, 'packaging-slip')}
         onDelete={() => selectedInvoice && remove(selectedInvoice.id)}
         onFulfill={(action) => selectedInvoice && fulfill(selectedInvoice, action)}
+        onPaid={async () => {
+          if (!selectedInvoice) return
+          const result = await apiRequest<{ data: Invoice }>(`/invoices/${selectedInvoice.id}`, { token })
+          setSelectedInvoice(result.data)
+          await load()
+        }}
       />
 
       <AppModal visible={!!reasonFor} title={reasonFor?.action === 'return' ? 'Mark as returned' : 'Cancel order'} onClose={() => setReasonFor(null)}>

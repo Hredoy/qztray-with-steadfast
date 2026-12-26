@@ -227,6 +227,23 @@ class InvoiceFulfillmentTest extends TestCase
         $this->assertEquals(250, $account->fresh()->current_balance);
     }
 
+    public function test_mobile_app_collects_and_removes_payments(): void
+    {
+        $user = \App\Models\User::factory()->create();
+        \App\Models\ApiToken::create(['user_id' => $user->id, 'name' => 't', 'token_hash' => hash('sha256', 'tok')]);
+        $account = \App\Models\CashAccount::create(['name' => 'Till', 'type' => 'cash_in_hand', 'current_balance' => 0]);
+        $inv = $this->owing('delivered', 1);
+        $pay = ['amount' => 80, 'method' => 'cash', 'cash_account_id' => $account->id];
+
+        $this->getJson('/api/mobile/payments')->assertUnauthorized();
+        $this->withToken('tok')->postJson("/api/mobile/invoices/{$inv->id}/payments", ['amount' => 999] + $pay)->assertStatus(422);
+        $this->withToken('tok')->postJson("/api/mobile/invoices/{$inv->id}/payments", $pay)->assertOk()->assertJsonPath('message', 'Payment recorded.');
+        $data = $this->withToken('tok')->getJson("/api/mobile/payments?invoice_id={$inv->id}")->assertOk()
+            ->assertJsonPath('dues.0.due', 120)->assertJsonPath('payments.0.can_delete', false)->json();
+        $this->withToken('tok')->deleteJson('/api/mobile/payments/'.$data['payments'][0]['id'])->assertForbidden();
+        $this->assertEquals(80, $account->fresh()->current_balance);
+    }
+
     public function test_customer_list_shows_and_filters_dues(): void
     {
         $owes = \App\Models\Customer::create(['name' => 'Owes', 'phone' => '01700000001']);

@@ -5,6 +5,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 
 import { FulfillAction, fulfillmentState, fulfillSteps, isPickup, nextAction, stepIndex } from './fulfillment'
 import { InvoiceActions } from './InvoiceActions'
+import { AppModal } from './components'
+import { PaymentPanel } from './PaymentPanel'
 import { ThemeColors, useTheme } from './theme'
 import type { Invoice } from './types'
 
@@ -51,9 +53,11 @@ type Props = {
   onServerPrint: () => void
   onDelete: () => void
   onFulfill: (action: FulfillAction) => void
+  onPaid: () => void
 }
 
-export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit, onBookOrTrack, onServerPrint, onDelete, onFulfill }: Props) {
+export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit, onBookOrTrack, onServerPrint, onDelete, onFulfill, onPaid }: Props) {
+  const [paymentsOpen, setPaymentsOpen] = React.useState(false)
   const { colors } = useTheme()
   const { height } = useWindowDimensions()
   const actionProps = { token, booked, onEdit, onBookOrTrack, onServerPrint, onDelete, onFulfill }
@@ -104,11 +108,16 @@ export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit
                   </View>
                   <View style={[s.heroDivider, { backgroundColor: colors.onBrand }]} />
                   <View style={s.heroStat}>
-                    <Text style={[s.heroStatLabel, { color: colors.onBrand }]}>Due / COD</Text>
-                    <Text style={[s.heroStatValue, { color: colors.onBrand }]}>{money(invoice.cod || due)}</Text>
+                    <Text style={[s.heroStatLabel, { color: colors.onBrand }]}>Due</Text>
+                    <Text style={[s.heroStatValue, { color: colors.onBrand }]}>{money(due)}</Text>
                   </View>
                 </View>
               </View>
+
+              <Pressable onPress={() => setPaymentsOpen(true)} style={({ pressed }) => [s.next, { backgroundColor: colors.brand, opacity: pressed ? 0.85 : 1 }]}>
+                <MaterialCommunityIcons name="cash-multiple" size={20} color={colors.onBrand} />
+                <Text style={[s.nextLabel, { color: colors.onBrand }]}>Payments</Text>
+              </Pressable>
 
               <Section icon="progress-check" title="Fulfillment" colors={colors}>
                 {ended ? (
@@ -197,6 +206,11 @@ export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit
           </>
         ) : null}
       </View>
+      {invoice ? (
+        <AppModal visible={paymentsOpen} title={`Payments · ${invoice.invoice_id}`} onClose={() => setPaymentsOpen(false)}>
+          <PaymentPanel token={token} invoiceId={invoice.id} onChanged={onPaid} />
+        </AppModal>
+      ) : null}
     </Modal>
   )
 }

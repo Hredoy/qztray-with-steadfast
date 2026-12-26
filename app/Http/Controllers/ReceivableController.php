@@ -59,7 +59,7 @@ class ReceivableController extends Controller
         ]);
         $ledger->payInvoice($invoice, (float) $d['amount'], \App\Models\CashAccount::findOrFail($d['cash_account_id']), $d['method']);
 
-        return back()->with('success', 'Payment recorded.');
+        return $this->done($request, 'Payment recorded.');
     }
 
     public function updatePayment(Request $request, \App\Models\Invoice $invoice, \App\Models\InvoicePayment $payment, \App\Services\CustomerLedgerService $ledger)
