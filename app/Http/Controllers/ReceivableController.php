@@ -62,6 +62,19 @@ class ReceivableController extends Controller
         return back()->with('success', 'Payment recorded.');
     }
 
+    public function updatePayment(Request $request, \App\Models\Invoice $invoice, \App\Models\InvoicePayment $payment, \App\Services\CustomerLedgerService $ledger)
+    {
+        abort_unless($payment->invoice_id === $invoice->id, 404);
+        $d = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0'],
+            'method' => ['required', 'in:cash,bkash,nagad,bank,cod'],
+            'cash_account_id' => ['nullable', 'exists:cash_accounts,id'],
+        ]);
+        $ledger->updatePayment($payment, (float) $d['amount'], $d['method'], isset($d['cash_account_id']) ? \App\Models\CashAccount::findOrFail($d['cash_account_id']) : null);
+
+        return back()->with('success', 'Payment updated.');
+    }
+
     public function remind(Request $request, Customer $customer, \App\Services\Customers\DueReminders $reminders)
     {
         $sent = $reminders->send($customer, $request->user()?->id);

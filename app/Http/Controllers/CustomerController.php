@@ -14,21 +14,29 @@ class CustomerController extends Controller
     {
         $q = $request->string('q')->toString();
 
-        $customers = Customer::query()
-            ->with(['addresses', 'group:id,name'])
+        $dueOnly = $request->boolean('due');
+
+        $query = Customer::query()
             ->when($q, function ($query) use ($q) {
                 $query->where(function ($sub) use ($q) {
                     $sub->where('name', 'like', "%{$q}%")
                         ->orWhere('phone', 'like', "%{$q}%");
                 });
             })
+            ->when($dueOnly, fn ($query) => $query->whereHas('invoices', fn ($i) => $i->owing()));
+        $totalDue = (float) \App\Models\Invoice::owing()->whereIn('customer_id', (clone $query)->select('id'))->sum('due_amount');
+
+        $customers = $query
+            ->with(['addresses', 'group:id,name'])
+            ->withSum(['invoices as due' => fn ($i) => $i->owing()], 'due_amount')
             ->latest('id')
             ->paginate(15)
             ->withQueryString();
 
         return Inertia::render('customers/Index', [
             'customers' => $customers,
-            'filters' => ['q' => $q],
+            'filters' => ['q' => $q, 'due' => $dueOnly],
+            'totalDue' => $totalDue,
             'duplicateGroups' => auth()->user()?->can('customers.merge') ? app(\App\Services\Customers\CustomerMerge::class)->duplicates()->count() : 0,
         ]);
     }

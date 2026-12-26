@@ -171,4 +171,10 @@ class Invoice extends Model
             }
         });
     }
+
+    /** Still owed. Legacy, cancelled and returned invoices do not count. */
+    public function scopeOwing($query)
+    {
+        return $query->where('due_amount', '>', 0)->where('stock_state', '!=', 'legacy')->whereNotIn('fulfillment_status', ['cancelled', 'returned']);
+    }
 }

@@ -65,14 +65,29 @@ const payOpen = ref(false);
 const pay = ref({ amount: '' as number | string, method: 'cash', cash_account_id: null as number | null });
 // Open pre-orders use the deposit button instead; legacy, cancelled and returned invoices take no payment.
 const canAddPayment = computed(() => due.value > 0 && !props.preorder && props.invoice.stock_state !== 'legacy' && !['cancelled', 'returned'].includes(props.fulfillment));
-const canPay = computed(() => Number(pay.value.amount) > 0 && Number(pay.value.amount) <= due.value + 0.001 && !!pay.value.cash_account_id && !busy.value);
+const editing = ref<any>(null);
+const payMax = computed(() => due.value + Number(editing.value?.amount ?? 0));
+const canPay = computed(() => {
+    const amount = Number(pay.value.amount);
+    if (busy.value || pay.value.amount === '' || amount > payMax.value + 0.001) return false;
+    return editing.value ? amount >= 0 : amount > 0 && !!pay.value.cash_account_id;
+});
+const canEdit = (p: any) => p.type === 'payment' && p.method !== 'loyalty' && props.invoice.stock_state !== 'legacy' && !['cancelled', 'returned'].includes(props.fulfillment);
+function openEdit(p: any) {
+    editing.value = p;
+    pay.value = { amount: Number(p.amount), method: p.method ?? 'cash', cash_account_id: p.cash_account_id ?? null };
+    payOpen.value = true;
+}
 function openPay() {
+    editing.value = null;
     pay.value = { amount: due.value, method: 'cash', cash_account_id: props.cashAccounts[0]?.id ?? null };
     payOpen.value = true;
 }
 function submitPay() {
     if (!canPay.value) return;
-    post(route('invoices.payments.store', props.invoice.id), pay.value, () => (payOpen.value = false));
+    const done = () => (payOpen.value = false);
+    if (editing.value) router.put(route('invoices.payments.update', [props.invoice.id, editing.value.id]), pay.value, { preserveScroll: true, onSuccess: done, onError: (e) => toast.error(Object.values(e)[0]) });
+    else post(route('invoices.payments.store', props.invoice.id), pay.value, done);
 }
 const preCancelOpen = ref(false);
 const deleteOpen = ref(false);
@@ -403,6 +418,7 @@ const summaryRow = 'focus-visible:ring-ring min-h-11 cursor-pointer rounded px-4
                                     <p class="text-muted-foreground text-xs break-words">{{ formatDateTime(p.paid_at ?? p.created_at) }}<span v-if="p.cash_account?.name"> · {{ p.cash_account.name }}</span><span v-if="p.ref"> · {{ p.ref }}</span></p>
                                 </div>
                                 <p :class="['shrink-0 font-semibold tabular-nums', p.type === 'refund' ? 'text-destructive' : '']">{{ p.type === 'refund' ? '-' : '' }}{{ money(p.amount) }}</p>
+                                <Button v-if="canEdit(p)" variant="ghost" class="h-11 shrink-0 sm:h-9" @click="openEdit(p)">{{ t('fulfillment.show.editPayment') }}</Button>
                             </li>
                         </ul>
                         <Button v-if="preorder && due > 0" variant="outline" class="mt-2 h-11 w-full sm:h-9" @click="depositOpen = true">{{ t('preorder.deposit.add') }}</Button>
@@ -428,14 +444,14 @@ const summaryRow = 'focus-visible:ring-ring min-h-11 cursor-pointer rounded px-4
 
         <Dialog v-model:open="payOpen">
             <DialogContent class="max-h-[90dvh] overflow-y-auto">
-                <DialogHeader><DialogTitle>{{ t('fulfillment.show.addPayment') }}</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>{{ t(editing ? 'fulfillment.show.editPayment' : 'fulfillment.show.addPayment') }}</DialogTitle></DialogHeader>
                 <p class="text-sm">{{ t('fulfillment.show.due') }}: {{ money(due) }}</p>
-                <label class="grid gap-1 text-sm">{{ t('preorder.deposit.amount') }}<input v-model="pay.amount" type="number" inputmode="decimal" min="0.01" step="0.01" :class="field" /></label>
+                <label class="grid gap-1 text-sm">{{ t('preorder.deposit.amount') }}<input v-model="pay.amount" type="number" inputmode="decimal" min="0" step="0.01" :class="field" /></label>
                 <label class="grid gap-1 text-sm">{{ t('preorder.deposit.method') }}
-                    <select v-model="pay.method" :class="field"><option v-for="m in ['cash', 'bkash', 'nagad', 'bank']" :key="m" :value="m">{{ t(`sales.${m}`) }}</option></select>
+                    <select v-model="pay.method" :class="field"><option v-if="editing?.method === 'cod'" value="cod">COD</option><option v-for="m in ['cash', 'bkash', 'nagad', 'bank']" :key="m" :value="m">{{ t(`sales.${m}`) }}</option></select>
                 </label>
                 <label class="grid gap-1 text-sm">{{ t('preorder.deposit.account') }}
-                    <select v-model="pay.cash_account_id" :class="field"><option v-for="a in cashAccounts" :key="a.id" :value="a.id">{{ a.name }}</option></select>
+                    <select v-model="pay.cash_account_id" :class="field"><option v-if="editing" :value="null">{{ t('sales.noAccount') }}</option><option v-for="a in cashAccounts" :key="a.id" :value="a.id">{{ a.name }}</option></select>
                 </label>
                 <DialogFooter class="gap-2">
                     <Button variant="outline" class="h-11 sm:h-9" @click="payOpen = false">{{ t('fulfillment.close') }}</Button>
