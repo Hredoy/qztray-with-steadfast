@@ -44,7 +44,7 @@ class PaymentController extends Controller
         ]);
         [$allocations, $advance] = $ledger->collect(Customer::findOrFail($d['customer_id']), (float) $d['amount'], CashAccount::findOrFail($d['cash_account_id']), $d['method'], $d['ref'] ?? null);
 
-        return back()->with('success', 'Payment recorded: '.count($allocations).' invoice(s)'.($advance > 0 ? ", {$advance} kept as advance." : '.'));
+        return $this->done($request, 'Payment recorded: '.count($allocations).' invoice(s)'.($advance > 0 ? ", {$advance} kept as advance." : '.'));
     }
 
     public function update(Request $request, InvoicePayment $payment, CustomerLedgerService $ledger)
@@ -56,7 +56,7 @@ class PaymentController extends Controller
         ]);
         $ledger->updatePayment($payment, (float) $d['amount'], $d['method'], isset($d['cash_account_id']) ? CashAccount::findOrFail($d['cash_account_id']) : null);
 
-        return back()->with('success', 'Payment updated.');
+        return $this->done($request, 'Payment updated.');
     }
 
     public function applyAdvance(Request $request, CustomerLedgerService $ledger)
@@ -64,13 +64,13 @@ class PaymentController extends Controller
         $d = $request->validate(['customer_id' => ['required', 'exists:customers,id'], 'invoice_id' => ['nullable', 'integer']]);
         $used = $ledger->applyAdvance(Customer::findOrFail($d['customer_id']), $d['invoice_id'] ?? null);
 
-        return back()->with('success', "Used {$used} from advance.");
+        return $this->done($request, "Used {$used} from advance.");
     }
 
-    public function destroy(InvoicePayment $payment, CustomerLedgerService $ledger)
+    public function destroy(Request $request, InvoicePayment $payment, CustomerLedgerService $ledger)
     {
         $ledger->deletePayment($payment);
 
-        return back()->with('success', 'Payment deleted.');
+        return $this->done($request, 'Payment deleted.');
     }
 }

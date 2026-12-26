@@ -53,6 +53,13 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::get('/preorders', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'index']);
         Route::post('/preorders/{invoice}/deposit', [\App\Http\Controllers\API\Mobile\PreorderApiController::class, 'deposit']);
 
+        Route::get('/payments', [\App\Http\Controllers\API\Mobile\PaymentApiController::class, 'index']);
+        Route::post('/payments', [\App\Http\Controllers\PaymentController::class, 'store']);
+        Route::post('/payments/apply-advance', [\App\Http\Controllers\PaymentController::class, 'applyAdvance']);
+        Route::put('/payments/{payment}', [\App\Http\Controllers\PaymentController::class, 'update']);
+        Route::delete('/payments/{payment}', [\App\Http\Controllers\PaymentController::class, 'destroy'])->middleware('can:finance.manage');
+        Route::post('/invoices/{invoice}/payments', [\App\Http\Controllers\ReceivableController::class, 'payInvoice']);
+
         Route::apiResource('invoices', InvoiceApiController::class);
         Route::post('/invoices/{invoice}/fulfillment/{action}', [InvoiceApiController::class, 'fulfillment']);
         Route::post('/invoices/{invoice}/steadfast', [InvoiceApiController::class, 'bookSteadfast']);
