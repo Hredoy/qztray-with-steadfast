@@ -109,7 +109,9 @@ class CustomerLedgerService
             }
 
             if ($remaining > 0) {
-                $this->post($customer, 'payment', 0, $remaining, null, null, 'Overpayment kept as customer credit');
+                $advance = InvoicePayment::create(['customer_id' => $customer->id, 'type' => 'advance', 'amount' => $remaining,
+                    'cash_account_id' => $account->id, 'method' => $method, 'ref' => $ref, 'paid_at' => now(), 'user_id' => auth()->id()]);
+                $this->post($customer, 'payment', 0, $remaining, 'invoice_payment', $advance->id, 'Advance');
             }
 
             return [$allocations, $remaining];
@@ -137,6 +139,11 @@ class CustomerLedgerService
     /** Correct a recorded payment: only the difference moves cash, the invoice and the customer ledger. */
     public function updatePayment(InvoicePayment $payment, float $amount, ?string $method, ?CashAccount $account): void
     {
+        if (! $payment->invoice_id) {
+            $this->updateAdvance($payment, $amount, $method, $account);
+
+            return;
+        }
         DB::transaction(function () use ($payment, $amount, $method, $account) {
             $invoice = Invoice::whereKey($payment->invoice_id)->lockForUpdate()->firstOrFail();
             $payment = InvoicePayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
@@ -155,7 +162,7 @@ class CustomerLedgerService
 
             if ($delta != 0.0 || (int) $payment->cash_account_id !== (int) $account?->id) {
                 $payment->cash_account_id && $this->cash->post(CashAccount::findOrFail($payment->cash_account_id), CashLedgerEntry::SOURCE_SALE, $invoice->id, -$old);
-                $account && $this->cash->post($account, CashLedgerEntry::SOURCE_SALE, $invoice->id, $amount);
+                $account && $amount > 0 && $this->cash->post($account, CashLedgerEntry::SOURCE_SALE, $invoice->id, $amount);
             }
             if ($delta != 0.0 && $invoice->customer_id && CustomerLedgerEntry::where(['ref_type' => 'invoice_payment', 'ref_id' => $payment->id])->exists()) {
                 $this->post($invoice->customer, 'payment', max(-$delta, 0), max($delta, 0), 'invoice_payment', $payment->id, $invoice->invoice_id.' payment edited');
@@ -167,6 +174,35 @@ class CustomerLedgerService
             $due = round((float) $invoice->due_amount - $delta, 2);
             $invoice->forceFill(['paid_amount' => $paid, 'due_amount' => $due, 'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid')])->save();
             InvoiceEvent::create(['invoice_id' => $invoice->id, 'type' => 'payment.edited', 'payload' => ['payment_id' => $payment->id, 'from' => $old, 'to' => $amount, 'was' => $was, 'now' => [$method, $account?->id]], 'user_id' => auth()->id(), 'created_at' => now()]);
+        });
+    }
+
+    /** Reverses the money (cash, invoice, ledger) and removes the row; the ledgers keep the trail. */
+    public function deletePayment(InvoicePayment $payment): void
+    {
+        DB::transaction(function () use ($payment) {
+            $this->updatePayment($payment, 0, $payment->method, $payment->cashAccount);
+            $payment->delete();
+        });
+    }
+
+    private function updateAdvance(InvoicePayment $payment, float $amount, ?string $method, ?CashAccount $account): void
+    {
+        DB::transaction(function () use ($payment, $amount, $method, $account) {
+            $payment = InvoicePayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $amount = round($amount, 2);
+            $old = round((float) $payment->amount, 2);
+            if ($payment->type !== 'advance' || $amount < 0) {
+                throw ValidationException::withMessages(['amount' => 'This payment cannot be edited.']);
+            }
+            $customer = Customer::findOrFail($payment->customer_id);
+            if ($amount !== $old || (int) $payment->cash_account_id !== (int) $account?->id) {
+                $payment->cash_account_id && $this->cash->post(CashAccount::findOrFail($payment->cash_account_id), CashLedgerEntry::SOURCE_CUSTOMER_PAYMENT, $customer->id, -$old);
+                $account && $amount > 0 && $this->cash->post($account, CashLedgerEntry::SOURCE_CUSTOMER_PAYMENT, $customer->id, $amount);
+            }
+            $delta = round($amount - $old, 2);
+            $delta != 0.0 && $this->post($customer, 'payment', max(-$delta, 0), max($delta, 0), 'invoice_payment', $payment->id, 'Advance edited');
+            $payment->update(['amount' => $amount, 'method' => $method, 'cash_account_id' => $account?->id]);
         });
     }
 

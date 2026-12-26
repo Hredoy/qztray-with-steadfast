@@ -168,6 +168,36 @@ class InvoiceFulfillmentTest extends TestCase
         $edit(10)->assertSessionHasErrors('amount');
     }
 
+    public function test_payments_page_settles_dues_keeps_the_rest_as_advance_and_reverses(): void
+    {
+        $customer = \App\Models\Customer::create(['name' => 'A', 'phone' => '01700000009']);
+        $account = \App\Models\CashAccount::create(['name' => 'Till', 'type' => 'cash_in_hand', 'current_balance' => 0]);
+        $inv = $this->owing('delivered', 1);
+        $inv->forceFill(['customer_id' => $customer->id])->save();
+        $user = \App\Models\User::factory()->create();
+        $this->actingAs($user);
+        $balance = fn () => app(\App\Services\CustomerLedgerService::class)->balance($customer);
+
+        $this->post(route('payments.store'), ['customer_id' => $customer->id, 'amount' => 300, 'method' => 'cash', 'cash_account_id' => $account->id])->assertSessionHasNoErrors();
+        $this->assertEquals(0, $inv->fresh()->due_amount);
+        $advance = \App\Models\InvoicePayment::where('type', 'advance')->firstOrFail();
+        $this->assertEquals(100, $advance->amount);
+        $this->get(route('payments.index', ['customer' => $customer->id]))->assertInertia(fn ($page) => $page->has('payments.data', 2));
+
+        $this->put(route('payments.update', $advance), ['amount' => 60, 'method' => 'cash', 'cash_account_id' => $account->id])->assertSessionHasNoErrors();
+        $this->assertEquals(260, $account->fresh()->current_balance);
+
+        $this->delete(route('payments.destroy', $advance))->assertForbidden();
+        \Illuminate\Support\Facades\Gate::before(fn () => true);
+        $before = $balance();
+        $this->delete(route('payments.destroy', $advance))->assertSessionHasNoErrors();
+        $this->delete(route('payments.destroy', $inv->payments()->firstOrFail()))->assertSessionHasNoErrors();
+        $this->assertEquals(200, $inv->fresh()->due_amount);
+        $this->assertEquals(0, $account->fresh()->current_balance);
+        $this->assertEquals($before + 260, $balance());
+        $this->assertSame(0, \App\Models\InvoicePayment::count());
+    }
+
     public function test_customer_list_shows_and_filters_dues(): void
     {
         $owes = \App\Models\Customer::create(['name' => 'Owes', 'phone' => '01700000001']);

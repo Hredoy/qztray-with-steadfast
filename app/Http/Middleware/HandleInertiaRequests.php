@@ -53,6 +53,7 @@ class HandleInertiaRequests extends Middleware
             'inbox' => $inbox,
             'inboxUnread' => fn () => $inbox ? InboxConversation::where('unread_count', '>', 0)->count() : 0,
             'can' => [
+                'finance_manage' => (bool) $request->user()?->can('finance.manage'),
                 'prices_view' => (bool) $request->user()?->can('prices.view'),
                 'prices_edit' => (bool) $request->user()?->can('prices.edit'),
             ],
