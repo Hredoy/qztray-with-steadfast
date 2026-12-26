@@ -16,6 +16,12 @@ class InvoicePayment extends Model
         return $this->belongsTo(Invoice::class);
     }
 
+    /** Set on advances only; invoice payments get the customer from the invoice. */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
     public function cashAccount(): BelongsTo
     {
         return $this->belongsTo(CashAccount::class);

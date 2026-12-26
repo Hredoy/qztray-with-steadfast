@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 class CustomerMerge
 {
     /** Tables with a customer_id column that simply re-point to the kept customer. */
-    private const REPOINT = ['invoices', 'order_notes', 'sale_quotations', 'customer_ledger', 'preorder_demands', 'promotion_redemptions', 'sale_returns'];
+    private const REPOINT = ['invoices', 'order_notes', 'sale_quotations', 'customer_ledger', 'preorder_demands', 'promotion_redemptions', 'sale_returns', 'invoice_payments'];
 
     public function __construct(private CustomerStats $stats) {}
 

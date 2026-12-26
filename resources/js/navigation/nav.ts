@@ -51,6 +51,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.items.inbox', href: '/inbox', flag: 'inbox' },
             { labelKey: 'nav.items.segments', href: '/customers/segments' },
             { labelKey: 'nav.items.customerGroups', href: '/customer-groups', flag: 'customers.groups' },
+            { labelKey: 'nav.items.payments', href: '/payments' },
             { labelKey: 'nav.items.receivables', href: '/receivables', flag: 'customers.receivables' },
             { labelKey: 'nav.items.loyalty', href: '/loyalty', flag: 'customers.loyalty' },
         ],
