@@ -180,10 +180,78 @@ class CustomerLedgerService
     /** Reverses the money (cash, invoice, ledger) and removes the row; the ledgers keep the trail. */
     public function deletePayment(InvoicePayment $payment): void
     {
+        if ($payment->method === 'advance') {
+            $this->returnToAdvance($payment);
+
+            return;
+        }
         DB::transaction(function () use ($payment) {
             $this->updatePayment($payment, 0, $payment->method, $payment->cashAccount);
             $payment->delete();
         });
+    }
+
+    public function availableAdvance(int $customerId): float
+    {
+        return round((float) InvoicePayment::where(['type' => 'advance', 'customer_id' => $customerId])->sum('amount'), 2);
+    }
+
+    /**
+     * Moves advance money onto due invoices, oldest first. The money was already received and credited, so neither cash nor the
+     * customer ledger moves. The payment keeps the advance's cash account, with its method in `ref`, so it can be moved back.
+     * Returns the amount used.
+     */
+    public function applyAdvance(Customer $customer, ?int $invoiceId = null): float
+    {
+        return DB::transaction(function () use ($customer, $invoiceId) {
+            $advances = InvoicePayment::where(['type' => 'advance', 'customer_id' => $customer->id])->orderBy('id')->lockForUpdate()->get();
+            $invoices = $this->dueInvoices($customer)->whereNotIn('fulfillment_status', InvoiceFulfillment::PREORDER_STATES)
+                ->when($invoiceId, fn ($q) => $q->whereKey($invoiceId))->lockForUpdate()->get();
+            $used = 0.0;
+
+            foreach ($invoices as $invoice) {
+                foreach ($advances as $advance) {
+                    $take = round(min((float) $advance->amount, (float) $invoice->due_amount), 2);
+                    if ($take <= 0) {
+                        continue;
+                    }
+                    $invoice->payments()->create(['type' => 'payment', 'amount' => $take, 'cash_account_id' => $advance->cash_account_id,
+                        'method' => 'advance', 'ref' => $advance->method, 'paid_at' => now(), 'user_id' => auth()->id()]);
+                    $this->moveBalance($invoice, $take);
+                    $advance->amount = round((float) $advance->amount - $take, 2);
+                    $used = round($used + $take, 2);
+                }
+            }
+            $advances->each(fn ($a) => (float) $a->amount > 0 ? $a->save() : $a->delete());
+
+            if ($used <= 0) {
+                throw ValidationException::withMessages(['amount' => 'There is no advance or no due invoice to use it on.']);
+            }
+
+            return $used;
+        });
+    }
+
+    /** Removing a payment made from advance gives the money back to the advance. */
+    private function returnToAdvance(InvoicePayment $payment): void
+    {
+        DB::transaction(function () use ($payment) {
+            $payment = InvoicePayment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $invoice = Invoice::whereKey($payment->invoice_id)->lockForUpdate()->firstOrFail();
+            if (in_array($invoice->fulfillment_status, ['cancelled', 'returned'], true) || \App\Models\SaleReturn::where('invoice_id', $invoice->id)->exists()) {
+                throw ValidationException::withMessages(['amount' => 'This payment cannot be removed.']);
+            }
+            $this->moveBalance($invoice, -(float) $payment->amount);
+            InvoiceEvent::create(['invoice_id' => $invoice->id, 'type' => 'payment.removed', 'payload' => ['payment_id' => $payment->id, 'amount' => (float) $payment->amount], 'user_id' => auth()->id(), 'created_at' => now()]);
+            $payment->update(['invoice_id' => null, 'customer_id' => $invoice->customer_id, 'type' => 'advance', 'method' => $payment->ref, 'ref' => null]);
+        });
+    }
+
+    private function moveBalance(Invoice $invoice, float $delta): void
+    {
+        $paid = round((float) $invoice->paid_amount + $delta, 2);
+        $due = round((float) $invoice->due_amount - $delta, 2);
+        $invoice->forceFill(['paid_amount' => $paid, 'due_amount' => $due, 'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid')])->save();
     }
 
     private function updateAdvance(InvoicePayment $payment, float $amount, ?string $method, ?CashAccount $account): void

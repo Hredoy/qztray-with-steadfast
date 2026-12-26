@@ -172,6 +172,7 @@ class InvoiceController extends Controller
             'walink' => $waLink ?? null,
             'fulfillment' => app(\App\Services\Sales\InvoiceFulfillment::class)->current($invoice),
             'preorder' => $this->preorderCancelInfo($invoice),
+            'advance' => $invoice->customer_id ? app(\App\Services\CustomerLedgerService::class)->availableAdvance($invoice->customer_id) : 0,
             'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name']),
             'couriers' => \App\Models\Courier::where('active', true)->orderBy('name')->get(['id', 'code', 'name', 'driver']),
             'shipments' => $invoice->shipments()->with('courier:id,name,code')->latest('id')->get(),

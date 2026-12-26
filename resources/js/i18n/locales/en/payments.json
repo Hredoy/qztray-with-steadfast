@@ -21,6 +21,7 @@
     "customer": "Customer",
     "edit": "Edit",
     "delete": "Delete",
+    "useAdvance": "Use advance",
     "confirmDelete": "Delete this payment? The money is reversed.",
     "empty": "No payments yet."
 }

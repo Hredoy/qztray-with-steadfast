@@ -28,7 +28,7 @@ class PaymentController extends Controller
             'selected' => $customer ? [
                 'id' => $customer->id,
                 'invoices' => $ledger->dueInvoices($customer)->get(['id', 'invoice_id', 'grand_total', 'paid_amount', 'due_amount']),
-                'balance' => $ledger->balance($customer),
+                'advance' => $ledger->availableAdvance($customer->id),
             ] : null,
         ]);
     }
@@ -57,6 +57,14 @@ class PaymentController extends Controller
         $ledger->updatePayment($payment, (float) $d['amount'], $d['method'], isset($d['cash_account_id']) ? CashAccount::findOrFail($d['cash_account_id']) : null);
 
         return back()->with('success', 'Payment updated.');
+    }
+
+    public function applyAdvance(Request $request, CustomerLedgerService $ledger)
+    {
+        $d = $request->validate(['customer_id' => ['required', 'exists:customers,id'], 'invoice_id' => ['nullable', 'integer']]);
+        $used = $ledger->applyAdvance(Customer::findOrFail($d['customer_id']), $d['invoice_id'] ?? null);
+
+        return back()->with('success', "Used {$used} from advance.");
     }
 
     public function destroy(InvoicePayment $payment, CustomerLedgerService $ledger)
