@@ -35,6 +35,9 @@ const form = reactive({
     tax_id: p?.tax_id ?? null,
     funder_id: p?.funder_id ?? null,
     status: p?.status ?? 'active',
+    show_online: Boolean(p?.show_online),
+    online_preorder: Boolean(p?.online_preorder),
+    arrival_note: p?.arrival_note ?? '',
     type: p?.type ?? 'simple',
     sale_price: '',
     opening_stock: '',
@@ -94,7 +97,8 @@ function onImage(e: Event) {
 }
 
 function submit(force = false) {
-    const payload: Record<string, any> = { ...form, force_create: force };
+    // FormData turns booleans into strings the server rejects, so send 1/0.
+    const payload: Record<string, any> = { ...form, show_online: form.show_online ? 1 : 0, online_preorder: form.online_preorder ? 1 : 0, force_create: force };
     if (isVariable.value) {
         payload.options = options.value
             .filter((o) => o.name.trim())
@@ -187,6 +191,15 @@ const err = (k: string) => errors.value[k];
                     <option value="inactive">{{ t('products.inactive') }}</option>
                 </select>
             </div>
+            <fieldset class="space-y-2 rounded-lg border p-3 md:col-span-2">
+                <legend class="px-1 text-sm font-medium">{{ t('products.onlineStore') }}</legend>
+                <label class="flex items-center gap-2 text-sm"><input v-model="form.show_online" type="checkbox" /> {{ t('products.showOnline') }}</label>
+                <label class="flex items-center gap-2 text-sm"><input v-model="form.online_preorder" type="checkbox" /> {{ t('products.allowOnlinePreorder') }}</label>
+                <label v-if="form.online_preorder" class="block text-sm">
+                    {{ t('products.arrivalNote') }}
+                    <input v-model="form.arrival_note" type="text" maxlength="120" :class="field" class="mt-1" />
+                </label>
+            </fieldset>
             <div>
                 <label class="mb-1 block text-sm font-medium">{{ t('products.type') }}</label>
                 <select v-model="form.type" :class="field">

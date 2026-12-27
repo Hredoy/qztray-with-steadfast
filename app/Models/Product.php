@@ -10,7 +10,9 @@ class Product extends Model
 {
     public const STATUS_PREORDER_ONLY = 'preorder_only';
 
-    protected $fillable = ['name', 'sku', 'description', 'category_id', 'image_path', 'type', 'status', 'brand_id', 'unit_id', 'tax_id', 'funder_id'];
+    protected $fillable = ['name', 'sku', 'description', 'category_id', 'image_path', 'type', 'status', 'brand_id', 'unit_id', 'tax_id', 'funder_id', 'show_online', 'online_preorder', 'arrival_note'];
+
+    protected $casts = ['show_online' => 'boolean', 'online_preorder' => 'boolean'];
 
     public function category(): BelongsTo
     {

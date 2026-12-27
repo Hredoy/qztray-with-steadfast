@@ -11,7 +11,7 @@ class LocaleController extends Controller
     {
         $data = $request->validate(['locale' => ['required', 'in:en,bn']]);
 
-        $request->user()->update(['locale' => $data['locale']]);
+        $request->user()?->update(['locale' => $data['locale']]);
         $request->session()->put('locale', $data['locale']);
 
         return back();

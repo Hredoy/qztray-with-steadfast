@@ -249,7 +249,7 @@ class ProductController extends Controller
 
     private function productFields(array $data): array
     {
-        return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'funder_id', 'type', 'status']));
+        return array_intersect_key($data, array_flip(['brand_id', 'unit_id', 'tax_id', 'funder_id', 'type', 'status', 'show_online', 'online_preorder', 'arrival_note']));
     }
 
     private function validateProduct(Request $request, ?int $excludeId = null, ?int $currentFunderId = null): array
@@ -269,6 +269,9 @@ class ProductController extends Controller
             'tax_id' => ['nullable', 'exists:taxes,id'],
             'funder_id' => ['nullable', \App\Models\Funder::rule($currentFunderId)],
             'status' => ['sometimes', 'in:active,inactive'],
+            'show_online' => ['sometimes', 'boolean'],
+            'online_preorder' => ['sometimes', 'boolean'],
+            'arrival_note' => ['sometimes', 'nullable', 'string', 'max:120'],
             'type' => ['sometimes', 'in:simple,variable'],
             'options' => ['required_if:type,variable', 'array', 'max:3'],
             'options.*.name' => ['required', 'string', 'max:50', 'distinct'],
