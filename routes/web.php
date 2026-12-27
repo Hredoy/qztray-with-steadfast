@@ -29,15 +29,23 @@ Route::middleware('throttle:120,1,shop')->group(function () {
     Route::get('/', [\App\Http\Controllers\ShopController::class, 'home'])->name('home');
     Route::get('shop/p/{id}', [\App\Http\Controllers\ShopController::class, 'product'])->whereNumber('id')->name('shop.product');
     Route::post('shop/locale', [LocaleController::class, 'update'])->name('shop.locale');
+    Route::get('checkout', [\App\Http\Controllers\CheckoutController::class, 'show'])->name('shop.checkout');
+    Route::post('checkout/quote', [\App\Http\Controllers\CheckoutController::class, 'quote'])->name('shop.checkout.quote');
+    Route::get('o/{token}', [\App\Http\Controllers\CheckoutController::class, 'order'])->name('shop.order');
+    Route::get('policy/{page}', [\App\Http\Controllers\ShopController::class, 'policy'])->name('shop.policy');
+    Route::get('sitemap.xml', [\App\Http\Controllers\ShopController::class, 'sitemap'])->name('shop.sitemap');
 });
 
-Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard'])->name('customer-dashboard');
-Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
+// The old public wholesale page listed other customers' orders; the shop replaces it.
+Route::redirect('customer-dashboard', '/');
 
 Route::middleware('throttle:30,1')->group(function () {
     Route::get('/d/{token}', [\App\Http\Controllers\PublicDeliveryController::class, 'show']);
     Route::post('/d/{token}', [\App\Http\Controllers\PublicDeliveryController::class, 'store']);
 });
+
+Route::post('checkout', [\App\Http\Controllers\CheckoutController::class, 'store'])->middleware('throttle:10,10,checkout')->name('shop.checkout.store');
+Route::post('o/{token}/pay', [\App\Http\Controllers\CheckoutController::class, 'pay'])->middleware('throttle:10,10,checkout')->name('shop.order.pay');
 
 Route::get('/i/{invoice}/pdf', [InvoiceController::class, 'publicPdf'])
     ->middleware('signed')->name('invoices.public.pdf');
@@ -51,6 +59,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->middleware('can:inbox.use')->name('inbox.index');
     Route::middleware('can:inbox.use')->prefix('inbox/data')->group(base_path('routes/inbox.php'));
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::middleware('can:web_orders.manage')->prefix('web-orders')->name('web-orders.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\WebOrderController::class, 'index'])->name('index');
+        Route::get('{webOrder}', [\App\Http\Controllers\WebOrderController::class, 'show'])->name('show');
+        Route::get('{webOrder}/proofs/{proof}', [\App\Http\Controllers\WebOrderController::class, 'proof'])->name('proof');
+        Route::post('{webOrder}/approve', [\App\Http\Controllers\WebOrderController::class, 'approve'])->name('approve');
+        Route::post('{webOrder}/reject', [\App\Http\Controllers\WebOrderController::class, 'reject'])->name('reject');
+        Route::post('{webOrder}/proofs/{proof}/approve', [\App\Http\Controllers\WebOrderController::class, 'approveBalance'])->name('proofs.approve');
+        Route::post('{webOrder}/proofs/{proof}/reject', [\App\Http\Controllers\WebOrderController::class, 'rejectBalance'])->name('proofs.reject');
+    });
 
     // Component gallery: local development only.
     if (app()->environment('local')) {
@@ -164,6 +181,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:settings.manage')->group(function () {
         Route::get('settings/preorder', [PreorderSettingsController::class, 'edit'])->name('settings.preorder');
         Route::put('settings/preorder', [PreorderSettingsController::class, 'update'])->name('settings.preorder.update');
+        Route::get('settings/storefront', [\App\Http\Controllers\Settings\StorefrontSettingsController::class, 'edit'])->name('settings.storefront');
+        Route::put('settings/storefront', [\App\Http\Controllers\Settings\StorefrontSettingsController::class, 'update'])->name('settings.storefront.update');
     });
 
     Route::redirect('purchases', '/purchase-imports'); // list lives at purchase-imports (imports + manual)

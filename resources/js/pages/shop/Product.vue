@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import StateBadge from '@/components/shop/StateBadge.vue';
 import ShopLayout from '@/layouts/ShopLayout.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { addToCart } from '@/lib/cart';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -18,6 +19,23 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const page = usePage<any>();
+const added = ref(false);
+const mixed = ref(false);
+const copied = ref(false);
+
+async function share() {
+    // The phone's share sheet has Messenger and WhatsApp; elsewhere the link is copied.
+    if (navigator.share) return navigator.share({ title: props.product.name, url: location.href }).catch(() => {});
+    await navigator.clipboard.writeText(location.href);
+    copied.value = true;
+}
+
+function add() {
+    const v = selected.value;
+    added.value = addToCart(v.id, [props.product.name, v.name].filter(Boolean).join(' '), v.state === 'preorder');
+    mixed.value = !added.value;
+}
 const image = ref(props.product.images[0] ?? null);
 const selectedId = ref((props.product.variants.find((v) => v.state !== 'out') ?? props.product.variants[0]).id);
 const selected = computed(() => props.product.variants.find((v) => v.id === selectedId.value)!);
@@ -60,6 +78,12 @@ const selected = computed(() => props.product.variants.find((v) => v.id === sele
                         <span class="block text-xs text-muted-foreground">৳{{ v.price }} · {{ t(`shop.state.${v.state}`) }}</span>
                     </button>
                 </div>
+                <p v-if="mixed" class="text-sm text-red-600" role="alert">{{ t('shop.mixedCart') }} <Link href="/checkout" class="underline">{{ t('shop.goToCheckout') }}</Link></p>
+                <div v-if="page.props.flags.storefront_checkout && selected.state !== 'out'" class="flex items-center gap-3">
+                    <button type="button" class="rounded-lg bg-foreground px-5 py-3 font-semibold text-background" @click="add">{{ t(selected.state === 'preorder' ? 'shop.preorderNow' : 'shop.addToCart') }}</button>
+                    <Link v-if="added" href="/checkout" class="underline" role="status">{{ t('shop.goToCheckout') }}</Link>
+                </div>
+                <button type="button" class="rounded-lg border px-3 py-2 text-sm" @click="share">{{ t(copied ? 'shop.linkCopied' : 'shop.share') }}</button>
                 <p v-if="product.description" class="whitespace-pre-line text-sm">{{ product.description }}</p>
             </div>
         </div>

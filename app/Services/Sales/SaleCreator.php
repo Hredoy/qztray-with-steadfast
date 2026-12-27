@@ -80,8 +80,10 @@ class SaleCreator
     /**
      * @param  array  $invoiceData  legacy invoice columns (name, phone, address, delivery_type, cod, notes, customer_id, ...)
      * @param  array  $in  items[], order_discount?, order_discount_type?, delivery_charge?, payments?[], sale_type?
+     * @param  array|null  $locked  prices already agreed with the customer (web orders): lines, order_discount, delivery_charge,
+     *                              tax, promotions, payment_ref. Server-side only, never built from a request.
      */
-    public function create(array $invoiceData, array $in): Invoice
+    public function create(array $invoiceData, array $in, ?array $locked = null): Invoice
     {
         $preorder = ($in['sale_type'] ?? 'normal') === 'preorder';
         if ($preorder && ! PreorderSettings::enabled()) {
@@ -92,10 +94,9 @@ class SaleCreator
         $isWalkIn = (int) ($invoiceData['delivery_type'] ?? 2) === 1;
         $enforce = Feature::on('inventory_enforce');
 
-        return DB::transaction(function () use ($invoiceData, $in, $customer, $isWalkIn, $enforce, $preorder) {
+        return DB::transaction(function () use ($invoiceData, $in, $customer, $isWalkIn, $enforce, $preorder, $locked) {
             $preorder && $in['items'] = $this->materializeNewProducts($in['items']);
-            [$variants, $lines] = $this->lines($in['items'], $customer, $preorder);
-            $priced = $this->priceSale($lines, $in, $customer, strict: true);
+            [$variants, $lines, $priced] = $locked ? $this->lockedPricing($locked) : $this->unlockedPricing($in, $customer, $preorder);
             $totals = $priced['totals'];
             $grand = (float) $totals['grand_total'];
 
@@ -183,7 +184,7 @@ class SaleCreator
             foreach ($payments as $p) {
                 $payment = $invoice->payments()->create([
                     'type' => $preorder ? 'deposit' : 'payment', 'amount' => $p['amount'], 'cash_account_id' => $p['cash_account_id'],
-                    'method' => $p['method'], 'paid_at' => now(), 'user_id' => auth()->id(),
+                    'method' => $p['method'], 'ref' => $locked['payment_ref'] ?? null, 'paid_at' => now(), 'user_id' => auth()->id(),
                 ]);
                 $customer && $this->customerLedger->postPayment($invoice, $payment);
                 if ($p['cash_account_id']) {
@@ -356,6 +357,28 @@ class SaleCreator
         [, $lines] = $this->lines($items, $customer, (($in['sale_type'] ?? 'normal') === 'preorder'));
 
         return $this->priceSale($lines, $in, $customer, strict: false);
+    }
+
+    private function unlockedPricing(array $in, ?Customer $customer, bool $preorder): array
+    {
+        [$variants, $lines] = $this->lines($in['items'], $customer, $preorder);
+
+        return [$variants, $lines, $this->priceSale($lines, $in, $customer, strict: true)];
+    }
+
+    /** No price lookup, price-override or discount-limit check: the figures were fixed by the server when the customer ordered. */
+    private function lockedPricing(array $locked): array
+    {
+        $variants = ProductVariant::with('product')->findMany(array_column($locked['lines'], 'variant_id'))->keyBy('id');
+        $lines = array_map(fn ($l) => [
+            'variant_id' => $l['variant_id'], 'qty' => $l['qty'], 'unit_price' => $l['unit_price'],
+            'discount' => ['type' => 'fixed', 'value' => $l['discount']], 'tax_rate' => $locked['tax']['rate'],
+        ], $locked['lines']);
+        $totals = SaleTotalsCalculator::compute([
+            'lines' => $lines, 'order_discount' => ['type' => 'fixed', 'value' => $locked['order_discount']], 'delivery_charge' => $locked['delivery_charge'],
+        ], $locked['tax']);
+
+        return [$variants, $lines, ['totals' => $totals, 'promotions' => ['applied' => $locked['promotions']]]];
     }
 
     /** Promotions + totals for resolved lines; enforces the role's manual-discount limit; strict mode refuses unusable coupons. */

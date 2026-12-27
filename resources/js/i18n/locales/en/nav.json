@@ -54,12 +54,14 @@
         "reports": "Reports",
         "tax": "Tax Management",
         "loyaltyManagement": "Loyalty Management",
+        "onlineStore": "Online Store",
         "preorderPolicy": "Pre-order & Refund Policy",
         "numbering": "Numbering",
         "warehouses": "Warehouses / Stores",
         "roles": "Users & Roles",
         "discountLimits": "Discount Limits",
         "pos": "Point of Sale",
-        "segments": "Customer segments"
+        "segments": "Customer segments",
+        "webOrders": "Web orders"
     }
 }

@@ -38,68 +38,6 @@ class WholesaleController extends Controller
         ]);
     }
 
-    public function customerDashboard(Request $request, MoveDropService $moveDrop): Response
-    {
-        [$categories, $products, $error] = $this->catalog($request, $moveDrop);
-
-        $trackingQuery = $request->string('track')->toString();
-        $customerPhone = $request->string('phone')->toString();
-
-        $orders = WholesaleOrder::query()
-            ->when($trackingQuery, fn ($query) => $query->where('order_number', $trackingQuery))
-            ->when($customerPhone, fn ($query) => $query->where('customer_phone', $customerPhone))
-            ->latest('id')
-            ->limit(10)
-            ->get();
-
-        return Inertia::render('wholesale/CustomerDashboard', [
-            'configured' => $moveDrop->configured(),
-            'categories' => $categories,
-            'products' => $products,
-            'filters' => [
-                'category_id' => $request->string('category_id')->toString(),
-                'track' => $trackingQuery,
-                'phone' => $customerPhone,
-            ],
-            'orders' => $orders,
-            'error' => $error,
-        ]);
-    }
-
-    public function storeCustomerOrder(Request $request, MoveDropService $moveDrop)
-    {
-        $data = $request->validate([
-            'movedrop_product_id' => ['required', 'string', 'max:255'],
-            'movedrop_variation_id' => ['nullable', 'string', 'max:255'],
-            'sku' => ['nullable', 'string', 'max:255'],
-            'product_name' => ['required', 'string', 'max:255'],
-            'variation_name' => ['nullable', 'string', 'max:255'],
-            'quantity' => ['required', 'integer', 'min:1', 'max:999'],
-            'unit_price' => ['required', 'numeric', 'min:0'],
-            'delivery_charge' => ['nullable', 'numeric', 'min:0'],
-            'local_delivery_charge' => ['nullable', 'numeric', 'min:0'],
-            'customer_name' => ['required', 'string', 'max:255'],
-            'customer_phone' => ['required', 'string', 'max:255'],
-            'customer_email' => ['nullable', 'email', 'max:255'],
-            'customer_address' => ['required', 'string', 'max:1000'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
-
-        $data['order_number'] = 'MD-'.now()->format('ymd').'-'.Str::upper(Str::random(6));
-        $data['delivery_charge'] = $data['delivery_charge'] ?? 0;
-        $data['local_delivery_charge'] = $data['local_delivery_charge'] ?? 0;
-        $data['total'] = ((float) $data['unit_price'] * (int) $data['quantity'])
-            + (float) $data['delivery_charge']
-            + (float) $data['local_delivery_charge'];
-        $data['status'] = 'pending';
-
-        $order = WholesaleOrder::create($data);
-
-        return redirect()
-            ->route('customer-dashboard', ['track' => $order->order_number, 'phone' => $order->customer_phone])
-            ->with('success', 'Order placed. Your tracking number is '.$order->order_number.'.');
-    }
-
     public function updateOrder(Request $request, WholesaleOrder $wholesaleOrder)
     {
         $data = $request->validate([

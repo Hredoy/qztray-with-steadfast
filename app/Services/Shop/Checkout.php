@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Services\Shop;
+
+use App\Models\ProductVariant;
+use App\Models\StockLevel;
+use App\Models\Warehouse;
+use App\Models\WebOrder;
+use App\Services\Sales\SaleCreator;
+use App\Support\Erp\CheckoutSettings;
+use App\Support\Erp\PreorderSettings;
+use App\Support\Erp\TaxSettings;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Turns a cart into a pending web order. The browser only says which variants and how many;
+ * every price comes from the same preview the staff sale form uses, so approval matches it.
+ */
+class Checkout
+{
+    public function __construct(private ShopCatalog $catalog, private SaleCreator $sales) {}
+
+    /** @param array<int, array{variant_id: int|string, qty: int|string}> $items */
+    public function quote(array $items, string $zone, ?string $coupon = null): array
+    {
+        $items = array_values($items);
+        $lines = [];
+        $errors = [];
+        $type = null;
+        foreach ($items as $i => $item) {
+            $found = $this->catalog->orderable((int) $item['variant_id']);
+            $kind = match (true) {
+                ! $found => null,
+                $found['available'] > 0 => 'normal',
+                $found['preorder'] => 'preorder',
+                default => null,
+            };
+            if (! $kind) {
+                $errors["items.$i.qty"] = $found ? __('Out of stock.') : __('This item is not available.');
+            } elseif ($kind === 'normal' && (int) $item['qty'] > $found['available']) {
+                $errors["items.$i.qty"] = __('Only :n left.', ['n' => $found['available']]);
+            } elseif ($type && $type !== $kind) {
+                // An invoice is either a sale or a pre-order, never both.
+                $errors["items.$i.qty"] = __('Order pre-order items separately from in-stock items.');
+            } else {
+                $type = $kind;
+                $lines[] = ['variant_id' => (int) $item['variant_id'], 'product_id' => $found['product_id'], 'name' => $found['name'], 'qty' => (int) $item['qty']];
+            }
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $settings = CheckoutSettings::get();
+        $priced = $this->sales->preview([
+            'items' => array_map(fn ($l) => ['product_variant_id' => $l['variant_id'], 'qty' => $l['qty']], $lines),
+            'delivery_charge' => $settings[$zone === 'inside' ? 'delivery_inside' : 'delivery_outside'],
+            'coupons' => $coupon ? [$coupon] : [],
+        ], null);
+        if ($coupon && collect($priced['promotions']['coupons'])->contains('valid', false)) {
+            throw ValidationException::withMessages(['coupon' => __('This coupon cannot be used.')]);
+        }
+
+        $totals = $priced['totals'];
+        foreach ($lines as $i => &$line) {
+            $line['unit_price'] = (float) $totals['lines'][$i]['unit_price'];
+            $line['line_total'] = (float) $totals['lines'][$i]['total'];
+        }
+        unset($line);
+
+        $grand = (float) $totals['grand_total'];
+        $percent = PreorderSettings::get()['deposit_min_percent'];
+        // Whole taka, so it can be sent from a phone. No minimum set means the customer pays in full.
+        $deposit = $type === 'preorder' ? ($percent > 0 ? min($grand, ceil(round($grand * $percent / 100, 2))) : $grand) : null;
+
+        return [
+            'type' => $type,
+            'deposit' => $deposit,
+            'lines' => $lines,
+            'subtotal' => (float) $totals['subtotal'],
+            'discount_total' => (float) $totals['discount_total'],
+            'tax_total' => (float) $totals['tax_total'],
+            'delivery_charge' => (float) $totals['delivery_charge'],
+            'total' => (float) $totals['grand_total'],
+            'pricing' => [
+                'lines' => array_map(fn ($l, $out) => ['variant_id' => $l['variant_id'], 'qty' => $l['qty'], 'unit_price' => $out['unit_price'], 'discount' => $out['discount']], $lines, $totals['lines']),
+                'order_discount' => round(array_sum(array_column($totals['lines'], 'order_discount')), 2),
+                'delivery_charge' => $totals['delivery_charge'],
+                'tax' => TaxSettings::default(),
+                'promotions' => $priced['promotions']['applied'],
+                'deposit' => $deposit,
+            ],
+        ];
+    }
+
+    /** The secret link is derived from the browser's one-off key, so a repeated submit finds the same order. */
+    public static function token(string $clientKey): string
+    {
+        return substr(hash_hmac('sha256', $clientKey, config('app.key')), 0, 40);
+    }
+
+    public function place(array $data, ?UploadedFile $screenshot): string
+    {
+        $token = self::token($data['client_key']);
+        if (WebOrder::where('client_key', $data['client_key'])->exists()) {
+            return $token;
+        }
+
+        // Read these before the transaction: MySQL freezes its view at the first plain read, so the locks must come first inside it.
+        $warehouse = Warehouse::default()->id;
+        $ids = ProductVariant::whereKey(collect($data['items'])->pluck('variant_id')->all())->orderBy('id')->pluck('id');
+
+        try {
+            DB::transaction(function () use ($data, $screenshot, $token, $warehouse, $ids) {
+                // Lock the stock rows first so two checkouts cannot both take the last piece.
+                $ids->each(fn ($id) => StockLevel::lockFor($id, $warehouse));
+                $quote = $this->quote($data['items'], $data['zone'], $data['coupon'] ?? null);
+
+                if ($quote['type'] === 'preorder' && $data['payment_method'] === 'cod') {
+                    throw ValidationException::withMessages(['payment_method' => __('Pre-orders need a deposit, so cash on delivery is not available.')]);
+                }
+
+                $order = WebOrder::create([
+                    'type' => $quote['type'],
+                    'client_key' => $data['client_key'], 'token_hash' => hash('sha256', $token),
+                    'name' => $data['name'], 'phone' => $data['phone'], 'address' => $data['address'], 'thana' => $data['thana'], 'district' => $data['district'],
+                    'zone' => $data['zone'], 'payment_method' => $data['payment_method'], 'coupon' => $data['coupon'] ?? null,
+                    'subtotal' => $quote['subtotal'], 'discount_total' => $quote['discount_total'], 'tax_total' => $quote['tax_total'],
+                    'delivery_charge' => $quote['delivery_charge'], 'total' => $quote['total'], 'pricing' => $quote['pricing'],
+                ]);
+                $order->update(['number' => sprintf('WEB-%06d', $order->id)]);
+                foreach ($quote['lines'] as $l) {
+                    $order->items()->create(['product_variant_id' => $l['variant_id'], 'name' => $l['name'], 'qty' => $l['qty'], 'unit_price' => $l['unit_price'], 'line_total' => $l['line_total']]);
+                }
+
+                if ($screenshot && $data['payment_method'] !== 'cod') {
+                    // Private disk: only staff may ever see a payment screenshot.
+                    $path = $screenshot->store('payment-proofs', 'local');
+                    $order->proofs()->create([
+                        'path' => $path, 'file_hash' => hash_file('sha256', $screenshot->getRealPath()), 'method' => $data['payment_method'],
+                        'trx_id' => $data['trx_id'] ?? null, 'sender' => $data['sender'] ?? null, 'claimed_amount' => $quote['deposit'] ?? $quote['total'],
+                    ]);
+                }
+            });
+        } catch (UniqueConstraintViolationException) {
+            // The same submit arrived twice at once; the other one made the order.
+        }
+
+        return $token;
+    }
+}

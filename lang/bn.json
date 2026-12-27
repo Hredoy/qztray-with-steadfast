@@ -1,3 +1,15 @@
 {
-    "The barcode :value is already used by another variant.": "বারকোড :value ইতিমধ্যে অন্য একটি ভ্যারিয়েন্টে ব্যবহৃত হয়েছে।"
+    "The barcode :value is already used by another variant.": "বারকোড :value ইতিমধ্যে অন্য একটি ভ্যারিয়েন্টে ব্যবহৃত হয়েছে।",
+    "This item is not available.": "পণ্যটি পাওয়া যাচ্ছে না।",
+    "Only :n left.": "মাত্র :nটি আছে।",
+    "Out of stock.": "স্টক শেষ।",
+    "This coupon cannot be used.": "কুপনটি ব্যবহার করা যাবে না।",
+    "Enter a phone number with 10 to 15 digits.": "১০ থেকে ১৫ সংখ্যার ফোন নম্বর দিন।",
+    "Enter the amount you received. If nothing arrived, reject the order.": "প্রাপ্ত টাকার পরিমাণ দিন। টাকা না এলে অর্ডার বাতিল করুন।",
+    "This order has already been decided.": "এই অর্ডারের সিদ্ধান্ত আগেই নেওয়া হয়েছে।",
+    "Not enough stock left for :name. Contact the customer.": ":name পণ্যের যথেষ্ট স্টক নেই। ক্রেতার সঙ্গে যোগাযোগ করুন।",
+    "Order pre-order items separately from in-stock items.": "প্রি-অর্ডার ও স্টকের পণ্য আলাদা করে অর্ডার করুন।",
+    "Pre-orders need a deposit, so cash on delivery is not available.": "প্রি-অর্ডারে অগ্রিম লাগে, তাই ক্যাশ অন ডেলিভারি নেই।",
+    "This payment has already been decided.": "এই পেমেন্টের সিদ্ধান্ত আগেই নেওয়া হয়েছে।",
+    "A payment cannot be sent for this order now.": "এই অর্ডারে এখন পেমেন্ট পাঠানো যাবে না।"
 }

@@ -53,6 +53,7 @@
         "settings_manage": "Change business settings and courier integrations",
         "roles_manage": "Manage users, roles, departments and permissions",
         "finance_manage": "Cash accounts, expenses, opening balances, receivables and reminders",
-        "inventory_manage": "Count stock and apply stock-count adjustments"
+        "inventory_manage": "Count stock and apply stock-count adjustments",
+        "web_orders_manage": "Verify, approve and reject online store orders"
     }
 }

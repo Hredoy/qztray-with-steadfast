@@ -9,7 +9,7 @@ services:
         required: false
     environment:
       APP_ENV: local
-      APP_DEBUG: "true"
+      APP_DEBUG: "false"
       APP_URL: https://vamiro.shop
       ASSET_URL: https://vamiro.shop
       DB_CONNECTION: mysql
@@ -29,7 +29,8 @@ services:
       FEATURE_STOCK_COUNT: "true"
       FEATURE_OPENING_BALANCES: "true"
       FEATURE_REPORTS: "true"
-      FEATURE_STOREFRONT: "false"
+      FEATURE_STOREFRONT: "true"
+      FEATURE_STOREFRONT_CHECKOUT: "false"
       FEATURE_PREORDER_ENABLED: "true"
       FEATURE_SALES_QUOTATIONS: "true"
       FEATURE_SALES_POS: "true"
@@ -70,7 +71,7 @@ services:
         required: false
     environment:
       APP_ENV: local
-      APP_DEBUG: "true"
+      APP_DEBUG: "false"
       APP_URL: https://vamiro.shop
       ASSET_URL: https://vamiro.shop
       DB_CONNECTION: mysql

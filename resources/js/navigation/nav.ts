@@ -38,6 +38,7 @@ export const navGroups: NavGroupDef[] = [
             // Order Notes is the old name for quotations: it disappears once Sale Quotations is on.
             { labelKey: 'nav.orderNotes', href: '/order-notes', hideWhenFlag: 'sales.quotations' },
             { labelKey: 'nav.items.preorders', href: '/preorders', flag: 'sales.preorders' },
+            { labelKey: 'nav.items.webOrders', href: '/web-orders', flag: 'webOrders' },
             { labelKey: 'nav.items.saleReturns', href: '/sale-returns', flag: 'sales.returns' },
         ],
     },
@@ -129,6 +130,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.items.tax', href: '/settings/tax', flag: 'settings.tax' },
             { labelKey: 'nav.items.loyaltyManagement', href: '/settings/loyalty', flag: 'settings.loyalty' },
             { labelKey: 'nav.items.preorderPolicy', href: '/settings/preorder', flag: 'settings.preorder' },
+            { labelKey: 'nav.items.onlineStore', href: '/settings/storefront', flag: 'storefront' },
             { labelKey: 'nav.items.discountLimits', href: '/settings/discount-limits', flag: 'settings.discount_limits' },
             { labelKey: 'nav.items.roles', href: '/settings/access', flag: 'settings.roles' },
         ],

@@ -23,6 +23,8 @@ return [
 
     // Public online store. Off = '/' stays the welcome page and shop URLs are 404.
     'storefront' => $flag('STOREFRONT'),
+    // Cart and checkout. Separate so the shop can be browsed before staff can verify web orders.
+    'storefront_checkout' => $flag('STOREFRONT_CHECKOUT'),
 
     // Day 57: master switch for the pre-order path (sale_type=preorder). Off = pre-orders are refused.
     'preorder_enabled' => $flag('PREORDER_ENABLED'),

@@ -13,7 +13,7 @@ class Permissions
 {
     /** group => [permission => English label] */
     public const CATALOGUE = [
-        'sales' => ['pos.use' => 'Use the point of sale and open / close a register'],
+        'sales' => ['pos.use' => 'Use the point of sale and open / close a register', 'web_orders.manage' => 'Verify, approve and reject online store orders'],
         'catalog' => ['prices.view' => 'See price lists and price history', 'prices.edit' => 'Change prices (also lets a sale override a price)'],
         'customers' => ['customers.merge' => 'Merge duplicate customers', 'loyalty.adjust' => 'Adjust a customer’s loyalty points by hand'],
         'reports' => ['reports.view' => 'Open sales, purchase, inventory, customer and courier reports and the dashboard figures', 'reports.profit' => 'See profit, cost, cash and P&L figures'],

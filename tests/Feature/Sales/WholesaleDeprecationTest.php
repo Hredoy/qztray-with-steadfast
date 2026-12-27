@@ -22,7 +22,7 @@ class WholesaleDeprecationTest extends TestCase
         config(['features.sales.wholesale_deprecated' => true]);
         $this->put("/wholesale-orders/{$o->id}", ['status' => 'done'])->assertStatus(410);
         $this->assertSame('shipped', $o->fresh()->status);
-        $this->post('/customer-dashboard/orders', [])->assertStatus(410);
+        $this->get('/customer-dashboard?phone=1')->assertRedirect('/');
         $this->get('/wholesale-products')->assertOk(); // still readable
     }
 

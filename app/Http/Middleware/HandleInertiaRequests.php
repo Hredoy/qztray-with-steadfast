@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\InboxConversation;
 use App\Models\Integration;
 use App\Models\StockTake;
+use App\Models\WebOrder;
 use App\Support\Feature;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -41,6 +42,8 @@ class HandleInertiaRequests extends Middleware
     {
         $inbox = (bool) $request->user()?->can('inbox.use') && app(\App\Services\Inbox\Channels\ChannelRegistry::class)->connected() !== [];
 
+        $webOrders = (bool) $request->user()?->can('web_orders.manage') && Feature::on('storefront');
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -51,6 +54,9 @@ class HandleInertiaRequests extends Middleware
             'availableLocales' => ['en' => 'English', 'bn' => 'বাংলা'],
             'flags' => Feature::all(),
             'inbox' => $inbox,
+            'webOrders' => $webOrders,
+            'shopPolicies' => fn () => $request->routeIs('home', 'shop.*') && Feature::on('storefront') ? \App\Support\Erp\PolicyPages::published() : [],
+            'webOrdersPending' => fn () => $webOrders ? WebOrder::where('status', 'pending')->count() + WebOrder::balanceWaiting()->count() : 0,
             'inboxUnread' => fn () => $inbox ? InboxConversation::where('unread_count', '>', 0)->count() : 0,
             'can' => [
                 'finance_manage' => (bool) $request->user()?->can('finance.manage'),

@@ -1,2 +1,6 @@
 User-agent: *
-Disallow:
+Disallow: /o/
+Disallow: /d/
+Disallow: /checkout
+
+Sitemap: https://vamiro.shop/sitemap.xml
