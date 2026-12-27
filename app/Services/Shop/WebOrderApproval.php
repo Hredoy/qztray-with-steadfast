@@ -83,7 +83,8 @@ class WebOrderApproval
     {
         $ids = array_column($order->pricing['promotions'] ?? [], 'promotion_id');
         foreach (Promotion::whereIn('id', $ids)->whereNotNull('usage_limit')->orderBy('id')->lockForUpdate()->get() as $promo) {
-            if ($promo->redemptions()->count() >= $promo->usage_limit) {
+            // A locking read: a plain count would use the view MySQL froze before we waited for the lock.
+            if ($promo->redemptions()->lockForUpdate()->count() >= $promo->usage_limit) {
                 throw ValidationException::withMessages(['order' => __('The coupon :name has been used up. Contact the customer.', ['name' => $promo->name])]);
             }
         }

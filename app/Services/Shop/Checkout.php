@@ -2,7 +2,6 @@
 
 namespace App\Services\Shop;
 
-use App\Http\Controllers\InboxController;
 use App\Models\ProductVariant;
 use App\Models\Promotion;
 use App\Models\StockLevel;
@@ -14,6 +13,7 @@ use App\Support\Erp\PreorderSettings;
 use App\Support\Erp\TaxSettings;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -103,11 +103,16 @@ class Checkout
     /** shortcut: compares phones in PHP; store the canonical number if waiting orders reach the thousands. */
     private function assertOpenOrderLimit(string $phone): void
     {
-        $phone = InboxController::canonicalPhone($phone);
-        $open = WebOrder::holding()->pluck('phone')->filter(fn ($p) => InboxController::canonicalPhone($p) === $phone)->count();
+        $open = WebOrder::holding()->pluck('phone')->filter(fn ($p) => self::phoneKey($p) === self::phoneKey($phone))->count();
         if ($open >= self::MAX_OPEN_ORDERS) {
             throw ValidationException::withMessages(['phone' => __('You already have :n orders waiting. Please wait until we check them.', ['n' => self::MAX_OPEN_ORDERS])]);
         }
+    }
+
+    /** The last ten digits, so +880, 00880, 0 and no prefix are all one number. */
+    private static function phoneKey(string $phone): string
+    {
+        return substr(preg_replace('/\D/', '', $phone), -10);
     }
 
     /** The secret link is derived from the browser's one-off key, so a repeated submit finds the same order. */
@@ -128,7 +133,8 @@ class Checkout
         $ids = ProductVariant::whereKey(collect($data['items'])->pluck('variant_id')->all())->orderBy('id')->pluck('id');
 
         try {
-            DB::transaction(function () use ($data, $screenshot, $token, $warehouse, $ids) {
+            // One checkout at a time per number, or parallel submits would all pass the open-order limit.
+            Cache::lock('checkout-phone:'.self::phoneKey($data['phone']), 30)->block(10, fn () => DB::transaction(function () use ($data, $screenshot, $token, $warehouse, $ids) {
                 // Lock the stock rows first so two checkouts cannot both take the last piece.
                 $ids->each(fn ($id) => StockLevel::lockFor($id, $warehouse));
                 // Likewise, two checkouts must not both take the last use of a limited coupon.
@@ -161,7 +167,7 @@ class Checkout
                         'trx_id' => $data['trx_id'] ?? null, 'sender' => $data['sender'] ?? null, 'claimed_amount' => $quote['deposit'] ?? $quote['total'],
                     ]);
                 }
-            });
+            }));
         } catch (UniqueConstraintViolationException) {
             // The same submit arrived twice at once; the other one made the order.
         }

@@ -72,7 +72,9 @@ class WebOrderAbuseTest extends TestCase
         foreach (range(1, 3) as $i) {
             $this->place()->assertSessionHasNoErrors();
         }
-        $this->place(['phone' => '+880 1712-345678'])->assertSessionHasErrors('phone');
+        foreach (['+880 1712-345678', '008801712345678', '1712345678'] as $sameNumber) {
+            $this->place(['phone' => $sameNumber])->assertSessionHasErrors('phone');
+        }
         $this->place(['phone' => '01812345678'])->assertSessionHasNoErrors();
     }
 

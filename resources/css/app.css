@@ -171,6 +171,45 @@
     --info: oklch(0.74 0.12 235);
 }
 
+/* Public shop palette, scoped to the ShopLayout root. */
+.shop {
+    --background: #ffffff;
+    --card: #ffffff;
+    --card-foreground: var(--foreground);
+    --foreground: #202020;
+    --muted: #f4f5f4;
+    --muted-foreground: #5f6360;
+    --border: #e4e6e4;
+    --input: #e4e6e4;
+    --primary: #008038;
+    --primary-foreground: #ffffff;
+    --ring: #008038;
+    --radius: 0.5rem;
+}
+
+.dark .shop {
+    --background: #121212;
+    --card: #1a1a1a;
+    --foreground: #f2f2f2;
+    --muted: #222422;
+    --muted-foreground: #a8ada9;
+    --border: #333633;
+    --input: #333633;
+    --primary: #34c471;
+    --primary-foreground: #06210f;
+    --ring: #34c471;
+}
+
+.shop :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+/* Keep focused controls clear of the sticky header and the mobile buy bar. */
+.shop main :is(a, button, input) {
+    scroll-margin-block: 8rem 6rem;
+}
+
 [data-density='compact'] {
     --row-h: 2rem;
 }
