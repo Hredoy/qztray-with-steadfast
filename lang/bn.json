@@ -11,5 +11,7 @@
     "Order pre-order items separately from in-stock items.": "প্রি-অর্ডার ও স্টকের পণ্য আলাদা করে অর্ডার করুন।",
     "Pre-orders need a deposit, so cash on delivery is not available.": "প্রি-অর্ডারে অগ্রিম লাগে, তাই ক্যাশ অন ডেলিভারি নেই।",
     "This payment has already been decided.": "এই পেমেন্টের সিদ্ধান্ত আগেই নেওয়া হয়েছে।",
-    "A payment cannot be sent for this order now.": "এই অর্ডারে এখন পেমেন্ট পাঠানো যাবে না।"
+    "A payment cannot be sent for this order now.": "এই অর্ডারে এখন পেমেন্ট পাঠানো যাবে না।",
+    "You already have :n orders waiting. Please wait until we check them.": "আপনার :nটি অর্ডার অপেক্ষায় আছে। আমরা যাচাই করা পর্যন্ত অপেক্ষা করুন।",
+    "The coupon :name has been used up. Contact the customer.": ":name কুপনটির ব্যবহার শেষ। ক্রেতার সঙ্গে যোগাযোগ করুন।"
 }

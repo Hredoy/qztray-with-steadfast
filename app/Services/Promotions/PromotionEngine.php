@@ -4,6 +4,7 @@ namespace App\Services\Promotions;
 
 use App\Models\Customer;
 use App\Models\Promotion;
+use App\Models\WebOrder;
 use App\Models\ProductVariant;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -106,7 +107,7 @@ class PromotionEngine
         if ($p->ends_at && $p->ends_at->lt($now)) {
             return 'expired';
         }
-        if ($p->usage_limit !== null && $p->redemptions()->count() >= $p->usage_limit) {
+        if ($p->usage_limit !== null && $p->redemptions()->count() + $this->heldByWebOrders($p) >= $p->usage_limit) {
             return 'usage_limit';
         }
         if ($p->per_customer_limit !== null) {
@@ -116,6 +117,14 @@ class PromotionEngine
         }
 
         return null;
+    }
+
+    /** Waiting web orders were promised this discount; they count as uses until decided or expired. */
+    private function heldByWebOrders(Promotion $p): int
+    {
+        return WebOrder::holding()->pluck('pricing')
+            ->filter(fn ($pricing) => collect($pricing['promotions'] ?? [])->contains('promotion_id', $p->id))
+            ->count();
     }
 
     private function matches(Promotion $p, array $l): bool

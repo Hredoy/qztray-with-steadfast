@@ -123,7 +123,8 @@
         "minDeposit": "Deposit asked: ৳{amount}",
         "approvePreorderConfirm": "Approve {number}? This creates the pre-order.",
         "balanceConfirm": "Record ৳{amount} on the invoice?",
-        "booked": "A courier is already booked. Recording this does not change what the courier collects: correct it with the courier."
+        "booked": "A courier is already booked. Recording this does not change what the courier collects: correct it with the courier.",
+        "holdExpired": "Unpaid for over 24 hours, so this order no longer holds stock or a coupon. Confirm with the customer before approving."
     },
     "preorderNow": "Pre-order",
     "mixedCart": "Your cart has the other kind of item. Order pre-order and in-stock items separately.",

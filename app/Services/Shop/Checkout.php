@@ -2,7 +2,9 @@
 
 namespace App\Services\Shop;
 
+use App\Http\Controllers\InboxController;
 use App\Models\ProductVariant;
+use App\Models\Promotion;
 use App\Models\StockLevel;
 use App\Models\Warehouse;
 use App\Models\WebOrder;
@@ -21,6 +23,8 @@ use Illuminate\Validation\ValidationException;
  */
 class Checkout
 {
+    private const MAX_OPEN_ORDERS = 3;
+
     public function __construct(private ShopCatalog $catalog, private SaleCreator $sales) {}
 
     /** @param array<int, array{variant_id: int|string, qty: int|string}> $items */
@@ -96,6 +100,16 @@ class Checkout
         ];
     }
 
+    /** shortcut: compares phones in PHP; store the canonical number if waiting orders reach the thousands. */
+    private function assertOpenOrderLimit(string $phone): void
+    {
+        $phone = InboxController::canonicalPhone($phone);
+        $open = WebOrder::holding()->pluck('phone')->filter(fn ($p) => InboxController::canonicalPhone($p) === $phone)->count();
+        if ($open >= self::MAX_OPEN_ORDERS) {
+            throw ValidationException::withMessages(['phone' => __('You already have :n orders waiting. Please wait until we check them.', ['n' => self::MAX_OPEN_ORDERS])]);
+        }
+    }
+
     /** The secret link is derived from the browser's one-off key, so a repeated submit finds the same order. */
     public static function token(string $clientKey): string
     {
@@ -117,6 +131,9 @@ class Checkout
             DB::transaction(function () use ($data, $screenshot, $token, $warehouse, $ids) {
                 // Lock the stock rows first so two checkouts cannot both take the last piece.
                 $ids->each(fn ($id) => StockLevel::lockFor($id, $warehouse));
+                // Likewise, two checkouts must not both take the last use of a limited coupon.
+                Promotion::whereNotNull('usage_limit')->orderBy('id')->lockForUpdate()->get();
+                $this->assertOpenOrderLimit($data['phone']);
                 $quote = $this->quote($data['items'], $data['zone'], $data['coupon'] ?? null);
 
                 if ($quote['type'] === 'preorder' && $data['payment_method'] === 'cod') {

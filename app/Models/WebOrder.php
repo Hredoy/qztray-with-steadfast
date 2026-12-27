@@ -19,6 +19,16 @@ class WebOrder extends Model
         return $this->hasMany(WebOrderItem::class);
     }
 
+    /** Unpaid cash-on-delivery orders reserve stock and coupons only this long, so fake ones cannot tie them up. */
+    public const UNPAID_HOLD_HOURS = 24;
+
+    /** Waiting orders that still reserve stock and coupon uses. */
+    public function scopeHolding($query)
+    {
+        return $query->where('status', 'pending')
+            ->where(fn ($q) => $q->where('payment_method', '!=', 'cod')->orWhere('created_at', '>', now()->subHours(self::UNPAID_HOLD_HOURS)));
+    }
+
     public function invoice(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Invoice::class);

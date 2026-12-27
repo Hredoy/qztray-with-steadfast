@@ -6,6 +6,7 @@ use App\Models\CashAccount;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\PreorderDemand;
+use App\Models\Promotion;
 use App\Models\StockLevel;
 use App\Models\Warehouse;
 use App\Models\WebOrder;
@@ -38,6 +39,7 @@ class WebOrderApproval
             $preorder = $order->type === 'preorder';
             // A pre-order waits for goods that are not here yet.
             $preorder || $this->assertStock($order);
+            $this->assertCoupons($order);
 
             $customer = Customer::matchingPhone($order->phone) ?? Customer::create(['name' => $order->name, 'phone' => $order->phone]);
             $proof = $order->proofs()->latest('id')->first();
@@ -74,6 +76,17 @@ class WebOrderApproval
             $order->proofs()->where('status', 'pending')->update(['status' => 'rejected', 'verified_by' => auth()->id(), 'verified_at' => now()]);
             $order->update(['status' => 'rejected', 'reject_reason' => $reason]);
         });
+    }
+
+    /** An order whose hold expired may find its limited coupon used by someone else. */
+    private function assertCoupons(WebOrder $order): void
+    {
+        $ids = array_column($order->pricing['promotions'] ?? [], 'promotion_id');
+        foreach (Promotion::whereIn('id', $ids)->whereNotNull('usage_limit')->orderBy('id')->lockForUpdate()->get() as $promo) {
+            if ($promo->redemptions()->count() >= $promo->usage_limit) {
+                throw ValidationException::withMessages(['order' => __('The coupon :name has been used up. Contact the customer.', ['name' => $promo->name])]);
+            }
+        }
     }
 
     /** Money the customer sent after approval: a deposit while the pre-order is open, an ordinary payment afterwards. */

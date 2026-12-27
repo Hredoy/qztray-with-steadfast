@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\StockLevel;
 use App\Models\VariantPrice;
 use App\Models\Warehouse;
+use App\Models\WebOrder;
 use App\Models\WebOrderItem;
 use App\Services\PriceResolver;
 use App\Support\Erp\PreorderSettings;
@@ -95,7 +96,7 @@ class ShopCatalog
     {
         return StockLevel::forVariant($v, $warehouse)->available()
             - (int) WebOrderItem::where('product_variant_id', $v->id)
-                ->whereIn('web_order_id', fn ($q) => $q->select('id')->from('web_orders')->where('status', 'pending')->where('type', 'normal'))
+                ->whereIn('web_order_id', WebOrder::holding()->where('type', 'normal')->select('id'))
                 ->sum('qty');
     }
 

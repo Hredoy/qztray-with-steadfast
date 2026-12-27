@@ -16,6 +16,7 @@ const props = defineProps<{
         status: string;
         type: string;
         deposit: number | null;
+        hold_expired: boolean;
         name: string;
         phone: string;
         address: string;
@@ -57,6 +58,7 @@ const submitApprove = () => {
                     <Link :href="`/invoices/${order.invoice_id}`" class="rounded-lg border px-3 py-2 text-sm">{{ t('shop.webOrders.invoice') }}</Link>
                 </template>
             </PageHeader>
+            <p v-if="order.hold_expired" role="alert" class="text-destructive text-sm">{{ t('shop.webOrders.holdExpired') }}</p>
             <p v-if="order.reject_reason" class="text-destructive text-sm">{{ order.reject_reason }}</p>
             <p v-for="(message, key) in errors" :key="key" role="alert" class="text-destructive text-sm">{{ message }}</p>
 
