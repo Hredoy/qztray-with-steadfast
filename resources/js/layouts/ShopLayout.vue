@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cart } from '@/lib/cart';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -19,6 +20,9 @@ const setLocale = (locale: string) => router.post('/shop/locale', { locale }, { 
             <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 p-4">
                 <Link href="/" class="text-lg font-semibold">{{ page.props.name }}</Link>
                 <div class="ml-auto flex gap-1 text-sm">
+                    <Link v-if="page.props.flags.storefront_checkout" href="/checkout" class="mr-2 rounded border px-3 py-1">
+                        {{ t('shop.cart', { n: cart.reduce((sum, i) => sum + i.qty, 0) }) }}
+                    </Link>
                     <button
                         v-for="(label, code) in page.props.availableLocales"
                         :key="code"
@@ -40,6 +44,11 @@ const setLocale = (locale: string) => router.post('/shop/locale', { locale }, { 
         <main class="mx-auto w-full max-w-6xl flex-1 p-4">
             <slot />
         </main>
-        <footer class="border-t p-4 text-center text-sm text-muted-foreground">© {{ new Date().getFullYear() }} {{ page.props.name }}</footer>
+        <footer class="border-t p-4 text-center text-sm text-muted-foreground">
+            <nav v-if="page.props.shopPolicies?.length" class="mb-2 flex flex-wrap justify-center gap-4">
+                <Link v-for="p in page.props.shopPolicies" :key="p" :href="`/policy/${p}`" class="underline">{{ t(`shop.policy.${p}`) }}</Link>
+            </nav>
+            © {{ new Date().getFullYear() }} {{ page.props.name }}
+        </footer>
     </div>
 </template>

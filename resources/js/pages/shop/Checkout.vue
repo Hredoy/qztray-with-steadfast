@@ -1,0 +1,152 @@
+<script setup lang="ts">
+import { cart, removeFromCart } from '@/lib/cart';
+import ShopLayout from '@/layouts/ShopLayout.vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import axios from 'axios';
+import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+const props = defineProps<{
+    methods: string[];
+    payment: Record<string, any>;
+}>();
+
+const { t } = useI18n();
+const form = useForm({
+    client_key: crypto.randomUUID(),
+    name: '',
+    phone: '',
+    address: '',
+    thana: '',
+    district: '',
+    zone: 'inside',
+    coupon: '',
+    payment_method: props.methods[0] ?? '',
+    trx_id: '',
+    sender: '',
+    screenshot: null as File | null,
+    website: '',
+    items: [] as { variant_id: number; qty: number }[],
+});
+const quote = ref<any>(null);
+const quoteErrors = ref<Record<string, string[]>>({});
+const items = computed(() => cart.map((i) => ({ variant_id: i.variant_id, qty: i.qty })));
+const coupon = ref('');
+const errors = computed(() => form.errors as Record<string, string>);
+const lineError = (i: number) => quoteErrors.value[`items.${i}.qty`]?.[0] ?? errors.value[`items.${i}.qty`];
+const preorder = computed(() => quote.value?.type === 'preorder');
+const payable = computed(() => props.methods.filter((m) => !(preorder.value && m === 'cod')));
+// A pre-order cannot be paid on delivery: move the choice to the first online method.
+watch(payable, (list) => {
+    if (!list.includes(form.payment_method)) form.payment_method = list[0] ?? '';
+});
+const online = computed(() => form.payment_method && form.payment_method !== 'cod');
+
+let latest = 0;
+async function refresh() {
+    const run = ++latest;
+    if (!items.value.length) return void (quote.value = null);
+    try {
+        const { data } = await axios.post('/checkout/quote', { items: items.value, zone: form.zone, coupon: coupon.value || null });
+        if (run !== latest) return;
+        quote.value = data;
+        quoteErrors.value = {};
+    } catch (e: any) {
+        if (run !== latest) return;
+        quote.value = null;
+        quoteErrors.value = e.response?.data?.errors ?? { form: [t('shop.checkout.failed')] };
+    }
+}
+watch([items, () => form.zone, coupon], refresh, { immediate: true, deep: true });
+
+function onFile(e: Event) {
+    form.screenshot = (e.target as HTMLInputElement).files?.[0] ?? null;
+}
+
+function submit() {
+    form.transform((d) => ({ ...d, coupon: coupon.value, items: items.value })).post('/checkout', { forceFormData: true, preserveScroll: true });
+}
+
+const field = 'w-full rounded-lg border bg-background p-2';
+</script>
+
+<template>
+    <Head :title="t('shop.checkout.title')" />
+    <ShopLayout>
+        <h1 class="mb-4 text-2xl font-semibold">{{ t('shop.checkout.title') }}</h1>
+
+        <div v-if="!cart.length" class="py-12 text-center text-muted-foreground">
+            <p>{{ t('shop.checkout.empty') }}</p>
+            <Link href="/" class="underline">{{ t('shop.back') }}</Link>
+        </div>
+
+        <form v-else class="grid gap-6 md:grid-cols-2" @submit.prevent="submit">
+            <section class="space-y-3">
+                <ul class="divide-y rounded-lg border">
+                    <li v-for="(item, i) in cart" :key="item.variant_id" class="p-3">
+                        <div class="flex items-center gap-2">
+                            <span class="flex-1 text-sm">{{ quote?.lines[i]?.name ?? item.name }}</span>
+                            <input v-model.number="item.qty" type="number" min="1" max="10" class="w-16 rounded border bg-background p-1" :aria-label="t('shop.checkout.qty')" />
+                            <span v-if="quote?.lines[i]" class="w-20 text-right text-sm">৳{{ quote.lines[i].line_total }}</span>
+                            <button type="button" class="px-2" :aria-label="t('shop.checkout.remove')" @click="removeFromCart(i)">✕</button>
+                        </div>
+                        <p v-if="lineError(i)" class="mt-1 text-sm text-red-600">{{ lineError(i) }}</p>
+                    </li>
+                </ul>
+                <label class="block text-sm">{{ t('shop.checkout.coupon') }}
+                    <input :value="coupon" maxlength="40" :class="field" @change="coupon = ($event.target as HTMLInputElement).value.trim()" />
+                </label>
+                <p v-if="quoteErrors.coupon || errors.coupon" class="text-sm text-red-600">{{ quoteErrors.coupon?.[0] ?? errors.coupon }}</p>
+                <p v-if="quoteErrors.form" class="text-sm text-red-600">{{ quoteErrors.form[0] }}</p>
+
+                <dl v-if="quote" class="space-y-1 rounded-lg border p-3 text-sm">
+                    <div class="flex justify-between"><dt>{{ t('shop.checkout.subtotal') }}</dt><dd>৳{{ quote.subtotal }}</dd></div>
+                    <div v-if="quote.discount_total" class="flex justify-between"><dt>{{ t('shop.checkout.discount') }}</dt><dd>−৳{{ quote.discount_total }}</dd></div>
+                    <div v-if="quote.tax_total" class="flex justify-between"><dt>{{ t('shop.checkout.tax') }}</dt><dd>৳{{ quote.tax_total }}</dd></div>
+                    <div class="flex justify-between"><dt>{{ t('shop.checkout.delivery') }}</dt><dd>৳{{ quote.delivery_charge }}</dd></div>
+                    <div class="flex justify-between text-base font-semibold"><dt>{{ t('shop.checkout.total') }}</dt><dd>৳{{ quote.total }}</dd></div>
+                    <template v-if="preorder">
+                        <div class="flex justify-between font-semibold"><dt>{{ t('shop.checkout.payNow') }}</dt><dd>৳{{ quote.deposit }}</dd></div>
+                        <div class="flex justify-between"><dt>{{ t('shop.checkout.balance') }}</dt><dd>৳{{ Math.round((quote.total - quote.deposit) * 100) / 100 }}</dd></div>
+                    </template>
+                </dl>
+            </section>
+
+            <section class="space-y-3">
+                <div v-for="key in ['name', 'phone', 'address', 'thana', 'district'] as const" :key="key">
+                    <label class="block text-sm">{{ t(`shop.checkout.${key}`) }}
+                        <input v-model="form[key]" :type="key === 'phone' ? 'tel' : 'text'" :maxlength="{ name: 120, phone: 20, address: 150, thana: 50, district: 50 }[key]" required :class="field" />
+                    </label>
+                    <p v-if="errors[key]" class="text-sm text-red-600">{{ errors[key] }}</p>
+                </div>
+                <fieldset class="flex gap-4 text-sm">
+                    <legend class="mb-1">{{ t('shop.checkout.zone') }}</legend>
+                    <label v-for="z in ['inside', 'outside']" :key="z" class="flex items-center gap-1"><input v-model="form.zone" type="radio" :value="z" /> {{ t(`shop.checkout.${z}`) }}</label>
+                </fieldset>
+
+                <fieldset class="space-y-1 text-sm">
+                    <legend class="mb-1">{{ t('shop.checkout.payment') }}</legend>
+                    <label v-for="m in payable" :key="m" class="flex items-center gap-2"><input v-model="form.payment_method" type="radio" :value="m" /> {{ t(`shop.checkout.methods.${m}`) }}</label>
+                    <p v-if="!payable.length" class="text-red-600">{{ t('shop.checkout.noMethods') }}</p>
+                    <p v-if="errors.payment_method" class="text-red-600">{{ errors.payment_method }}</p>
+                </fieldset>
+
+                <div v-if="online" class="space-y-3 rounded-lg border p-3">
+                    <p class="text-sm">{{ t('shop.checkout.sendTo', { amount: quote ? `৳${quote.deposit ?? quote.total}` : '' }) }}</p>
+                    <p class="whitespace-pre-line font-semibold">{{ payment[form.payment_method] }}</p>
+                    <label class="block text-sm">{{ t('shop.checkout.screenshot') }}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" required class="mt-1 block w-full text-sm" @change="onFile" />
+                    </label>
+                    <p v-if="errors.screenshot" class="text-sm text-red-600">{{ errors.screenshot }}</p>
+                    <label class="block text-sm">{{ t('shop.checkout.trx') }}<input v-model="form.trx_id" maxlength="40" :class="field" /></label>
+                    <label class="block text-sm">{{ t('shop.checkout.sender') }}<input v-model="form.sender" type="tel" maxlength="20" :class="field" /></label>
+                </div>
+
+                <input v-model="form.website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px]" />
+                <button type="submit" class="w-full rounded-lg bg-foreground p-3 font-semibold text-background disabled:opacity-50" :disabled="form.processing || !quote || !payable.length">
+                    {{ t('shop.checkout.place') }}
+                </button>
+            </section>
+        </form>
+    </ShopLayout>
+</template>

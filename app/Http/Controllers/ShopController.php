@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Shop\ShopCatalog;
+use App\Support\Erp\PolicyPages;
 use App\Support\Feature;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,6 +32,34 @@ class ShopController extends Controller
         $product = $catalog->find($id);
         abort_if($product === null, 404);
 
-        return Inertia::render('shop/Product', ['product' => $product]);
+        // Facebook and Messenger read these from the HTML; they do not run the page's JavaScript.
+        return Inertia::render('shop/Product', ['product' => $product])->withViewData(['og' => [
+            'title' => $product['name'],
+            'description' => \Illuminate\Support\Str::limit((string) $product['description'], 160),
+            'image' => ($product['images'][0] ?? null) ? url($product['images'][0]) : null,
+        ]]);
+    }
+
+    public function policy(string $page): Response
+    {
+        abort_unless(Feature::on('storefront') && in_array($page, PolicyPages::published(), true), 404);
+
+        return Inertia::render('shop/Policy', ['page' => $page, 'text' => PolicyPages::get($page)]);
+    }
+
+    public function sitemap(ShopCatalog $catalog)
+    {
+        abort_unless(Feature::on('storefront'), 404);
+        $urls = [url('/')];
+        foreach (PolicyPages::published() as $page) {
+            $urls[] = route('shop.policy', $page);
+        }
+        foreach ($catalog->ids() as $id) {
+            $urls[] = route('shop.product', $id);
+        }
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            .implode('', array_map(fn ($u) => '<url><loc>'.e($u).'</loc></url>', $urls)).'</urlset>';
+
+        return response($xml, 200, ['Content-Type' => 'application/xml']);
     }
 }

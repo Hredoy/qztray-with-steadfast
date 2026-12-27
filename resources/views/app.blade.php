@@ -29,6 +29,17 @@
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
+        @isset($og)
+            <meta name="description" content="{{ $og['description'] }}">
+            <meta property="og:type" content="product">
+            <meta property="og:title" content="{{ $og['title'] }}">
+            <meta property="og:description" content="{{ $og['description'] }}">
+            <meta property="og:url" content="{{ url()->current() }}">
+            @if ($og['image'])
+                <meta property="og:image" content="{{ $og['image'] }}">
+            @endif
+        @endisset
+
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">

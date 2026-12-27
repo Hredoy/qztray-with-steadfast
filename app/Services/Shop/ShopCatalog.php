@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\StockLevel;
 use App\Models\VariantPrice;
 use App\Models\Warehouse;
+use App\Models\WebOrderItem;
 use App\Services\PriceResolver;
 use App\Support\Erp\PreorderSettings;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -58,11 +59,44 @@ class ShopCatalog
         ];
     }
 
+    /** @return int[] every product a visitor can open */
+    public function ids(): array
+    {
+        return $this->visible()->orderBy('id')->pluck('id')->all();
+    }
+
     /** Categories that have at least one visible product. */
     public function categories(): array
     {
         return Category::whereIn('id', $this->visible()->whereNotNull('category_id')->select('category_id'))
             ->orderBy('name')->get()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->all();
+    }
+
+    /** A variant a shopper may see and order: how many are in stock, and whether it can be pre-ordered. Null when hidden. */
+    public function orderable(int $variantId): ?array
+    {
+        $variant = ProductVariant::sellable()->find($variantId);
+        $product = $variant ? $this->visible()->find($variant->product_id) : null;
+        if (! $product) {
+            return null;
+        }
+        $price = $this->variants($product)->firstWhere('id', $variantId);
+
+        return $price ? [
+            'product_id' => $product->id,
+            'name' => trim($product->name.' '.$variant->variant_name),
+            'available' => max(0, $this->available($variant, Warehouse::default())),
+            'preorder' => $product->online_preorder && PreorderSettings::enabled(),
+        ] : null;
+    }
+
+    /** Stock on hand less what staff sales reserved and what pending web orders are waiting for. */
+    private function available(ProductVariant $v, Warehouse $warehouse): int
+    {
+        return StockLevel::forVariant($v, $warehouse)->available()
+            - (int) WebOrderItem::where('product_variant_id', $v->id)
+                ->whereIn('web_order_id', fn ($q) => $q->select('id')->from('web_orders')->where('status', 'pending')->where('type', 'normal'))
+                ->sum('qty');
     }
 
     private function visible(): Builder
@@ -96,7 +130,7 @@ class ShopCatalog
                 'price' => (float) $price['unit_price'],
                 'compare_at' => (float) $price['compare_at'] > (float) $price['unit_price'] ? (float) $price['compare_at'] : null,
                 'state' => match (true) {
-                    StockLevel::forVariant($v, $warehouse)->available() > 0 => 'in_stock',
+                    $this->available($v, $warehouse) > 0 => 'in_stock',
                     $p->online_preorder && PreorderSettings::enabled() => 'preorder',
                     default => 'out',
                 },

@@ -54,12 +54,14 @@
         "reports": "রিপোর্ট",
         "tax": "ট্যাক্স ব্যবস্থাপনা",
         "loyaltyManagement": "লয়ালটি ব্যবস্থাপনা",
+        "onlineStore": "অনলাইন স্টোর",
         "preorderPolicy": "প্রি-অর্ডার ও রিফান্ড নীতি",
         "numbering": "নম্বরিং",
         "warehouses": "গুদাম / স্টোর",
         "roles": "ইউজার ও রোল",
         "discountLimits": "ডিসকাউন্ট সীমা",
         "pos": "পয়েন্ট অফ সেল",
-        "segments": "গ্রাহক সেগমেন্ট"
+        "segments": "গ্রাহক সেগমেন্ট",
+        "webOrders": "ওয়েব অর্ডার"
     }
 }
