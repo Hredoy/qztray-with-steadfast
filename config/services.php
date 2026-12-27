@@ -36,6 +36,7 @@ return [
     ],
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
+        'image_model' => env('GEMINI_IMAGE_MODEL', 'gemini-3.1-flash-image'),
     ],
 
     'steadfast' => [

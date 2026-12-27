@@ -133,8 +133,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('products/export', [ProductImportController::class, 'export'])->name('products.export');
     Route::post('products/import/preview', [ProductImportController::class, 'preview'])->name('products.import.preview');
     Route::post('products/import/apply', [ProductImportController::class, 'apply'])->name('products.import.apply');
-    Route::post('products/{product}/images', [ProductImportController::class, 'storeImages'])->name('products.images.store');
-    Route::delete('products/{product}/images/{image}', [ProductImportController::class, 'destroyImage'])->name('products.images.destroy');
+    Route::controller(\App\Http\Controllers\ProductMediaController::class)->prefix('products/{product}')->group(function () {
+        Route::post('images', 'store')->name('products.images.store');
+        Route::delete('images/{image}', 'destroy')->name('products.images.destroy');
+        Route::post('images/{image}/original', 'original')->name('products.images.original');
+        Route::post('images/{image}/clean', 'clean')->middleware('throttle:30,1,clean')->name('products.images.clean');
+        Route::post('video', 'storeVideo')->name('products.video.store');
+        Route::delete('video', 'destroyVideo')->name('products.video.destroy');
+    });
     Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
     Route::post('products', [ProductController::class, 'store'])->name('products.store');
     Route::post('products/bulk', [ProductController::class, 'bulk'])->name('products.bulk');

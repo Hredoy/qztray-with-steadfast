@@ -1,17 +1,17 @@
 <?php
 
+use App\Http\Controllers\API\CarrybeeWebhookController;
+use App\Http\Controllers\API\FraudCheckController;
 use App\Http\Controllers\API\Mobile\AuthController;
 use App\Http\Controllers\API\Mobile\CustomerApiController;
 use App\Http\Controllers\API\Mobile\DashboardController;
-use App\Http\Controllers\API\FraudCheckController;
 use App\Http\Controllers\API\Mobile\InvoiceApiController;
 use App\Http\Controllers\API\Mobile\OrderNoteApiController;
 use App\Http\Controllers\API\Mobile\ProductApiController;
-use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\API\Mobile\PurchaseImportApiController;
 use App\Http\Controllers\API\Mobile\SettingsApiController;
-use App\Http\Controllers\API\CarrybeeWebhookController;
 use App\Http\Controllers\API\PathaoWebhookController;
+use App\Http\Controllers\ProductLookupController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/fraud-check', [FraudCheckController::class, 'check']);
@@ -85,12 +85,21 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/products', [ProductApiController::class, 'store']);
         Route::get('/products/search', [ProductApiController::class, 'search']);
         Route::get('/products/lookup', ProductLookupController::class);
+        Route::controller(\App\Http\Controllers\ProductMediaController::class)->prefix('products/{product}')->group(function () {
+            Route::get('media', 'show');
+            Route::post('images', 'store');
+            Route::delete('images/{image}', 'destroy');
+            Route::post('images/{image}/original', 'original');
+            Route::post('images/{image}/clean', 'clean')->middleware('throttle:30,1,clean');
+            Route::post('video', 'storeVideo');
+            Route::delete('video', 'destroyVideo');
+        });
 
         Route::get('/purchase-imports', [PurchaseImportApiController::class, 'index']);
         Route::post('/purchase-imports/extract', [PurchaseImportApiController::class, 'extract']);
         Route::post('/purchase-imports/manual', [PurchaseImportApiController::class, 'store']);
         Route::post('/purchase-imports/{purchaseImport}/receive', [PurchaseImportApiController::class, 'receive']);
-        Route::get('/purchase-imports/{purchaseImport}',[PurchaseImportApiController::class, 'show']);
+        Route::get('/purchase-imports/{purchaseImport}', [PurchaseImportApiController::class, 'show']);
         Route::post('/purchase-imports/{purchaseImport}/confirm', [PurchaseImportApiController::class, 'confirm']);
 
         Route::get('/settings/profile', [SettingsApiController::class, 'profile']);

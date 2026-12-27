@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import CostField from '@/components/app/CostField.vue';
 import CostHistory from '@/components/app/CostHistory.vue';
@@ -18,7 +18,7 @@ const props = defineProps<{
     levels?: any[];
     movements?: any[];
     costHistory?: any[];
-    images?: { id: number; url: string; product_variant_id: number | null }[];
+    media?: { photos: { id: number; url: string; product_variant_id: number | null; bg_status: string | null; has_original: boolean }[]; video: string | null };
 }>();
 
 const { t } = useI18n();
@@ -41,7 +41,8 @@ const form = reactive({
     type: p?.type ?? 'simple',
     sale_price: '',
     opening_stock: '',
-    image: null as File | null,
+    images: [] as File[],
+    video: null as File | null,
 });
 const options = ref<{ name: string; values: string }[]>(
     (p?.options ?? []).map((o: any) => ({ name: o.name, values: o.values.map((v: any) => v.value).join(', ') })),
@@ -82,19 +83,25 @@ const combos = computed<Record<string, string>[]>(() => parsedOptions.value.redu
 const comboStock = reactive<Record<string, string>>({});
 const comboKey = (c: Record<string, string>) => JSON.stringify(c);
 
-const upload = reactive({ files: [] as File[], product_variant_id: '' });
-function sendImages() {
-    router.post(route('products.images.store', p.id), { images: upload.files, product_variant_id: upload.product_variant_id || null } as never, {
-        forceFormData: true,
-        preserveScroll: true,
-        onSuccess: () => (upload.files = []),
-    });
+const uploadVariant = ref('');
+const picked = (e: Event) => Array.from((e.target as HTMLInputElement).files ?? []);
+const visit = { preserveScroll: true, preserveState: true, onStart: () => (processing.value = true), onFinish: () => (processing.value = false), onError: (e: Record<string, string>) => (errors.value = e), onSuccess: () => (errors.value = {}) };
+// Picking a file on a saved product uploads it straight away.
+function addMedia(e: Event, kind: 'images' | 'video') {
+    const files = picked(e);
+    (e.target as HTMLInputElement).value = '';
+    if (!files.length) return;
+    const data = kind === 'video' ? { video: files[0] } : { images: files, product_variant_id: uploadVariant.value || null };
+    router.post(route(`products.${kind}.store`, p.id), data as never, { ...visit, forceFormData: true });
 }
-const removeImage = (id: number) => router.delete(route('products.images.destroy', [p.id, id]), { preserveScroll: true });
-
-function onImage(e: Event) {
-    form.image = (e.target as HTMLInputElement).files?.[0] ?? null;
-}
+const removeImage = (id: number) => router.delete(route('products.images.destroy', [p.id, id]), visit);
+const imageAction = (action: 'original' | 'clean', id: number) => router.post(route(`products.images.${action}`, [p.id, id]), {}, visit);
+const removeVideo = () => router.delete(route('products.video.destroy', p.id), visit);
+// Refresh while a background is still being removed.
+const poll = setInterval(() => {
+    if (props.media?.photos.some((i) => i.bg_status === 'pending') && !processing.value) router.reload({ only: ['media'] });
+}, 5000);
+onBeforeUnmount(() => clearInterval(poll));
 
 function submit(force = false) {
     // FormData turns booleans into strings the server rejects, so send 1/0.
@@ -309,29 +316,42 @@ const err = (k: string) => errors.value[k];
             <CostHistory :rows="costHistory ?? []" />
         </TabsContent>
 
-        <TabsContent value="images" class="mt-4">
-            <img v-if="p?.image_path" :src="`/storage/${p.image_path}`" alt="" class="mb-3 h-32 rounded-lg border object-cover" />
-            <input type="file" accept="image/*" :class="field" @change="onImage" />
-            <div v-if="err('image')" class="mt-1 text-sm text-red-600">{{ err('image') }}</div>
-            <div v-if="p" class="mt-6 space-y-3">
-                <h3 class="font-medium">{{ t('products.gallery.title') }}</h3>
+        <TabsContent value="images" class="mt-4 space-y-4">
+            <p class="text-sm text-muted-foreground">{{ t('products.media.hint') }}</p>
+            <template v-if="!p">
+                <label class="block text-sm">{{ t('products.media.photos') }} <input type="file" multiple accept="image/jpeg,image/png,image/webp" :class="field" @change="form.images = picked($event)" /></label>
+                <label class="block text-sm">{{ t('products.media.video') }} <input type="file" accept="video/mp4" :class="field" @change="form.video = picked($event)[0] ?? null" /></label>
+            </template>
+            <template v-else>
+                <img v-if="p.image_path && !media?.photos.length" :src="`/storage/${p.image_path}`" alt="" class="h-32 rounded-lg border object-cover" />
                 <div class="flex flex-wrap gap-3">
-                    <figure v-for="im in images" :key="im.id" class="w-28 text-xs">
-                        <img :src="im.url" alt="" class="h-28 w-28 rounded-lg border object-cover" />
+                    <figure v-for="im in media?.photos" :key="im.id" class="w-36 text-xs">
+                        <img :src="im.url" alt="" class="h-36 w-36 rounded-lg border bg-white object-contain" />
                         <figcaption>{{ rows.find((r) => r.id === im.product_variant_id)?.label ?? t('products.gallery.allVariants') }}</figcaption>
-                        <button type="button" class="text-red-600 underline" @click="removeImage(im.id)">{{ t('products.gallery.remove') }}</button>
+                        <p v-if="im.bg_status === 'pending'" role="status">{{ t('products.media.cleaning') }}</p>
+                        <p v-if="im.bg_status === 'failed'" class="text-destructive">{{ t('products.media.failed') }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button v-if="im.has_original" type="button" class="min-h-6 underline" @click="imageAction('original', im.id)">{{ t('products.media.useOriginal') }}</button>
+                            <button v-if="im.bg_status !== 'pending' && im.bg_status !== 'done'" type="button" class="min-h-6 underline" @click="imageAction('clean', im.id)">{{ t('products.media.clean') }}</button>
+                            <button type="button" class="min-h-6 text-destructive underline" @click="removeImage(im.id)">{{ t('products.gallery.remove') }}</button>
+                        </div>
                     </figure>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <input type="file" multiple accept="image/jpeg,image/png,image/webp" :aria-label="t('products.gallery.add')" :class="field" @change="upload.files = Array.from(($event.target as HTMLInputElement).files ?? [])" />
-                    <select v-model="upload.product_variant_id" :class="field" :aria-label="t('products.gallery.mapTo')">
-                        <option value="">{{ t('products.gallery.allVariants') }}</option>
-                        <option v-for="r in rows" :key="r.id" :value="r.id">{{ r.label }}</option>
-                    </select>
-                    <button type="button" class="rounded-lg border px-3 py-2 text-sm" :disabled="!upload.files.length" @click="sendImages">{{ t('products.gallery.upload') }}</button>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <label class="block text-sm">{{ t('products.media.photos') }} <input type="file" multiple accept="image/jpeg,image/png,image/webp" :class="field" :disabled="processing" @change="addMedia($event, 'images')" /></label>
+                    <label class="block text-sm">{{ t('products.gallery.mapTo') }}
+                        <select v-model="uploadVariant" :class="field">
+                            <option value="">{{ t('products.gallery.allVariants') }}</option>
+                            <option v-for="r in rows" :key="r.id" :value="r.id">{{ r.label }}</option>
+                        </select>
+                    </label>
                 </div>
-                <div v-if="err('images.0') || err('product_variant_id')" class="text-sm text-red-600">{{ err('images.0') || err('product_variant_id') }}</div>
-            </div>
+                <video v-if="media?.video" :src="media.video" controls preload="metadata" class="max-h-60 rounded-lg border"></video>
+                <button v-if="media?.video" type="button" class="block text-sm text-destructive underline" @click="removeVideo">{{ t('products.media.removeVideo') }}</button>
+                <label class="block text-sm">{{ t('products.media.video') }} <input type="file" accept="video/mp4" :class="field" :disabled="processing" @change="addMedia($event, 'video')" /></label>
+            </template>
+            <p v-if="processing" role="status" class="text-sm">{{ t('products.media.uploading') }}</p>
+            <div v-for="(message, key) in errors" :key="key" class="text-sm text-destructive">{{ /^(images|video)/.test(String(key)) ? message : '' }}</div>
         </TabsContent>
     </Tabs>
 

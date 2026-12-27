@@ -2,13 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
-use App\Models\ProductImage;
 use App\Services\Catalog\ProductExcel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class ProductImportController extends Controller
@@ -61,32 +58,5 @@ class ProductImportController extends Controller
         Storage::disk('local')->delete($file);
 
         return redirect()->route('products.import')->with('success', 'Import applied.');
-    }
-
-    public function storeImages(Request $request, Product $product)
-    {
-        $data = $request->validate([
-            'images' => ['required', 'array', 'min:1', 'max:10'],
-            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'product_variant_id' => ['nullable', Rule::exists('product_variants', 'id')->where('product_id', $product->id)],
-        ]);
-        $pos = (int) ProductImage::where('product_id', $product->id)->max('position');
-        foreach ($data['images'] as $file) {
-            ProductImage::create([
-                'product_id' => $product->id, 'product_variant_id' => $data['product_variant_id'] ?? null,
-                'path' => $file->store('products', 'public'), 'position' => ++$pos,
-            ]);
-        }
-
-        return back()->with('success', 'Images uploaded.');
-    }
-
-    public function destroyImage(Product $product, ProductImage $image)
-    {
-        abort_unless($image->product_id === $product->id, 404);
-        Storage::disk('public')->delete($image->path);
-        $image->delete();
-
-        return back();
     }
 }

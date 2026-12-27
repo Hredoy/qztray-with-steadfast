@@ -14,5 +14,6 @@
     "A payment cannot be sent for this order now.": "এই অর্ডারে এখন পেমেন্ট পাঠানো যাবে না।",
     "You already have :n orders waiting. Please wait until we check them.": "আপনার :nটি অর্ডার অপেক্ষায় আছে। আমরা যাচাই করা পর্যন্ত অপেক্ষা করুন।",
     "The coupon :name has been used up. Contact the customer.": ":name কুপনটির ব্যবহার শেষ। ক্রেতার সঙ্গে যোগাযোগ করুন।",
-    "Choose a darker colour, so white text on it can be read.": "আরও গাঢ় রং বাছুন, যাতে তার উপর সাদা লেখা পড়া যায়।"
+    "Choose a darker colour, so white text on it can be read.": "আরও গাঢ় রং বাছুন, যাতে তার উপর সাদা লেখা পড়া যায়।",
+    "A product can have at most :max photos.": "একটি পণ্যে সর্বোচ্চ :max টি ছবি রাখা যায়।"
 }

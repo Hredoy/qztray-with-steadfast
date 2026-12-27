@@ -9,6 +9,7 @@ use App\Models\ProductVariant;
 use App\Models\StockAdjustment;
 use App\Models\Tax;
 use App\Models\Unit;
+use App\Services\Catalog\ProductMedia;
 use App\Services\ProductVariantSync;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,26 +32,25 @@ class ProductController extends Controller
         $variants = ProductVariant::with('product')->sellable()
             ->where(function ($query) use ($q) {
                 $query->where('sku', $q)                          // exact SKU / barcode match
-                      ->orWhere('sku', 'like', "%{$q}%")         // partial SKU
-                      ->orWhereHas('product', fn ($p) =>
-                            $p->where('name', 'like', "%{$q}%")  // product name
-                      )
-                      ->orWhere('variant_name', 'like', "%{$q}%"); // variant name
+                    ->orWhere('sku', 'like', "%{$q}%")         // partial SKU
+                    ->orWhereHas('product', fn ($p) => $p->where('name', 'like', "%{$q}%")  // product name
+                    )
+                    ->orWhere('variant_name', 'like', "%{$q}%"); // variant name
             })
-            ->orderByRaw("CASE WHEN sku = ? THEN 0 ELSE 1 END", [$q]) // exact SKU first
+            ->orderByRaw('CASE WHEN sku = ? THEN 0 ELSE 1 END', [$q]) // exact SKU first
             ->limit(12)
             ->get()
             ->map(fn ($v) => [
-                'variant_id'   => $v->id,
-                'product_id'   => $v->product_id,
+                'variant_id' => $v->id,
+                'product_id' => $v->product_id,
                 'product_name' => $v->product->name,
                 'variant_name' => $v->variant_name,
-                'sku'          => $v->sku,
-                'sale_price'   => $v->sale_price,
-                'cost_price'   => $v->cost_price,
-                'stock'        => $v->stock,
-                'is_active'    => (bool) $v->is_active,
-                'label'        => $v->variant_name
+                'sku' => $v->sku,
+                'sale_price' => $v->sale_price,
+                'cost_price' => $v->cost_price,
+                'stock' => $v->stock,
+                'is_active' => (bool) $v->is_active,
+                'label' => $v->variant_name
                     ? "{$v->product->name} â€” {$v->variant_name}"
                     : $v->product->name,
             ]);
@@ -90,7 +90,7 @@ class ProductController extends Controller
                 'sku' => $p->sku,
                 'status' => $p->status,
                 'category' => $p->category?->name,
-                'image_path' => $p->image_path ? Storage::url($p->image_path) : null,
+                'image_path' => ($path = $p->image_path ?? \App\Models\ProductImage::where('product_id', $p->id)->orderBy('position')->value('path')) ? Storage::url($path) : null,
                 'total_stock' => $p->variants->sum('stock'),
                 'variants' => $p->variants->map(fn ($v) => [
                     'id' => $v->id,
@@ -156,17 +156,12 @@ class ProductController extends Controller
             }
         }
 
-        $product = DB::transaction(function () use ($request, $data, $sync) {
-            if ($request->hasFile('image')) {
-                $data['image_path'] = $request->file('image')->store('products', 'public');
-            }
-
+        $product = DB::transaction(function () use ($data, $sync) {
             $product = Product::create([
                 'name' => $data['name'],
                 'sku' => $data['sku'] ?? null,
                 'description' => $data['description'] ?? null,
                 'category_id' => $data['category_id'] ?? null,
-                'image_path' => $data['image_path'] ?? null,
             ] + $this->productFields($data));
 
             if (($data['type'] ?? $product->type) === 'variable') {
@@ -187,6 +182,12 @@ class ProductController extends Controller
             return $product;
         });
 
+        $media = app(ProductMedia::class);
+        $media->addPhotos($product, $request->file('images', []));
+        if ($request->hasFile('video')) {
+            $media->setVideo($product, $request->file('video'));
+        }
+
         return redirect()->route('products.index')->with('success', "Product \"{$product->name}\" created.");
     }
 
@@ -194,7 +195,7 @@ class ProductController extends Controller
     {
         return Inertia::render('Products/Edit', [
             'product' => $product->load(['variants', 'options.values']),
-            'images' => \App\Models\ProductImage::where('product_id', $product->id)->orderBy('position')->get()->map(fn ($i) => ['id' => $i->id, 'url' => Storage::url($i->path), 'product_variant_id' => $i->product_variant_id]),
+            'media' => ProductMedia::data($product),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'levels' => DB::table('stock_levels')->join('warehouses', 'warehouses.id', '=', 'stock_levels.warehouse_id')
                 ->whereIn('product_variant_id', $product->variants->pluck('id'))
@@ -219,16 +220,11 @@ class ProductController extends Controller
     {
         $data = $this->validateProduct($request, $product->id, $product->funder_id);
 
-        if ($request->hasFile('image')) {
-            $data['image_path'] = $request->file('image')->store('products', 'public');
-        }
-
         $product->update([
             'name' => $data['name'],
             'sku' => $data['sku'] ?? null,
             'description' => $data['description'] ?? null,
             'category_id' => $data['category_id'] ?? null,
-            'image_path' => $data['image_path'] ?? $product->image_path,
         ] + $this->productFields($data));
 
         if (($data['type'] ?? $product->type) === 'variable') {
@@ -263,7 +259,9 @@ class ProductController extends Controller
             'sale_price' => ['nullable', 'numeric', 'min:0'],
             'opening_stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'variants.*.opening_stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
-            'image' => ['nullable', 'image', 'max:4096'],
+            'images' => ['nullable', 'array', 'max:'.ProductMedia::MAX_PHOTOS],
+            'images.*' => ProductMedia::PHOTO_RULES,
+            'video' => ['nullable', ...ProductMedia::VIDEO_RULES],
             'brand_id' => ['nullable', 'exists:brands,id'],
             'unit_id' => ['nullable', 'exists:units,id'],
             'tax_id' => ['nullable', 'exists:taxes,id'],

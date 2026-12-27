@@ -14,6 +14,7 @@ const props = defineProps<{
         description: string | null;
         arrival_note: string | null;
         images: string[];
+        video: string | null;
         variants: { id: number; name: string | null; price: number; compare_at: number | null; state: State }[];
     };
 }>();
@@ -61,6 +62,7 @@ const buyable = computed(() => page.props.flags.storefront_checkout && selected.
                         <img :src="src" alt="" class="size-16 rounded-lg object-cover" />
                     </button>
                 </div>
+                <video v-if="product.video" :src="product.video" controls playsinline preload="metadata" class="mt-2 w-full rounded-2xl bg-muted"></video>
             </div>
 
             <div class="min-w-0 space-y-4">

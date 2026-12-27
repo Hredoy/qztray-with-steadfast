@@ -54,6 +54,7 @@ class ShopCatalog
 
         return $this->card($p, $variants) + [
             'description' => $p->description,
+            'video' => $p->video_path ? $this->url($p->video_path) : null,
             'arrival_note' => $p->arrival_note,
             'images' => collect([$p->image_path])->concat($gallery)->filter()->unique()->map(fn ($path) => $this->url($path))->values()->all(),
             'variants' => $variants->all(),
