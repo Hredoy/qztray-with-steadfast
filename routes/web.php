@@ -25,7 +25,11 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\WholesaleController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'Welcome')->name('home');
+Route::middleware('throttle:120,1,shop')->group(function () {
+    Route::get('/', [\App\Http\Controllers\ShopController::class, 'home'])->name('home');
+    Route::get('shop/p/{id}', [\App\Http\Controllers\ShopController::class, 'product'])->whereNumber('id')->name('shop.product');
+    Route::post('shop/locale', [LocaleController::class, 'update'])->name('shop.locale');
+});
 
 Route::get('customer-dashboard', [WholesaleController::class, 'customerDashboard'])->name('customer-dashboard');
 Route::post('customer-dashboard/orders', [WholesaleController::class, 'storeCustomerOrder'])->name('customer-dashboard.orders.store')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);

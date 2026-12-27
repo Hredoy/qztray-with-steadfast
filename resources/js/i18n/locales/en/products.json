@@ -1,4 +1,8 @@
 {
+    "onlineStore": "Online store",
+    "showOnline": "Show in the online store",
+    "allowOnlinePreorder": "Allow pre-order online",
+    "arrivalNote": "Expected arrival (shown to customers)",
     "gallery": {
         "title": "Gallery",
         "add": "Choose images",

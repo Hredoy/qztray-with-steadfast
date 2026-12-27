@@ -1,4 +1,8 @@
 {
+    "onlineStore": "অনলাইন স্টোর",
+    "showOnline": "অনলাইন স্টোরে দেখান",
+    "allowOnlinePreorder": "অনলাইনে প্রি-অর্ডার নিন",
+    "arrivalNote": "সম্ভাব্য আগমন (ক্রেতা দেখবে)",
     "gallery": {
         "title": "গ্যালারি",
         "add": "ছবি বাছাই করুন",

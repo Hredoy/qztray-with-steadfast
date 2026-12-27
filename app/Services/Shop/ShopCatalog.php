@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Services\Shop;
+
+use App\Exceptions\NoPriceDefined;
+use App\Models\Category;
+use App\Models\PriceList;
+use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\ProductVariant;
+use App\Models\StockLevel;
+use App\Models\VariantPrice;
+use App\Models\Warehouse;
+use App\Services\PriceResolver;
+use App\Support\Erp\PreorderSettings;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * What the public may see of a product. Every array is built field by field, so cost, stock counts
+ * and funder data cannot slip into a shop page.
+ * shortcut: a few queries per variant on each page; batch them if the catalogue reaches hundreds of products.
+ */
+class ShopCatalog
+{
+    private const STATE_RANK = ['in_stock' => 2, 'preorder' => 1, 'out' => 0];
+
+    public function __construct(private PriceResolver $prices) {}
+
+    public function list(?string $search = null, ?int $categoryId = null): LengthAwarePaginator
+    {
+        return $this->visible()
+            // '!' as the escape character behaves the same on SQLite and MySQL.
+            ->when($search !== null && $search !== '', fn ($q) => $q->whereRaw("name like ? escape '!'", ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%']))
+            ->when($categoryId, fn ($q) => $q->where('category_id', $categoryId))
+            ->latest('id')
+            ->paginate(24)
+            ->withQueryString()
+            ->through(fn (Product $p) => $this->card($p, $this->variants($p)));
+    }
+
+    public function find(int $productId): ?array
+    {
+        $p = $this->visible()->find($productId);
+        if (! $p) {
+            return null;
+        }
+        $variants = $this->variants($p);
+        $gallery = ProductImage::where('product_id', $p->id)->orderBy('position')->pluck('path');
+
+        return $this->card($p, $variants) + [
+            'description' => $p->description,
+            'arrival_note' => $p->arrival_note,
+            'images' => collect([$p->image_path])->concat($gallery)->filter()->unique()->map(fn ($path) => $this->url($path))->values()->all(),
+            'variants' => $variants->all(),
+        ];
+    }
+
+    /** Categories that have at least one visible product. */
+    public function categories(): array
+    {
+        return Category::whereIn('id', $this->visible()->whereNotNull('category_id')->select('category_id'))
+            ->orderBy('name')->get()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->all();
+    }
+
+    private function visible(): Builder
+    {
+        return Product::query()
+            ->where('show_online', true)
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'inactive'))
+            ->whereHas('variants', fn ($q) => $q->where('is_active', true)->whereIn('id', VariantPrice::query()
+                ->where('price_list_id', PriceList::default()?->id)->where('min_qty', '<=', 1)->where('price', '>', 0)
+                ->select('product_variant_id')));
+    }
+
+    /** Active variants that have a price above zero. */
+    private function variants(Product $p): Collection
+    {
+        $warehouse = Warehouse::default();
+
+        return $p->variants()->sellable()->orderBy('id')->get()->map(function (ProductVariant $v) use ($p, $warehouse) {
+            try {
+                $price = $this->prices->resolve($v);
+            } catch (NoPriceDefined) {
+                return null;
+            }
+            if ((float) $price['unit_price'] <= 0) {
+                return null;
+            }
+
+            return [
+                'id' => $v->id,
+                'name' => $v->variant_name,
+                'price' => (float) $price['unit_price'],
+                'compare_at' => (float) $price['compare_at'] > (float) $price['unit_price'] ? (float) $price['compare_at'] : null,
+                'state' => match (true) {
+                    StockLevel::forVariant($v, $warehouse)->available() > 0 => 'in_stock',
+                    $p->online_preorder && PreorderSettings::enabled() => 'preorder',
+                    default => 'out',
+                },
+            ];
+        })->filter()->values();
+    }
+
+    private function card(Product $p, Collection $variants): array
+    {
+        $image = $p->image_path ?: ProductImage::where('product_id', $p->id)->orderBy('position')->value('path');
+
+        return [
+            'id' => $p->id,
+            'name' => $p->name,
+            'image' => $image ? $this->url($image) : null,
+            'price' => (float) $variants->min('price'),
+            'from' => $variants->pluck('price')->unique()->count() > 1,
+            'state' => $variants->pluck('state')->sortByDesc(fn ($s) => self::STATE_RANK[$s])->first() ?? 'out',
+        ];
+    }
+
+    private function url(string $path): string
+    {
+        return Storage::disk('public')->url($path);
+    }
+}

@@ -29,6 +29,7 @@ services:
       FEATURE_STOCK_COUNT: "true"
       FEATURE_OPENING_BALANCES: "true"
       FEATURE_REPORTS: "true"
+      FEATURE_STOREFRONT: "false"
       FEATURE_PREORDER_ENABLED: "true"
       FEATURE_SALES_QUOTATIONS: "true"
       FEATURE_SALES_POS: "true"

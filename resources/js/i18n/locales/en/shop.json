@@ -1,0 +1,19 @@
+{
+    "title": "Shop",
+    "search": "Search products",
+    "searchButton": "Search",
+    "all": "All",
+    "categories": "Categories",
+    "from": "From {price}",
+    "empty": "No products found.",
+    "previous": "Previous",
+    "next": "Next",
+    "back": "Back to shop",
+    "photo": "Photo {n}",
+    "arrival": "Expected arrival: {note}",
+    "state": {
+        "in_stock": "In stock",
+        "preorder": "Pre-order",
+        "out": "Out of stock"
+    }
+}
