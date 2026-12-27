@@ -44,8 +44,8 @@ class InvoicePrintPdfService
      */
     public function packagingSlipBulk(Collection $invoices)
     {
-        $brandLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'));
-        $miniLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'));
+        $brandLogo = $this->imgToDataUri(public_path('logo/kawaiicart-192.png'));
+        $miniLogo = $this->imgToDataUri(public_path('logo/kawaiicart-192.png'));
         $packLogo = $this->imgToDataUri(public_path('logo/SVG/Asset 3.svg'));
 
         $slips = $invoices->map(fn (Invoice $invoice) => [
@@ -112,8 +112,8 @@ class InvoicePrintPdfService
                 $generator->getBarcode($qrText, $generator::TYPE_CODE_128, 2, 80)
             ),
             'barcodeText' => $qrText,
-            'brandLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')),
-            'miniLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')),
+            'brandLogo' => $this->imgToDataUri(public_path('logo/kawaiicart-192.png')),
+            'miniLogo' => $this->imgToDataUri(public_path('logo/kawaiicart-192.png')),
             'packLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 3.svg')),
         ];
     }
@@ -216,13 +216,13 @@ class InvoicePrintPdfService
 
     public function invoiceA4(Invoice $invoice)
     {
-        return Pdf::loadView('prints.pdf.invoice-a4', $this->documentData($invoice) + ['brandLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg')), 'signature' => $this->imgToDataUri(public_path('logo/signature.svg')), 'decoTop' => $this->imgToDataUri(public_path('logo/invoice-top.svg')), 'decoBottom' => $this->imgToDataUri(public_path('logo/invoice-bottom.svg'))])
+        return Pdf::loadView('prints.pdf.invoice-a4', $this->documentData($invoice) + ['brandLogo' => $this->imgToDataUri(public_path('logo/kawaiicart-192.png')), 'signature' => $this->imgToDataUri(public_path('logo/signature.svg')), 'decoTop' => $this->imgToDataUri(public_path('logo/invoice-top.svg')), 'decoBottom' => $this->imgToDataUri(public_path('logo/invoice-bottom.svg'))])
             ->setPaper('a4')->setOptions(['defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
     }
 
     public function invoiceThermal(Invoice $invoice)
     {
-        $data = $this->documentData($invoice) + ['brandLogo' => $this->imgToDataUri(public_path('logo/SVG/Asset 2.svg'))];
+        $data = $this->documentData($invoice) + ['brandLogo' => $this->imgToDataUri(public_path('logo/kawaiicart-192.png'))];
         // 80mm roll: size the page to the content so no long blank strip is fed.
         $height = max(300, 250 + count($data['lines']) * 34 + count($data['payments']) * 14);
 
@@ -260,8 +260,8 @@ class InvoicePrintPdfService
     {
         return Pdf::loadView('prints.pdf.logo-labels', [
             'invoice' => $invoice,
-            'img1' => public_path('logo/thankyou.svg'),
-            'img2' => public_path('logo/combine-logo.svg'),
+            'img1' => public_path('logo/kawaiicart-thanks.png'),
+            'img2' => public_path('logo/kawaiicart.png'),
         ])->setPaper(config('printing.paper.logo'));
     }
 

@@ -3,23 +3,23 @@
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\BarcodeController;
 use App\Http\Controllers\CashAccountController;
-use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\LookupController;
-use App\Http\Controllers\Settings\DiscountLimitsController;
-use App\Http\Controllers\Settings\LoyaltySettingsController;
-use App\Http\Controllers\Settings\PreorderSettingsController;
-use App\Http\Controllers\Settings\TaxSettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\LookupController;
+use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\OrderNoteController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductImportController;
 use App\Http\Controllers\ProductLookupController;
 use App\Http\Controllers\PurchaseImportController;
+use App\Http\Controllers\Settings\DiscountLimitsController;
+use App\Http\Controllers\Settings\LoyaltySettingsController;
+use App\Http\Controllers\Settings\PreorderSettingsController;
+use App\Http\Controllers\Settings\TaxSettingsController;
 use App\Http\Controllers\StockCountController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\WholesaleController;
@@ -32,6 +32,7 @@ Route::middleware('throttle:120,1,shop')->group(function () {
     Route::get('checkout', [\App\Http\Controllers\CheckoutController::class, 'show'])->name('shop.checkout');
     Route::post('checkout/quote', [\App\Http\Controllers\CheckoutController::class, 'quote'])->name('shop.checkout.quote');
     Route::get('o/{token}', [\App\Http\Controllers\CheckoutController::class, 'order'])->name('shop.order');
+    Route::get('pages/{slug}', [\App\Http\Controllers\ShopController::class, 'page'])->name('shop.page');
     Route::get('policy/{page}', [\App\Http\Controllers\ShopController::class, 'policy'])->name('shop.policy');
     Route::get('sitemap.xml', [\App\Http\Controllers\ShopController::class, 'sitemap'])->name('shop.sitemap');
 });
@@ -183,6 +184,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('settings/preorder', [PreorderSettingsController::class, 'update'])->name('settings.preorder.update');
         Route::get('settings/storefront', [\App\Http\Controllers\Settings\StorefrontSettingsController::class, 'edit'])->name('settings.storefront');
         Route::put('settings/storefront', [\App\Http\Controllers\Settings\StorefrontSettingsController::class, 'update'])->name('settings.storefront.update');
+        Route::get('settings/shop-editor', [\App\Http\Controllers\Settings\ShopEditorController::class, 'edit'])->name('settings.shop-editor');
+        Route::put('settings/shop-editor', [\App\Http\Controllers\Settings\ShopEditorController::class, 'update'])->name('settings.shop-editor.update');
+        Route::post('settings/shop-editor/image', [\App\Http\Controllers\Settings\ShopEditorController::class, 'upload'])->name('settings.shop-editor.image');
     });
 
     Route::redirect('purchases', '/purchase-imports'); // list lives at purchase-imports (imports + manual)
@@ -240,7 +244,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('inventory', [\App\Http\Controllers\InventoryOverviewController::class, 'overview'])->name('inventory.overview');
     Route::get('inventory/movements', [\App\Http\Controllers\InventoryOverviewController::class, 'movements'])->name('inventory.movements');
-    Route::get('inventory/stock-count',[StockCountController::class, 'show'])->name('inventory.stock-count.show')->middleware('can:inventory.manage');
+    Route::get('inventory/stock-count', [StockCountController::class, 'show'])->name('inventory.stock-count.show')->middleware('can:inventory.manage');
     Route::get('inventory/stock-count/template', [StockCountController::class, 'template'])->name('inventory.stock-count.template')->middleware('can:inventory.manage');
     Route::post('inventory/stock-count/preview', [StockCountController::class, 'preview'])->name('inventory.stock-count.preview')->middleware('can:inventory.manage');
     Route::post('inventory/stock-count/apply', [StockCountController::class, 'apply'])->name('inventory.stock-count.apply')->middleware('can:inventory.manage');

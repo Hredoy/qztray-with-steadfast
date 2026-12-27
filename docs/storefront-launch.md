@@ -39,3 +39,10 @@ Tell us within 3 days of delivery if an item is damaged or wrong, with a photo. 
 
 **Delivery**
 Inside Dhaka 1–3 days, outside Dhaka 3–5 days after confirmation. Pre-orders are sent after the goods arrive; the expected time is shown on the product page.
+
+## Arranging the shop
+
+Settings → Shop editor (needs the settings permission). Choose a page, drag sections or use the arrows, then Save.
+Home and your own pages (`/pages/<address>`) are built entirely from sections. Product, checkout and order pages
+keep their working parts; you can add banners, text and pictures above or below them.
+Uploaded pictures are on the `storage_data` volume and are included in the nightly backup.

@@ -60,6 +60,13 @@ class ShopCatalog
         ];
     }
 
+    /** Newest visible products, for a section of an owner-arranged page. */
+    public function latest(?int $categoryId, int $limit): array
+    {
+        return $this->visible()->when($categoryId, fn ($q) => $q->where('category_id', $categoryId))
+            ->latest('id')->limit($limit)->get()->map(fn (Product $p) => $this->card($p, $this->variants($p)))->all();
+    }
+
     /** @return int[] every product a visitor can open */
     public function ids(): array
     {

@@ -98,9 +98,9 @@ const rightNavItems: NavItem[] = [
                             >
                             <SheetHeader class="flex justify-start text-left">
                                 <img
-                                    src="/logo/logo.jpg"
-                                    alt="Scoopy Sheet X Happy Pixel"
-                                    class="size-6 rounded object-cover"
+                                    src="/logo/kawaiicart-192.png"
+                                    alt="KawaiiCart"
+                                    class="size-12 object-contain"
                                 />
                             </SheetHeader>
                             <div

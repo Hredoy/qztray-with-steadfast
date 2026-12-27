@@ -7,16 +7,15 @@ use App\Models\BusinessSetting;
 use App\Models\CashAccount;
 use App\Models\CashLedgerEntry;
 use App\Models\Invoice;
-use App\Models\ProductVariant;
 use App\Models\PrintJob;
+use App\Models\ProductVariant;
+use App\Services\CarrybeeCourierService;
 use App\Services\CashLedgerService;
 use App\Services\DirectPrintService;
 use App\Services\IdGenerateService;
-use App\Services\Sales\SaleCreator;
 use App\Services\InvoicePrintPdfService;
-use App\Services\ParseInstructionService;
-use App\Services\CarrybeeCourierService;
 use App\Services\PathaoCourierService;
+use App\Services\Sales\SaleCreator;
 use App\Services\WhatsAppFreeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -330,7 +329,6 @@ class InvoiceController extends Controller
             'item_weight' => ['required', 'numeric', 'min:0.1'],
             'item_description' => ['nullable', 'string', 'max:500'],
         ]);
-
 
         $storeId = $pathao->storeId();
 
@@ -651,8 +649,8 @@ class InvoiceController extends Controller
     {
         return Pdf::loadView('prints.pdf.logo-labels', [
             'invoice' => $invoice,
-            'img1' => public_path('logo/thankyou.svg'),
-            'img2' => public_path('logo/combine-logo.svg'),
+            'img1' => public_path('logo/kawaiicart-thanks.png'),
+            'img2' => public_path('logo/kawaiicart.png'),
         ])->setPaper(config('printing.paper.logo'));
     }
 
@@ -699,8 +697,8 @@ class InvoiceController extends Controller
         // Best: use PNG/JPG.
         $pdf = Pdf::loadView('prints.pdf.logo-labels', [
             'invoice' => $invoice,
-            'img1' => public_path('logo/thankyou.svg'),
-            'img2' => public_path('logo/combine-logo.svg'),
+            'img1' => public_path('logo/kawaiicart-thanks.png'),
+            'img2' => public_path('logo/kawaiicart.png'),
         ])
             ->setPaper([0, 0, 144, 215.28]); // 2.00in x 2.99in (1in=72pt) => 144 x 215.28
 
@@ -746,8 +744,8 @@ class InvoiceController extends Controller
 
         $pdf = Pdf::loadView('prints.pdf.logo-labels-bulk', [
             'invoices' => $invoices,
-            'img1' => $this->imgToDataUri(public_path('logo/thankyou.svg')),
-            'img2' => $this->imgToDataUri(public_path('logo/combine-logo.svg')),
+            'img1' => $this->imgToDataUri(public_path('logo/kawaiicart-thanks.png')),
+            'img2' => $this->imgToDataUri(public_path('logo/kawaiicart.png')),
         ])
             ->setPaper([0, 0, 144, 215.28])
             ->setOptions([

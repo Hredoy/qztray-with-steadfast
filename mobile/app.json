@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Scoopy Sheet X Happy Pixel",
+    "name": "KawaiiCart",
     "slug": "scoopy-sheet-x-happy-pixel",
-    "icon": "./assets/icon.jpg",
+    "icon": "./assets/icon-kawaiicart.png",
     "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -10,18 +10,18 @@
       "**/*"
     ],
     "splash": {
-      "image": "./assets/icon.jpg",
+      "image": "./assets/icon-kawaiicart.png",
       "resizeMode": "contain",
-      "backgroundColor": "#f2e2ec"
+      "backgroundColor": "#ff92c6"
     },
     "plugins": [
-      ["expo-camera", { "cameraPermission": "Allow Scoopy Sheet to use the camera to scan barcodes." }],
+      ["expo-camera", { "cameraPermission": "Allow KawaiiCart to use the camera to scan barcodes." }],
       "expo-notifications"
     ],
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.jpg",
-        "backgroundColor": "#f2e2ec"
+        "foregroundImage": "./assets/icon-kawaiicart.png",
+        "backgroundColor": "#ff92c6"
       },
       "package": "com.vamiro.mobile",
       "permissions": ["CAMERA", "POST_NOTIFICATIONS"]

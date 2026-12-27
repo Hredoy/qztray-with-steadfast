@@ -29,7 +29,7 @@ export function LoginScreen() {
   return (
     <View style={styles.shell}>
       <View style={styles.hero}>
-        <Text style={styles.kicker}>Scoopy Sheet X Happy Pixel</Text>
+        <Text style={styles.kicker}>KawaiiCart</Text>
         <Text style={styles.title}>Operations, stock, invoices, and delivery from one Android app.</Text>
       </View>
 

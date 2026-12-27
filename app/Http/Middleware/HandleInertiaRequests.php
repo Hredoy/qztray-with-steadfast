@@ -3,9 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Models\InboxConversation;
-use App\Models\Integration;
 use App\Models\StockTake;
 use App\Models\WebOrder;
+use App\Services\Shop\ShopCatalog;
+use App\Support\Erp\ShopPages;
 use App\Support\Feature;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -55,6 +56,7 @@ class HandleInertiaRequests extends Middleware
             'flags' => Feature::all(),
             'inbox' => $inbox,
             'webOrders' => $webOrders,
+            'shop' => fn () => $request->routeIs('home', 'shop.*') && Feature::on('storefront') ? $this->shopChrome($request) : null,
             'shopPolicies' => fn () => $request->routeIs('home', 'shop.*') && Feature::on('storefront') ? \App\Support\Erp\PolicyPages::published() : [],
             'webOrdersPending' => fn () => $webOrders ? WebOrder::where('status', 'pending')->count() + WebOrder::balanceWaiting()->count() : 0,
             'inboxUnread' => fn () => $inbox ? InboxConversation::where('unread_count', '>', 0)->count() : 0,
@@ -68,9 +70,23 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [
                 'success' => $request->session()->get('success'),
-                'error'   => $request->session()->get('error'),
+                'error' => $request->session()->get('error'),
                 'warning' => $request->session()->get('warning'),
             ],
+        ];
+    }
+
+    /** Colour, logo, page links and the sections around product, checkout and order pages. */
+    private function shopChrome(Request $request): array
+    {
+        $site = ShopPages::get();
+        $zone = ['shop.product' => 'product', 'shop.checkout' => 'checkout', 'shop.order' => 'order'][$request->route()?->getName()] ?? null;
+
+        return [
+            'color' => $site['color'],
+            'logo' => $site['logo'],
+            'pages' => array_map(fn ($p) => ['slug' => $p['slug'], 'title' => $p['title'], 'title_bn' => $p['title_bn'] ?? null], $site['pages']),
+            'zone' => $zone ? ShopPages::render($site[$zone], app(ShopCatalog::class)) : [],
         ];
     }
 }

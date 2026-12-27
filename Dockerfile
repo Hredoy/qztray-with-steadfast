@@ -47,6 +47,8 @@ COPY . .
 COPY --from=composer_deps /app/vendor ./vendor
 COPY docker/entrypoint.sh /usr/local/bin/app-entrypoint
 COPY docker/laravel-scheduler.cron /etc/cron.d/laravel-scheduler
+# Uploaded product photos and banners live on the storage volume.
+RUN rm -rf public/storage && ln -s ../storage/app/public public/storage
 
 RUN cp .env.example .env \
     && npm ci \

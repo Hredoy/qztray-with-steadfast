@@ -24,11 +24,11 @@ defineProps<{
                 :href="home()"
                 class="flex items-center gap-2 self-center font-medium"
             >
-                <div class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-md">
+                <div class="flex size-24 items-center justify-center">
                     <img
-                        src="/logo/logo.jpg"
-                        alt="Scoopy Sheet X Happy Pixel"
-                        class="size-9 object-cover"
+                        src="/logo/kawaiicart-192.png"
+                        alt="KawaiiCart"
+                        class="size-24 object-contain"
                     />
                 </div>
             </Link>

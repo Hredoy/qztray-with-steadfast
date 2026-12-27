@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 500" font-family="system-ui,Segoe UI,Arial,sans-serif">
+<rect width="1600" height="500" fill="#dff5ea"/>
+<circle cx="1330" cy="250" r="190" fill="#bfead7"/>
+<circle cx="1120" cy="90" r="38" fill="#fff" opacity=".8"/><circle cx="1500" cy="440" r="60" fill="#fff" opacity=".6"/><circle cx="880" cy="420" r="24" fill="#fff" opacity=".8"/>
+<circle cx="1275" cy="230" r="16" fill="#3b1026"/><circle cx="1385" cy="230" r="16" fill="#3b1026"/><path d="M1302 264q28 32 56 0" fill="none" stroke="#3b1026" stroke-width="12" stroke-linecap="round"/><ellipse cx="1238" cy="268" rx="24" ry="14" fill="#ff6f9c" opacity=".7"/><ellipse cx="1422" cy="268" rx="24" ry="14" fill="#ff6f9c" opacity=".7"/>
+<text x="90" y="250" font-size="104" font-weight="800" fill="#3b1026">Stationery &amp; Cute Finds</text>
+<text x="94" y="325" font-size="44" fill="#3b1026">Saving books, bookmarks, mirrors and more</text>
+</svg>

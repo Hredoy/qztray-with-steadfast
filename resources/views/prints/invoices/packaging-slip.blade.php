@@ -215,11 +215,11 @@
     <div class="header">
         <div class="brand-left">
             {{-- Replace with your brand logo --}}
-            <img src="{{ asset('logo/SVG/Asset 5.svg') }}" alt="Brand">
+            <img src="{{ asset('logo/kawaiicart-192.png') }}" alt="Brand">
         </div>
 
         <div class="brand-center">
-            <p class="title">Happy Pixel</p>
+            <p class="title">KawaiiCart</p>
             <p class="id">ID:{{ $invoice->id }}</p>
         </div>
 
@@ -267,7 +267,7 @@
 
         {{-- bottom-right mini logo --}}
         <div class="mini-logo">
-            <img src="{{ asset('logo/SVG/Asset 2.svg') }}" alt="Mini Logo">
+            <img src="{{ asset('logo/kawaiicart-192.png') }}" alt="Mini Logo">
 
         </div>
     </div>

@@ -72,13 +72,13 @@
 
     <!-- Page 1 -->
     <div class="page">
-        <img src="{{ asset('logo/thankyou.svg') }}">
+        <img src="{{ asset('logo/kawaiicart-thanks.png') }}">
     </div>
 
 
     <!-- Page 2 -->
     <div class="page">
-        <img src="{{ asset('logo/combine-logo.svg') }}">
+        <img src="{{ asset('logo/kawaiicart.png') }}">
     </div>
 
 

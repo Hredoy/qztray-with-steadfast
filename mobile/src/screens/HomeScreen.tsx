@@ -252,7 +252,7 @@ export function HomeScreen() {
                 <Image source={APP_LOGO} style={styles.brandMark} resizeMode="cover" onError={() => setBrandImageFailed(true)} />
               )}
               <View style={{ flex: 1 }}>
-                <Text style={styles.brandName}>Scoopy Sheet X Happy Pixel</Text>
+                <Text style={styles.brandName}>KawaiiCart</Text>
                 <Text style={styles.brandCaption}>Operations Console</Text>
               </View>
             </View>

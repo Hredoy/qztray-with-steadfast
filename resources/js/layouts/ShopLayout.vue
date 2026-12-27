@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Blocks from '@/components/shop/Blocks.vue';
 import { cart } from '@/lib/cart';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -7,9 +8,11 @@ import { useI18n } from 'vue-i18n';
 // bar: the page shows a fixed bottom bar on mobile, so leave room under the footer.
 const props = defineProps<{ search?: string; bar?: boolean }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const page = usePage<any>();
 const q = ref(props.search ?? '');
+const zone = computed<any[]>(() => page.props.shop?.zone ?? []);
+const pageTitle = (p: any) => (locale.value === 'bn' && p.title_bn ? p.title_bn : p.title);
 const count = computed(() => cart.reduce((sum, i) => sum + i.qty, 0));
 
 const find = () => router.get('/', q.value ? { q: q.value } : {});
@@ -17,7 +20,7 @@ const setLocale = (locale: string) => router.post('/shop/locale', { locale }, { 
 </script>
 
 <template>
-    <div class="shop flex min-h-screen flex-col bg-background text-foreground" :class="bar ? 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0' : ''">
+    <div :style="page.props.shop ? { '--brand': page.props.shop.color } : undefined" class="shop flex min-h-screen flex-col bg-background text-foreground" :class="bar ? 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0' : ''">
         <div class="bg-muted text-xs">
             <div class="mx-auto flex max-w-7xl items-center gap-3 px-3 sm:px-4">
                 <nav v-if="page.props.shopPolicies?.length" class="hidden flex-wrap gap-4 sm:flex">
@@ -40,7 +43,7 @@ const setLocale = (locale: string) => router.post('/shop/locale', { locale }, { 
         </div>
         <header class="sticky top-0 z-30 border-b bg-background">
             <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4">
-                <Link href="/" class="inline-flex min-h-11 max-w-[70%] items-center text-xl font-bold sm:max-w-xs"><span class="truncate">{{ page.props.name }}</span></Link>
+                <Link href="/" class="inline-flex min-h-11 max-w-[70%] items-center text-xl font-bold sm:max-w-xs"><img v-if="page.props.shop?.logo" :src="page.props.shop.logo" :alt="page.props.name" class="mr-2 h-12 w-auto max-w-40 object-contain" /><span class="truncate">{{ page.props.name }}</span></Link>
                 <form class="order-last flex w-full rounded-lg border-2 border-primary sm:order-none sm:mx-auto sm:w-auto sm:max-w-xl sm:flex-1" role="search" @submit.prevent="find">
                     <input v-model="q" type="search" maxlength="100" :placeholder="t('shop.search')" :aria-label="t('shop.search')" class="h-11 w-full min-w-0 rounded-l-md bg-background px-3" />
                     <button type="submit" class="flex size-11 shrink-0 items-center justify-center rounded-r-md bg-primary text-primary-foreground" :aria-label="t('shop.searchButton')">
@@ -54,9 +57,14 @@ const setLocale = (locale: string) => router.post('/shop/locale', { locale }, { 
             </div>
         </header>
         <main class="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-4">
+            <Blocks v-if="zone.some((b) => !b.below)" :blocks="zone.filter((b) => !b.below)" class="mb-4" />
             <slot />
+            <Blocks v-if="zone.some((b) => b.below)" :blocks="zone.filter((b) => b.below)" class="mt-6" />
         </main>
         <footer class="border-t p-4 text-center text-sm text-muted-foreground">
+            <nav v-if="page.props.shop?.pages.length" class="mb-2 flex flex-wrap justify-center gap-4">
+                <Link v-for="p in page.props.shop.pages" :key="p.slug" :href="`/pages/${p.slug}`" class="underline">{{ pageTitle(p) }}</Link>
+            </nav>
             <nav v-if="page.props.shopPolicies?.length" class="mb-2 flex flex-wrap justify-center gap-4">
                 <Link v-for="p in page.props.shopPolicies" :key="p" :href="`/policy/${p}`" class="underline">{{ t(`shop.policy.${p}`) }}</Link>
             </nav>

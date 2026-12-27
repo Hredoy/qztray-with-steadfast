@@ -131,6 +131,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.items.loyaltyManagement', href: '/settings/loyalty', flag: 'settings.loyalty' },
             { labelKey: 'nav.items.preorderPolicy', href: '/settings/preorder', flag: 'settings.preorder' },
             { labelKey: 'nav.items.onlineStore', href: '/settings/storefront', flag: 'storefront' },
+            { labelKey: 'nav.items.shopEditor', href: '/settings/shop-editor', flag: 'storefront' },
             { labelKey: 'nav.items.discountLimits', href: '/settings/discount-limits', flag: 'settings.discount_limits' },
             { labelKey: 'nav.items.roles', href: '/settings/access', flag: 'settings.roles' },
         ],

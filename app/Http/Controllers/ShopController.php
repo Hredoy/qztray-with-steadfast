@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Shop\ShopCatalog;
 use App\Support\Erp\PolicyPages;
+use App\Support\Erp\ShopPages;
 use App\Support\Feature;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +20,11 @@ class ShopController extends Controller
         }
         $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'category' => ['nullable', 'integer']]);
 
+        // A search or a category shows the plain product list; the front page shows the owner's sections.
+        $front = ! $request->hasAny(['q', 'category', 'page']);
+
         return Inertia::render('shop/Home', [
+            'blocks' => $front ? ShopPages::render(ShopPages::get()['home'], $catalog) : [],
             'products' => $catalog->list($filters['q'] ?? null, isset($filters['category']) ? (int) $filters['category'] : null),
             'categories' => $catalog->categories(),
             'filters' => ['q' => $filters['q'] ?? '', 'category' => isset($filters['category']) ? (int) $filters['category'] : null],
@@ -40,6 +45,14 @@ class ShopController extends Controller
         ]]);
     }
 
+    public function page(string $slug, ShopCatalog $catalog): Response
+    {
+        $page = Feature::on('storefront') ? ShopPages::page($slug) : null;
+        abort_if($page === null, 404);
+
+        return Inertia::render('shop/Page', ['title' => $page['title'], 'titleBn' => $page['title_bn'] ?? null, 'blocks' => ShopPages::render($page['blocks'], $catalog)]);
+    }
+
     public function policy(string $page): Response
     {
         abort_unless(Feature::on('storefront') && in_array($page, PolicyPages::published(), true), 404);
@@ -53,6 +66,9 @@ class ShopController extends Controller
         $urls = [url('/')];
         foreach (PolicyPages::published() as $page) {
             $urls[] = route('shop.policy', $page);
+        }
+        foreach (ShopPages::get()['pages'] as $page) {
+            $urls[] = route('shop.page', $page['slug']);
         }
         foreach ($catalog->ids() as $id) {
             $urls[] = route('shop.product', $id);
