@@ -30,8 +30,13 @@ class OrderTracking
         $pending = $order->status === 'approved' && $proofs->contains('status', 'pending');
         $paid = $invoice ? (float) $invoice->paid_amount : (float) $proofs->first()?->claimed_amount;
 
+        $unpaid = $order->status === 'pending' && $order->payment_method !== 'cod' && $proofs->isEmpty();
+
         return [
             'number' => $order->number,
+            'pay_now' => $order->status === 'pending' ? (float) ($order->pricing['deposit'] ?? $order->total) : ($invoice ? (float) $invoice->due_amount : 0.0),
+            'pay_by' => $unpaid && $order->isHolding() ? $order->hold_expires_at->toIso8601String() : null,
+            'expired' => $unpaid && ! $order->isHolding(),
             'status' => $order->status,
             'type' => $order->type,
             'stage' => $stage,
@@ -62,13 +67,20 @@ class OrderTracking
             $order->proofs()->create([
                 'path' => $screenshot->store('payment-proofs', 'local'), 'file_hash' => hash_file('sha256', $screenshot->getRealPath()),
                 'method' => $data['payment_method'], 'trx_id' => $data['trx_id'] ?? null, 'sender' => $data['sender'] ?? null,
-                'claimed_amount' => $order->invoice->due_amount,
+                'claimed_amount' => $order->status === 'pending' ? ($order->pricing['deposit'] ?? $order->total) : $order->invoice->due_amount,
             ]);
+            // Payment sent: staff now have their own window to decide.
+            $order->status === 'pending' && $order->update(['hold_expires_at' => now()->addHours(WebOrder::HOLD_HOURS)]);
         });
     }
 
     private function canPay(WebOrder $order, ?Invoice $invoice): bool
     {
+        // A new order waits for its first payment only while its items are still held.
+        if ($order->status === 'pending') {
+            return $order->payment_method !== 'cod' && $order->isHolding() && ! $order->proofs()->exists();
+        }
+
         return $order->status === 'approved' && $invoice && (float) $invoice->due_amount > 0 && $invoice->stock_state !== 'legacy'
             && in_array($this->fulfillment->current($invoice), self::PAYABLE, true) && ! $this->parcels($invoice)
             && ! WebPaymentProof::where('web_order_id', $order->id)->where('status', 'pending')->exists();

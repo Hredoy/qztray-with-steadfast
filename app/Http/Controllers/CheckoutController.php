@@ -55,7 +55,7 @@ class CheckoutController extends Controller
             'payment_method' => ['required', Rule::in(CheckoutSettings::methods())],
             'trx_id' => ['nullable', 'string', 'max:40'],
             'sender' => ['nullable', 'string', 'max:20'],
-            'screenshot' => ['nullable', 'required_unless:payment_method,cod', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'screenshot' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $token = $checkout->place($data, $request->file('screenshot'));
@@ -73,7 +73,7 @@ class CheckoutController extends Controller
         ]);
     }
 
-    /** The balance on an existing order; stays open even when new orders are switched off. */
+    /** A first payment or a balance on an existing order; stays open even when new orders are switched off. */
     public function pay(Request $request, string $token, OrderTracking $tracking)
     {
         $order = $this->find($token);

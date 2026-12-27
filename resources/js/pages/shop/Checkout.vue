@@ -142,8 +142,9 @@ const card = 'space-y-3 rounded-2xl border p-4';
                     <div v-if="online" class="space-y-3 rounded-lg bg-muted p-3">
                         <p class="text-sm">{{ t('shop.checkout.sendTo', { amount: quote ? `৳${quote.deposit ?? quote.total}` : '' }) }}</p>
                         <p class="font-semibold break-words whitespace-pre-line">{{ payment[form.payment_method] }}</p>
+                        <p class="text-sm">{{ t('shop.checkout.payLater') }}</p>
                         <label class="block text-sm">{{ t('shop.checkout.screenshot') }}
-                            <input type="file" accept="image/jpeg,image/png,image/webp" required class="mt-1 block min-h-11 w-full text-sm" @change="onFile" />
+                            <input type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 block min-h-11 w-full text-sm" @change="onFile" />
                         </label>
                         <p v-if="errors.screenshot" class="text-sm text-destructive">{{ errors.screenshot }}</p>
                         <label class="block text-sm">{{ t('shop.checkout.trx') }}<input v-model="form.trx_id" maxlength="40" :class="field" /></label>

@@ -69,10 +69,10 @@ class CheckoutTest extends TestCase
         $this->get($response->headers->get('Location'))->assertOk()->assertInertia(fn ($p) => $p->component('shop/Order')->where('order.number', $order->number)->missing('order.phone'));
     }
 
-    public function test_cod_needs_no_screenshot_but_online_payment_does(): void
+    public function test_the_screenshot_can_be_sent_later(): void
     {
-        $this->post(route('shop.checkout.store'), $this->payload(['screenshot' => null]))->assertSessionHasErrors('screenshot');
-        $this->post(route('shop.checkout.store'), $this->payload(['screenshot' => null, 'payment_method' => 'cod']))->assertSessionHasNoErrors();
+        $this->post(route('shop.checkout.store'), $this->payload(['screenshot' => null, 'items' => [['variant_id' => $this->v->id, 'qty' => 1]]]))->assertSessionHasNoErrors();
+        $this->post(route('shop.checkout.store'), $this->payload(['screenshot' => null, 'payment_method' => 'cod', 'items' => [['variant_id' => $this->v->id, 'qty' => 1]]]))->assertSessionHasNoErrors();
         $this->assertSame(0, WebPaymentProof::count());
     }
 

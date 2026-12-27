@@ -8,6 +8,9 @@ import { useI18n } from 'vue-i18n';
 const props = defineProps<{
     order: {
         number: string;
+        pay_now: number;
+        pay_by: string | null;
+        expired: boolean;
         status: string;
         type: string;
         stage: string | null;
@@ -48,7 +51,7 @@ onMounted(() => {
     <ShopLayout>
         <div class="mx-auto max-w-2xl space-y-4">
             <h1 class="text-2xl font-semibold break-words">{{ t('shop.order.title', { number: order.number }) }}</h1>
-            <p class="rounded-2xl p-4 font-medium" :class="failed ? 'bg-destructive/10' : 'bg-primary/10'">{{ order.stage ? t(`shop.order.stage.${order.stage}`) : t(`shop.order.status.${order.status}`) }}</p>
+            <p class="rounded-2xl p-4 font-medium" :class="failed ? 'bg-destructive/10' : 'bg-primary/10'">{{ order.expired ? t('shop.order.expired') : order.pay_by ? t('shop.order.payWithin', { time: new Date(order.pay_by).toLocaleString() }) : order.stage ? t(`shop.order.stage.${order.stage}`) : t(`shop.order.status.${order.status}`) }}</p>
             <p v-if="order.reject_reason" class="text-destructive">{{ order.reject_reason }}</p>
             <p v-if="order.arrival" class="text-sm">{{ t('shop.arrival', { note: order.arrival }) }}</p>
             <ul v-if="order.parcels.length" class="divide-y rounded-2xl border text-sm">
@@ -70,9 +73,9 @@ onMounted(() => {
             <p v-for="message in errors()" :key="message" class="text-sm text-destructive" role="alert">{{ message }}</p>
 
             <form v-if="order.can_pay && methods.length" class="space-y-3 rounded-2xl border p-4 text-sm" @submit.prevent="submit">
-                <h2 class="text-base font-semibold">{{ t('shop.order.payBalance') }}</h2>
+                <h2 class="text-base font-semibold">{{ t(order.status === 'pending' ? 'shop.order.payFirst' : 'shop.order.payBalance') }}</h2>
                 <label v-for="m in methods" :key="m" :class="choice"><input v-model="form.payment_method" type="radio" :value="m" class="accent-primary" /> {{ t(`shop.checkout.methods.${m}`) }}</label>
-                <p>{{ t('shop.checkout.sendTo', { amount: `৳${order.due}` }) }}</p>
+                <p>{{ t('shop.checkout.sendTo', { amount: `৳${order.pay_now}` }) }}</p>
                 <p class="font-semibold break-words whitespace-pre-line">{{ payment[form.payment_method] }}</p>
                 <label class="block">{{ t('shop.checkout.screenshot') }}
                     <input type="file" accept="image/jpeg,image/png,image/webp" required class="mt-1 block min-h-11 w-full" @change="onFile" />

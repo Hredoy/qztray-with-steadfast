@@ -56,7 +56,8 @@
             "bank": "Bank transfer"
         },
         "payNow": "Pay now (deposit)",
-        "balance": "To pay later"
+        "balance": "To pay later",
+        "payLater": "No screenshot yet? Place the order and send it within 24 hours from your order page, or the items are released."
     },
     "order": {
         "title": "Order {number}",
@@ -85,7 +86,10 @@
             "delivered": "Delivered.",
             "returned": "Returned.",
             "cancelled": "Cancelled."
-        }
+        },
+        "payFirst": "Send your payment",
+        "payWithin": "Your items are held. Send your payment before {time}.",
+        "expired": "We did not receive your payment in time, so the items were released. Please order again."
     },
     "settings": {
         "title": "Online store",
@@ -127,7 +131,7 @@
         "approvePreorderConfirm": "Approve {number}? This creates the pre-order.",
         "balanceConfirm": "Record ৳{amount} on the invoice?",
         "booked": "A courier is already booked. Recording this does not change what the courier collects: correct it with the courier.",
-        "holdExpired": "Unpaid for over 24 hours, so this order no longer holds stock or a coupon. Confirm with the customer before approving."
+        "holdExpired": "The 24-hour hold ran out, so this order no longer holds stock or a coupon. Confirm with the customer before approving."
     },
     "preorderNow": "Pre-order",
     "mixedCart": "Your cart has the other kind of item. Order pre-order and in-stock items separately.",

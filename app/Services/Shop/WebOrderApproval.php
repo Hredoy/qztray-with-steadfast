@@ -145,7 +145,9 @@ class WebOrderApproval
     {
         $warehouse = Warehouse::default()->id;
         foreach ($order->items()->orderBy('product_variant_id')->get() as $item) {
-            if (! $item->product_variant_id || StockLevel::lockFor($item->product_variant_id, $warehouse)->available() < $item->qty) {
+            // An order whose hold ran out must not take pieces another waiting order now holds.
+            $others = $order->isHolding() || ! $item->product_variant_id ? 0 : WebOrder::heldQty($item->product_variant_id);
+            if (! $item->product_variant_id || StockLevel::lockFor($item->product_variant_id, $warehouse)->available() - $others < $item->qty) {
                 throw ValidationException::withMessages(['order' => __('Not enough stock left for :name. Contact the customer.', ['name' => $item->name])]);
             }
         }

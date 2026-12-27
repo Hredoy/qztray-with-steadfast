@@ -153,6 +153,7 @@ class Checkout
                     'zone' => $data['zone'], 'payment_method' => $data['payment_method'], 'coupon' => $data['coupon'] ?? null,
                     'subtotal' => $quote['subtotal'], 'discount_total' => $quote['discount_total'], 'tax_total' => $quote['tax_total'],
                     'delivery_charge' => $quote['delivery_charge'], 'total' => $quote['total'], 'pricing' => $quote['pricing'],
+                    'hold_expires_at' => now()->addHours(WebOrder::HOLD_HOURS),
                 ]);
                 $order->update(['number' => sprintf('WEB-%06d', $order->id)]);
                 foreach ($quote['lines'] as $l) {

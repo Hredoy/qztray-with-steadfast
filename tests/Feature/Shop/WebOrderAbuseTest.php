@@ -78,7 +78,7 @@ class WebOrderAbuseTest extends TestCase
         $this->place(['phone' => '01812345678'])->assertSessionHasNoErrors();
     }
 
-    public function test_an_unpaid_cash_order_stops_holding_after_a_day_but_a_paid_one_does_not(): void
+    public function test_an_order_nobody_decided_releases_its_stock_after_a_day(): void
     {
         $this->coupon();
         $this->place(['coupon' => 'ONCE'], 10)->assertSessionHasNoErrors();
@@ -87,6 +87,36 @@ class WebOrderAbuseTest extends TestCase
 
         $this->travel(25)->hours();
         $this->place(['phone' => '01912345678', 'coupon' => 'ONCE'], 10)->assertSessionHasNoErrors();
-        $this->place(['phone' => '01612345678'])->assertSessionHasErrors('items.0.qty');
+        $this->place(['phone' => '01612345678'], 10)->assertSessionHasNoErrors();
+        // The old order may not be approved over the stock the new ones now hold.
+        $this->actingAs($this->superAdmin())->post(route('web-orders.approve', WebOrder::first()))->assertSessionHasErrors('order');
+    }
+
+    public function test_sending_payment_in_time_starts_the_approval_window(): void
+    {
+        $url = $this->place(['payment_method' => 'bkash'], 10)->headers->get('Location');
+        $token = basename(parse_url($url, PHP_URL_PATH));
+        $pay = fn () => $this->post("/o/{$token}/pay", ['payment_method' => 'bkash', 'screenshot' => UploadedFile::fake()->image('p.jpg')]);
+        $this->get("/o/{$token}")->assertInertia(fn ($p) => $p->where('order.can_pay', true)->where('order.expired', false)->whereNot('order.pay_by', null));
+
+        $this->travel(23)->hours();
+        $pay()->assertSessionHasNoErrors();
+        $this->assertSame((float) WebOrder::first()->total, (float) WebOrder::first()->proofs()->first()->claimed_amount);
+        $pay()->assertSessionHasErrors('screenshot');
+
+        $this->travel(23)->hours();
+        $this->assertTrue(WebOrder::first()->isHolding());
+        $this->travel(2)->hours();
+        $this->assertFalse(WebOrder::first()->isHolding());
+    }
+
+    public function test_payment_after_the_hold_ran_out_is_refused(): void
+    {
+        $url = $this->place(['payment_method' => 'bkash'])->headers->get('Location');
+        $token = basename(parse_url($url, PHP_URL_PATH));
+        $this->travel(25)->hours();
+
+        $this->post("/o/{$token}/pay", ['payment_method' => 'bkash', 'screenshot' => UploadedFile::fake()->image('p.jpg')])->assertSessionHasErrors('screenshot');
+        $this->get("/o/{$token}")->assertInertia(fn ($p) => $p->where('order.expired', true)->where('order.can_pay', false));
     }
 }

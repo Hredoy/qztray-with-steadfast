@@ -12,21 +12,33 @@ class WebOrder extends Model
 
     protected $hidden = ['token_hash', 'client_key'];
 
-    protected $casts = ['pricing' => 'array'];
+    protected $casts = ['pricing' => 'array', 'hold_expires_at' => 'datetime'];
 
     public function items(): HasMany
     {
         return $this->hasMany(WebOrderItem::class);
     }
 
-    /** Unpaid cash-on-delivery orders reserve stock and coupons only this long, so fake ones cannot tie them up. */
-    public const UNPAID_HOLD_HOURS = 24;
+    /** How long the customer has to send payment, and then how long staff have to decide. */
+    public const HOLD_HOURS = 24;
 
     /** Waiting orders that still reserve stock and coupon uses. */
     public function scopeHolding($query)
     {
-        return $query->where('status', 'pending')
-            ->where(fn ($q) => $q->where('payment_method', '!=', 'cod')->orWhere('created_at', '>', now()->subHours(self::UNPAID_HOLD_HOURS)));
+        return $query->where('status', 'pending')->where('hold_expires_at', '>', now());
+    }
+
+    public function isHolding(): bool
+    {
+        return $this->status === 'pending' && (bool) $this->hold_expires_at?->isFuture();
+    }
+
+    /** Pieces of a variant that waiting orders have reserved. */
+    public static function heldQty(int $variantId): int
+    {
+        return (int) WebOrderItem::where('product_variant_id', $variantId)
+            ->whereIn('web_order_id', self::holding()->where('type', 'normal')->select('id'))
+            ->sum('qty');
     }
 
     public function invoice(): \Illuminate\Database\Eloquent\Relations\BelongsTo

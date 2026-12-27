@@ -12,7 +12,6 @@ use App\Models\StockLevel;
 use App\Models\VariantPrice;
 use App\Models\Warehouse;
 use App\Models\WebOrder;
-use App\Models\WebOrderItem;
 use App\Services\PriceResolver;
 use App\Support\Erp\PreorderSettings;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -102,10 +101,7 @@ class ShopCatalog
     /** Stock on hand less what staff sales reserved and what pending web orders are waiting for. */
     private function available(ProductVariant $v, Warehouse $warehouse): int
     {
-        return StockLevel::forVariant($v, $warehouse)->available()
-            - (int) WebOrderItem::where('product_variant_id', $v->id)
-                ->whereIn('web_order_id', WebOrder::holding()->where('type', 'normal')->select('id'))
-                ->sum('qty');
+        return StockLevel::forVariant($v, $warehouse)->available() - WebOrder::heldQty($v->id);
     }
 
     private function visible(): Builder
