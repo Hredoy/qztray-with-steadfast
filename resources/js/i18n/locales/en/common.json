@@ -1,4 +1,12 @@
 {
+    "upload": {
+        "drop": "Drag and drop, or click to browse",
+        "hint": "{types} · up to {mb} MB",
+        "badType": "{name}: this file type is not allowed.",
+        "tooBig": "{name} is larger than {mb} MB.",
+        "tooMany": "You can add up to {max} files.",
+        "remove": "Remove {name}"
+    },
     "theme": {
         "label": "Toggle theme",
         "light": "Light",

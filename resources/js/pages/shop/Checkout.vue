@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { cart, removeFromCart } from '@/lib/cart';
 import ShopLayout from '@/layouts/ShopLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -58,10 +59,6 @@ async function refresh() {
     }
 }
 watch([items, () => form.zone, coupon], refresh, { immediate: true, deep: true });
-
-function onFile(e: Event) {
-    form.screenshot = (e.target as HTMLInputElement).files?.[0] ?? null;
-}
 
 function submit() {
     form.transform((d) => ({ ...d, coupon: coupon.value, items: items.value })).post('/checkout', { forceFormData: true, preserveScroll: true });
@@ -143,9 +140,7 @@ const card = 'space-y-3 rounded-2xl border p-4';
                         <p class="text-sm">{{ t('shop.checkout.sendTo', { amount: quote ? `৳${quote.deposit ?? quote.total}` : '' }) }}</p>
                         <p class="font-semibold break-words whitespace-pre-line">{{ payment[form.payment_method] }}</p>
                         <p class="text-sm">{{ t('shop.checkout.payLater') }}</p>
-                        <label class="block text-sm">{{ t('shop.checkout.screenshot') }}
-                            <input type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 block min-h-11 w-full text-sm" @change="onFile" />
-                        </label>
+                        <FileDrop accept="image/jpeg,image/png,image/webp" :max-mb="5" :label="t('shop.checkout.screenshot')" @change="form.screenshot = $event[0] ?? null" />
                         <p v-if="errors.screenshot" class="text-sm text-destructive">{{ errors.screenshot }}</p>
                         <label class="block text-sm">{{ t('shop.checkout.trx') }}<input v-model="form.trx_id" maxlength="40" :class="field" /></label>
                         <label class="block text-sm">{{ t('shop.checkout.sender') }}<input v-model="form.sender" type="tel" maxlength="20" :class="field" /></label>

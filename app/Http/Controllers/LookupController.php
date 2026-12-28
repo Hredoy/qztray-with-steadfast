@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Brand;
 use App\Models\Tax;
 use App\Models\Unit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -27,7 +29,15 @@ class LookupController extends Controller
             $rules['rate'] = ['required', 'numeric', 'between:0,100'];
         }
 
-        return $rules;
+        return $kind === 'brands' ? $rules + Brand::IMAGE_RULES : $rules;
+    }
+
+    private function save(Request $r, Model $row, array $data): void
+    {
+        $row->fill(Arr::except($data, ['image', 'remove_image']))->save();
+        if ($row instanceof Brand) {
+            $row->saveImage($r);
+        }
     }
 
     public function index(Request $r)
@@ -40,14 +50,14 @@ class LookupController extends Controller
 
     public function store(Request $r)
     {
-        ($this->model($r))::create($r->validate($this->rules($r)));
+        $this->save($r, new ($this->model($r)), $r->validate($this->rules($r)));
 
         return back();
     }
 
     public function update(Request $r, int $id)
     {
-        ($this->model($r))::findOrFail($id)->update($r->validate($this->rules($r, $id)));
+        $this->save($r, ($this->model($r))::findOrFail($id), $r->validate($this->rules($r, $id)));
 
         return back();
     }

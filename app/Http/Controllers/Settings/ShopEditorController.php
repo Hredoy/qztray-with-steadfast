@@ -70,7 +70,7 @@ class ShopEditorController extends Controller
     public function upload(Request $request)
     {
         // No SVG: an uploaded one could carry script.
-        $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096']]);
+        $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:4096']]);
 
         return response()->json(['url' => '/storage/'.$request->file('image')->store('shop', 'public')]);
     }

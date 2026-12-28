@@ -14,7 +14,7 @@ class ProductMedia
 {
     public const MAX_PHOTOS = 8;
 
-    public const PHOTO_RULES = ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'];
+    public const PHOTO_RULES = ['image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:10240'];
 
     public const VIDEO_RULES = ['file', 'mimetypes:video/mp4', 'max:51200'];
 

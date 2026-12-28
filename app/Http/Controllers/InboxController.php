@@ -66,7 +66,7 @@ class InboxController extends Controller
         $isImage = $file && in_array(strtolower($file->getClientOriginalExtension()), ['jpg', 'jpeg', 'png'], true);
         $data = $request->validate([
             'text' => ['required_without:file', 'nullable', 'string', 'max:4096'],
-            'file' => $isImage ? ['file', 'mimes:jpg,jpeg,png', 'max:5120'] : ['nullable', 'file', 'mimes:pdf,doc,docx,xls,xlsx,txt', 'max:16384'],
+            'file' => $isImage ? ['file', 'mimes:jpg,jpeg,png', 'dimensions:max_width=8000,max_height=8000', 'max:5120'] : ['nullable', 'file', 'mimes:pdf,doc,docx,xls,xlsx,txt', 'max:16384'],
         ]);
         abort_unless($conversation->windowOpen(), 422, $this->windowClosedText($conversation));
 

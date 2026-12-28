@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import ProductCard from '@/components/shop/ProductCard.vue';
 import ShopLayout from '@/layouts/ShopLayout.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
@@ -85,7 +86,7 @@ const button = 'min-h-11 rounded-full bg-primary px-6 font-semibold text-primary
 
             <template v-else>
                 <form class="space-y-3 rounded-2xl border p-4 text-sm" @submit.prevent="profile.post('/account/profile', { forceFormData: true, preserveScroll: true })">
-                    <label class="block">{{ t('shop.account.photo') }}<input type="file" accept="image/jpeg,image/png,image/webp" :class="field" @change="profile.avatar = ($event.target as HTMLInputElement).files?.[0] ?? null" /></label>
+                    <FileDrop accept="image/jpeg,image/png,image/webp" :max-mb="2" :label="t('shop.account.photo')" @change="profile.avatar = $event[0] ?? null" />
                     <label class="block">{{ t('shop.account.name') }}<input v-model="profile.name" required maxlength="120" :class="field" /></label>
                     <h2 class="font-semibold">{{ t('shop.account.delivery') }}</h2>
                     <label class="block">{{ t('shop.checkout.address') }}<input v-model="profile.address" maxlength="150" autocomplete="street-address" :class="field" /></label>

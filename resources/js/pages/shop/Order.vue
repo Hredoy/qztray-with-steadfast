@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { clearCart } from '@/lib/cart';
 import ShopLayout from '@/layouts/ShopLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
@@ -35,7 +36,6 @@ const props = defineProps<{
 const { t } = useI18n();
 const form = useForm({ payment_method: props.methods[0] ?? '', trx_id: '', sender: '', screenshot: null as File | null, website: '' });
 const errors = () => Object.values(form.errors as Record<string, string>);
-const onFile = (e: Event) => (form.screenshot = (e.target as HTMLInputElement).files?.[0] ?? null);
 const submit = () => form.post(`/o/${props.token}/pay`, { forceFormData: true, preserveScroll: true, onSuccess: () => form.reset() });
 const field = 'min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2';
 const choice = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-primary/10';
@@ -77,13 +77,11 @@ onMounted(() => {
                 <label v-for="m in methods" :key="m" :class="choice"><input v-model="form.payment_method" type="radio" :value="m" class="accent-primary" /> {{ t(`shop.checkout.methods.${m}`) }}</label>
                 <p>{{ t('shop.checkout.sendTo', { amount: `৳${order.pay_now}` }) }}</p>
                 <p class="font-semibold break-words whitespace-pre-line">{{ payment[form.payment_method] }}</p>
-                <label class="block">{{ t('shop.checkout.screenshot') }}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" required class="mt-1 block min-h-11 w-full" @change="onFile" />
-                </label>
+                <FileDrop accept="image/jpeg,image/png,image/webp" :max-mb="5" :label="t('shop.checkout.screenshot')" @change="form.screenshot = $event[0] ?? null" />
                 <label class="block">{{ t('shop.checkout.trx') }}<input v-model="form.trx_id" maxlength="40" :class="field" /></label>
                 <label class="block">{{ t('shop.checkout.sender') }}<input v-model="form.sender" type="tel" maxlength="20" :class="field" /></label>
                 <input v-model="form.website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px]" />
-                <button type="submit" class="min-h-12 w-full rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50" :disabled="form.processing">{{ t('shop.order.send') }}</button>
+                <button type="submit" class="min-h-12 w-full rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50" :disabled="form.processing || !form.screenshot">{{ t('shop.order.send') }}</button>
             </form>
 
             <p class="text-sm text-muted-foreground">{{ t('shop.order.keepLink') }}</p>

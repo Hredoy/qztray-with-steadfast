@@ -83,7 +83,12 @@ class ShopCatalog
     public function categories(): array
     {
         return Category::whereIn('id', $this->visible()->whereNotNull('category_id')->select('category_id'))
-            ->orderBy('name')->get()->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->all();
+            ->orderBy('name')->get()->map(function ($c) {
+                // Without an uploaded picture, a product photo stands in.
+                $image = $c->image_path ?: $this->visible()->where('category_id', $c->id)->latest('id')->value('image_path');
+
+                return ['id' => $c->id, 'name' => $c->name, 'image' => $image ? $this->url($image) : null];
+            })->all();
     }
 
     /** A variant a shopper may see and order: how many are in stock, and whether it can be pre-ordered. Null when hidden. */

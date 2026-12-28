@@ -147,7 +147,7 @@ class ShopAccountController extends Controller
             'thana' => ['nullable', 'string', 'max:50'],
             'district' => ['nullable', 'string', 'max:50'],
             'zone' => ['nullable', 'in:inside,outside'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:2048'],
         ]);
         $account = $this->account();
         $old = $account->avatar_path;

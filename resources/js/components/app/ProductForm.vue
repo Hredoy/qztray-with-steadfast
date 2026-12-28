@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -84,13 +85,9 @@ const comboStock = reactive<Record<string, string>>({});
 const comboKey = (c: Record<string, string>) => JSON.stringify(c);
 
 const uploadVariant = ref('');
-const picked = (e: Event) => Array.from((e.target as HTMLInputElement).files ?? []);
 const visit = { preserveScroll: true, preserveState: true, onStart: () => (processing.value = true), onFinish: () => (processing.value = false), onError: (e: Record<string, string>) => (errors.value = e), onSuccess: () => (errors.value = {}) };
 // Picking a file on a saved product uploads it straight away.
-function addMedia(e: Event, kind: 'images' | 'video') {
-    const files = picked(e);
-    (e.target as HTMLInputElement).value = '';
-    if (!files.length) return;
+function addMedia(files: File[], kind: 'images' | 'video') {
     const data = kind === 'video' ? { video: files[0] } : { images: files, product_variant_id: uploadVariant.value || null };
     router.post(route(`products.${kind}.store`, p.id), data as never, { ...visit, forceFormData: true });
 }
@@ -319,8 +316,8 @@ const err = (k: string) => errors.value[k];
         <TabsContent value="images" class="mt-4 space-y-4">
             <p class="text-sm text-muted-foreground">{{ t('products.media.hint') }}</p>
             <template v-if="!p">
-                <label class="block text-sm">{{ t('products.media.photos') }} <input type="file" multiple accept="image/jpeg,image/png,image/webp" :class="field" @change="form.images = picked($event)" /></label>
-                <label class="block text-sm">{{ t('products.media.video') }} <input type="file" accept="video/mp4" :class="field" @change="form.video = picked($event)[0] ?? null" /></label>
+                <FileDrop multiple accept="image/jpeg,image/png,image/webp" :max-mb="10" :label="t('products.media.photos')" @change="form.images = $event" />
+                <FileDrop accept="video/mp4" :max-mb="50" :label="t('products.media.video')" @change="form.video = $event[0] ?? null" />
             </template>
             <template v-else>
                 <img v-if="p.image_path && !media?.photos.length" :src="`/storage/${p.image_path}`" alt="" class="h-32 rounded-lg border object-cover" />
@@ -338,7 +335,7 @@ const err = (k: string) => errors.value[k];
                     </figure>
                 </div>
                 <div class="grid gap-2 sm:grid-cols-2">
-                    <label class="block text-sm">{{ t('products.media.photos') }} <input type="file" multiple accept="image/jpeg,image/png,image/webp" :class="field" :disabled="processing" @change="addMedia($event, 'images')" /></label>
+                    <FileDrop multiple instant accept="image/jpeg,image/png,image/webp" :max-mb="10" :label="t('products.media.photos')" :disabled="processing" @change="addMedia($event, 'images')" />
                     <label class="block text-sm">{{ t('products.gallery.mapTo') }}
                         <select v-model="uploadVariant" :class="field">
                             <option value="">{{ t('products.gallery.allVariants') }}</option>
@@ -348,7 +345,7 @@ const err = (k: string) => errors.value[k];
                 </div>
                 <video v-if="media?.video" :src="media.video" controls preload="metadata" class="max-h-60 rounded-lg border"></video>
                 <button v-if="media?.video" type="button" class="block text-sm text-destructive underline" @click="removeVideo">{{ t('products.media.removeVideo') }}</button>
-                <label class="block text-sm">{{ t('products.media.video') }} <input type="file" accept="video/mp4" :class="field" :disabled="processing" @change="addMedia($event, 'video')" /></label>
+                <FileDrop instant accept="video/mp4" :max-mb="50" :label="t('products.media.video')" :disabled="processing" @change="addMedia($event, 'video')" />
             </template>
             <p v-if="processing" role="status" class="text-sm">{{ t('products.media.uploading') }}</p>
             <div v-for="(message, key) in errors" :key="key" class="text-sm text-destructive">{{ /^(images|video)/.test(String(key)) ? message : '' }}</div>

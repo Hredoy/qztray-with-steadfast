@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { computed, h, ref } from 'vue';
@@ -65,11 +66,7 @@ const listName = (id: number | string) => props.lists.find((l) => l.id === Numbe
 const canCopy = computed(() => copy.from && copy.to && copy.from !== copy.to);
 const runCopy = () => copy.post(route('prices.copy'), { preserveScroll: true, onFinish: () => (confirmOpen.value = false) });
 
-const upload = (e: Event) => {
-    const el = e.target as HTMLInputElement;
-    if (el.files?.[0]) router.post(route('prices.import.preview'), { file: el.files[0] }, { forceFormData: true, preserveScroll: true });
-    el.value = '';
-};
+const upload = ([file]: File[]) => router.post(route('prices.import.preview'), { file }, { forceFormData: true, preserveScroll: true });
 const applyImport = () => props.preview && router.post(route('prices.import.apply'), { changes: props.preview.changes } as never, { preserveScroll: true });
 const sel = 'bg-background h-9 rounded-md border px-2 text-sm';
 </script>
@@ -82,9 +79,7 @@ const sel = 'bg-background h-9 rounded-md border px-2 text-sm';
                 <template #actions>
                     <Button as="a" variant="outline" :href="route('prices.history')">{{ t('prices.hist.history') }}</Button>
                     <Button as="a" variant="outline" :href="route('prices.export')">{{ t('prices.export') }}</Button>
-                    <label v-if="canEdit" class="text-sm"><span class="sr-only">{{ t('prices.import') }}</span>
-                        <Input type="file" accept=".xlsx" :aria-label="t('prices.import')" @change="upload" />
-                    </label>
+                    <FileDrop v-if="canEdit" instant compact accept=".xlsx" :max-mb="5" :label="t('prices.import')" @change="upload" />
                 </template>
             </PageHeader>
 

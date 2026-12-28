@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -32,8 +33,7 @@ function onScan(v: LookupVariant) {
     counted[v.variant_id] = Number(counted[v.variant_id] || 0) + 1;
     lastScan.value = `${v.name}${v.variant_name ? ` - ${v.variant_name}` : ''}`;
 }
-const upload = (e: Event) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
+const upload = ([file]: File[]) => {
     if (file) router.post(route('inventory.stock-count.preview'), { file }, { forceFormData: true, preserveScroll: true });
 };
 const load = () => Object.entries(props.preview?.counts ?? {}).forEach(([id, c]) => (counted[Number(id)] = c));
@@ -56,9 +56,7 @@ const apply = () =>
                         <input v-model="hideSystem" type="checkbox" /> {{ t('inventory.count.hideSystem') }}
                     </label>
                     <Button as="a" variant="outline" :href="route('inventory.stock-count.template', { hide_system: hideSystem ? 1 : 0 })">{{ t('inventory.count.template') }}</Button>
-                    <label class="text-sm"><span class="sr-only">{{ t('inventory.count.upload') }}</span>
-                        <Input type="file" accept=".xlsx" :aria-label="t('inventory.count.upload')" @change="upload" />
-                    </label>
+                    <FileDrop instant compact accept=".xlsx" :max-mb="5" :label="t('inventory.count.upload')" @change="upload" />
                 </template>
             </PageHeader>
 

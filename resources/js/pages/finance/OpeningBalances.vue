@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { computed, h, reactive, ref } from 'vue';
@@ -40,8 +41,7 @@ const inputType = (k: string) => (k === 'date' || k === 'paid_at' ? 'date' : ['a
 
 const finish = { preserveScroll: true, onStart: () => (busy.value = true), onFinish: () => (busy.value = false) };
 const runPreview = () => router.post(route('finance.opening-balances.preview'), { payload: JSON.parse(JSON.stringify(form)) }, finish);
-const upload = (e: Event) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
+const upload = ([file]: File[]) => {
     if (file) router.post(route('finance.opening-balances.preview'), { file }, { ...finish, forceFormData: true });
 };
 const apply = () => props.preview && router.post(route('finance.opening-balances.apply'), { batch_id: props.preview.batch_id, payload: props.preview.payload } as never, finish);
@@ -61,9 +61,7 @@ const cols = (keys: [string, string][]): ColumnDef<Row>[] =>
             <PageHeader :title="t('finance.opening.title')" :description="t('finance.opening.description')">
                 <template #actions>
                     <Button as="a" variant="outline" :href="route('finance.opening-balances.template')">{{ t('finance.opening.downloadTemplate') }}</Button>
-                    <label class="text-sm"><span class="sr-only">{{ t('finance.opening.upload') }}</span>
-                        <Input type="file" accept=".xlsx" :aria-label="t('finance.opening.upload')" @change="upload" />
-                    </label>
+                    <FileDrop instant compact accept=".xlsx" :max-mb="5" :label="t('finance.opening.upload')" @change="upload" />
                 </template>
             </PageHeader>
 

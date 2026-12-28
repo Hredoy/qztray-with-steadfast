@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -10,28 +11,13 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Import Invoice', href: route('purchase-imports.create') },
 ];
 
-const dragging = ref(false);
 const selectedFile = ref<File | null>(null);
 const uploading = ref(false);
 const error = ref('');
 
-function onDrop(e: DragEvent) {
-    dragging.value = false;
-    const file = e.dataTransfer?.files?.[0];
-    if (file?.type === 'application/pdf') {
-        selectedFile.value = file;
-        error.value = '';
-    } else {
-        error.value = 'Please drop a PDF file.';
-    }
-}
-
-function onFileChange(e: Event) {
-    const file = (e.target as HTMLInputElement).files?.[0];
-    if (file) {
-        selectedFile.value = file;
-        error.value = '';
-    }
+function pick(files: File[]) {
+    selectedFile.value = files[0] ?? null;
+    error.value = '';
 }
 
 function submit() {
@@ -68,32 +54,7 @@ function submit() {
                     You can review and edit before confirming.
                 </p>
 
-                <!-- Drop zone -->
-                <div
-                    class="relative flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed transition"
-                    :class="dragging ? 'border-blue-500 bg-blue-50 dark:bg-blue-950' : 'border-gray-300 dark:border-gray-600'"
-                    @dragover.prevent="dragging = true"
-                    @dragleave="dragging = false"
-                    @drop.prevent="onDrop"
-                    @click="($refs.fileInput as HTMLInputElement).click()"
-                >
-                    <input ref="fileInput" type="file" accept="application/pdf" class="hidden" @change="onFileChange" />
-
-                    <svg v-if="!selectedFile" class="mb-3 h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                            d="M12 16v-8m0 0-3 3m3-3 3 3M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M4 12V8a2 2 0 012-2h2" />
-                    </svg>
-
-                    <div v-if="selectedFile" class="flex flex-col items-center gap-2">
-                        <svg class="h-10 w-10 text-red-500" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm4 18H6V4h7v5h5v11z"/>
-                        </svg>
-                        <span class="text-sm font-medium">{{ selectedFile.name }}</span>
-                        <span class="text-xs text-gray-400">{{ (selectedFile.size / 1024).toFixed(1) }} KB</span>
-                    </div>
-
-                    <p v-else class="text-sm text-gray-500">Drag & drop PDF here, or click to browse</p>
-                </div>
+                <FileDrop accept="application/pdf" :max-mb="20" label="Invoice PDF" @change="pick" />
 
                 <p v-if="error" class="mt-2 text-sm text-red-600">{{ error }}</p>
 

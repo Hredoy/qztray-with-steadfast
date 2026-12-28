@@ -104,7 +104,7 @@ class ShopCatalogTest extends TestCase
         $this->product();
 
         $this->assertSame(1, $this->catalog()->list(categoryId: $shirts->id)->total());
-        $this->assertSame([['id' => $shirts->id, 'name' => 'Shirts']], $this->catalog()->categories());
+        $this->assertSame([['id' => $shirts->id, 'name' => 'Shirts', 'image' => null]], $this->catalog()->categories());
     }
 
     public function test_image_falls_back_to_the_gallery(): void

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -14,8 +15,7 @@ const { t } = useI18n();
 const busy = ref(false);
 const pageErrors = computed(() => usePage().props.errors ?? {});
 
-const upload = (e: Event) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
+const upload = ([file]: File[]) => {
     if (file) router.post(route('products.import.preview'), { file }, { forceFormData: true, preserveScroll: true });
 };
 const apply = (token: string) =>
@@ -29,9 +29,7 @@ const apply = (token: string) =>
             <PageHeader :title="t('products.import.title')" :description="t('products.import.description')">
                 <template #actions>
                     <Button as="a" variant="outline" :href="route('products.export')">{{ t('products.import.export') }}</Button>
-                    <label class="text-sm"><span class="sr-only">{{ t('products.import.upload') }}</span>
-                        <Input type="file" accept=".xlsx" :aria-label="t('products.import.upload')" @change="upload" />
-                    </label>
+                    <FileDrop instant compact accept=".xlsx" :max-mb="5" :label="t('products.import.upload')" @change="upload" />
                 </template>
             </PageHeader>
             <p class="text-muted-foreground text-sm">{{ t('products.import.columns') }}</p>

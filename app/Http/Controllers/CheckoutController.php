@@ -59,7 +59,7 @@ class CheckoutController extends Controller
             'payment_method' => ['required', Rule::in(CheckoutSettings::methods())],
             'trx_id' => ['nullable', 'string', 'max:40'],
             'sender' => ['nullable', 'string', 'max:20'],
-            'screenshot' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'screenshot' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:5120'],
         ]);
 
         $token = $checkout->place($data + ['ip' => $request->ip(), 'account_id' => Auth::guard('customer')->id()], $request->file('screenshot'));
@@ -88,7 +88,7 @@ class CheckoutController extends Controller
             'payment_method' => ['required', Rule::in(array_diff(CheckoutSettings::methods(), ['cod']))],
             'trx_id' => ['nullable', 'string', 'max:40'],
             'sender' => ['nullable', 'string', 'max:20'],
-            'screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:5120'],
         ]);
         $tracking->sendBalance($order, $data, $request->file('screenshot'));
 

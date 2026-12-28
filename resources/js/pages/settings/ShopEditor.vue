@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import FormSection from '@/components/app/FormSection.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -45,10 +46,7 @@ function removePage() {
 
 const uploading = ref(false);
 const uploadError = ref(false);
-async function upload(event: Event, done: (url: string) => void) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
+async function upload([file]: File[], done: (url: string) => void) {
     uploading.value = true;
     uploadError.value = false;
     const body = new FormData();
@@ -65,7 +63,6 @@ async function upload(event: Event, done: (url: string) => void) {
         uploadError.value = true;
     } finally {
         uploading.value = false;
-        input.value = '';
     }
 }
 const save = () => form.put('/settings/shop-editor', { preserveScroll: true });
@@ -91,7 +88,7 @@ const field = 'w-full rounded-lg border bg-background p-2';
                 <label class="flex items-center gap-3 text-sm">{{ t('shop.builder.colour') }} <input v-model="form.color" type="color" class="h-10 w-16 rounded border" /></label>
                 <div class="flex flex-wrap items-center gap-3 text-sm">
                     <img v-if="form.logo" :src="form.logo" alt="" class="h-12 w-auto" />
-                    <label>{{ t('shop.builder.logo') }} <input type="file" accept="image/jpeg,image/png,image/webp" @change="upload($event, (url) => (form.logo = url))" /></label>
+                    <FileDrop instant compact accept="image/jpeg,image/png,image/webp" :max-mb="4" :label="t('shop.builder.logo')" @change="upload($event, (url) => (form.logo = url))" />
                     <Button v-if="form.logo" type="button" variant="outline" @click="form.logo = null">{{ t('shop.builder.removeLogo') }}</Button>
                 </div>
             </FormSection>
@@ -148,7 +145,7 @@ const field = 'w-full rounded-lg border bg-background p-2';
                         <template v-if="b.type === 'image'">
                             <div class="sm:col-span-2">
                                 <img v-if="b.image" :src="b.image" alt="" class="mb-2 max-h-40 rounded-lg" />
-                                <label>{{ t('shop.builder.picture') }} <input type="file" accept="image/jpeg,image/png,image/webp" @change="upload($event, (url) => (b.image = url))" /></label>
+                                <FileDrop instant compact accept="image/jpeg,image/png,image/webp" :max-mb="4" :label="t('shop.builder.picture')" @change="upload($event, (url) => (b.image = url))" />
                             </div>
                             <label>{{ t('shop.builder.alt') }} <Input v-model="b.alt" maxlength="150" /></label>
                         </template>
@@ -162,7 +159,7 @@ const field = 'w-full rounded-lg border bg-background p-2';
                                 </div>
                                 <Button type="button" variant="outline" size="sm" class="text-destructive mt-2" @click="b.slides.splice(n, 1)">{{ t('shop.builder.remove') }}</Button>
                             </div>
-                            <label v-if="b.slides.length < 8" class="sm:col-span-2">{{ t('shop.builder.addSlide') }} <input type="file" accept="image/jpeg,image/png,image/webp" @change="upload($event, (url) => b.slides.push({ image: url, link: '', alt: '' }))" /></label>
+                            <FileDrop instant compact v-if="b.slides.length < 8" class="sm:col-span-2" accept="image/jpeg,image/png,image/webp" :max-mb="4" :label="t('shop.builder.addSlide')" @change="upload($event, (url) => b.slides.push({ image: url, link: '', alt: '' }))" />
                         </template>
                         <label v-if="types.length === 3" class="flex items-center gap-2 sm:col-span-2"><input v-model="b.below" type="checkbox" /> {{ t('shop.builder.below') }}</label>
                     </div>

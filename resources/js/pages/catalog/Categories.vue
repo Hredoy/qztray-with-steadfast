@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { computed, h, ref } from 'vue';
@@ -11,14 +12,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/AppLayout.vue';
 
-interface Row { id: number; name: string; parent_id: number | null; products_count: number; children_count: number }
+interface Row { id: number; name: string; parent_id: number | null; image_url: string | null; products_count: number; children_count: number }
 
 const props = defineProps<{ rows: Row[] }>();
 const { t } = useI18n();
 const editing = ref<number | null>(null);
 const toDelete = ref<Row | null>(null);
 const confirmOpen = ref(false);
-const form = useForm({ name: '', parent_id: '' as number | '' });
+const form = useForm({ name: '', parent_id: '' as number | '', image: null as File | null, remove_image: false });
+const current = ref<string | null>(null);
+const fileKey = ref(0);
+const pick = (files: File[]) => (form.image = files[0] ?? null);
 
 // Depth-first flatten so children render under their parent with an indent.
 const tree = computed(() => {
@@ -33,16 +37,22 @@ function edit(r: Row) {
     editing.value = r.id;
     form.name = r.name;
     form.parent_id = r.parent_id ?? '';
+    form.image = null;
+    form.remove_image = false;
+    current.value = r.image_url;
+    fileKey.value++;
 }
 function reset() {
     editing.value = null;
     form.reset();
+    current.value = null;
+    fileKey.value++;
     form.clearErrors();
 }
 function submit() {
     const opts = { preserveScroll: true, onSuccess: reset };
-    form.transform((d) => ({ ...d, parent_id: d.parent_id === '' ? null : d.parent_id }));
-    if (editing.value) form.put(route('categories.update', editing.value), opts);
+    form.transform((d) => ({ ...d, parent_id: d.parent_id === '' ? null : d.parent_id, ...(editing.value ? { _method: 'put' } : {}) }));
+    if (editing.value) form.post(route('categories.update', editing.value), opts);
     else form.post(route('categories.store'), opts);
 }
 function remove() {
@@ -51,7 +61,7 @@ function remove() {
 }
 
 const columns = computed<ColumnDef<Row & { depth: number }>[]>(() => [
-    { accessorKey: 'name', header: t('catalog.name'), cell: ({ row }) => h('span', { style: { paddingInlineStart: `${row.original.depth * 1.25}rem` } }, row.original.name) },
+    { accessorKey: 'name', header: t('catalog.name'), cell: ({ row }) => h('span', { class: 'flex items-center gap-2', style: { paddingInlineStart: `${row.original.depth * 1.25}rem` } }, [row.original.image_url ? h('img', { src: row.original.image_url, alt: '', class: 'size-8 rounded object-cover' }) : null, row.original.name]) },
     { accessorKey: 'products_count', header: t('catalog.categories.products') },
     { accessorKey: 'children_count', header: t('catalog.categories.children') },
     {
@@ -83,6 +93,15 @@ const columns = computed<ColumnDef<Row & { depth: number }>[]>(() => [
                             <option v-for="c in tree.filter((x) => x.id !== editing)" :key="c.id" :value="c.id">{{ '— '.repeat(c.depth) + c.name }}</option>
                         </select>
                         <p v-if="form.errors.parent_id" class="text-destructive mt-1 text-sm">{{ form.errors.parent_id }}</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 sm:col-span-2">
+                        <img v-if="current && !form.remove_image" :src="current" alt="" class="size-16 rounded-md border object-cover" />
+                        <FileDrop :key="fileKey" class="w-full" accept="image/jpeg,image/png,image/webp" :max-mb="4" :label="t('catalog.image')" @change="pick" />
+                        <label v-if="current" class="flex min-h-11 items-center gap-2 text-sm sm:min-h-9">
+                            <input v-model="form.remove_image" type="checkbox" class="size-4" />
+                            {{ t('catalog.removeImage') }}
+                        </label>
+                        <p v-if="form.errors.image" class="text-destructive w-full text-sm">{{ form.errors.image }}</p>
                     </div>
                     <div class="flex gap-2 sm:col-span-2">
                         <Button type="submit" :disabled="form.processing" class="h-11 sm:h-9">{{ t('common.actions.save') }}</Button>
