@@ -15,7 +15,7 @@ class ShopPages
 
     public static function defaults(): array
     {
-        $slide = fn (int $n) => ['image' => "/banners/banner-$n.svg", 'link' => '/?page=1', 'alt' => 'KawaiiCart'];
+        $slide = fn (int $n) => ['image' => "/banners/vamiro-campaign-$n.png", 'link' => '/', 'alt' => 'KawaiiCart campaign banner'];
 
         return [
             'color' => '#c2246b',
@@ -51,6 +51,21 @@ class ShopPages
     {
         return collect($blocks)->reject(fn ($b) => $b['hidden'] ?? false)->map(function ($b) use ($catalog) {
             $limit = (int) ($b['limit'] ?? 12);
+
+            if ($b['type'] === 'banner' && ! empty($b['slides'])) {
+                $titles = ['Little finds. Big smiles.', 'A little beauty, every day.', 'Cute finds for happy days.'];
+                $titlesBn = ['ছোট্ট পছন্দ, বড় হাসি।', 'প্রতিদিনের সৌন্দর্য।', 'আনন্দের ছোট্ট খোঁজ।'];
+                $b['slides'] = array_values(array_map(function ($slide, $index) use ($titles, $titlesBn) {
+                    // Only the old placeholder art is swapped; pictures the owner uploaded stay.
+                    if (str_starts_with((string) ($slide['image'] ?? ''), '/banners/banner-')) {
+                        $slide['image'] = '/banners/vamiro-campaign-'.(($index % 3) + 1).'.png';
+                    }
+                    $slide['title'] = $slide['title'] ?? $titles[$index % 3];
+                    $slide['title_bn'] = $slide['title_bn'] ?? $titlesBn[$index % 3];
+
+                    return $slide;
+                }, $b['slides'], array_keys($b['slides'])));
+            }
 
             return $b + match ($b['type']) {
                 'products' => ['products' => $catalog->latest($b['category'] ?? null, $limit)],

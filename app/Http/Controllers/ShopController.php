@@ -38,11 +38,21 @@ class ShopController extends Controller
         abort_if($product === null, 404);
 
         // Facebook and Messenger read these from the HTML; they do not run the page's JavaScript.
-        return Inertia::render('shop/Product', ['product' => $product, 'favourite' => (bool) \Illuminate\Support\Facades\Auth::guard('customer')->user()?->favourites()->whereKey($id)->exists()])->withViewData(['og' => [
+        return Inertia::render('shop/Product', ['product' => $product])->withViewData(['og' => [
             'title' => $product['name'],
             'description' => \Illuminate\Support\Str::limit((string) $product['description'], 160),
             'image' => ($product['images'][0] ?? null) ? url($product['images'][0]) : null,
         ]]);
+    }
+
+    /** The same public fields as the product page, for the quick view window. */
+    public function quick(int $id, ShopCatalog $catalog)
+    {
+        abort_unless(Feature::on('storefront'), 404);
+        $product = $catalog->find($id);
+        abort_if($product === null, 404);
+
+        return response()->json($product);
     }
 
     public function page(string $slug, ShopCatalog $catalog): Response

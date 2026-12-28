@@ -93,7 +93,6 @@ class CustomerAccountTest extends TestCase
     {
         $this->post("/account/favourites/{$this->v->product_id}")->assertRedirect(route('shop.account.login'));
         $this->register();
-        $this->post("/account/favourites/{$this->v->product_id}");
         $this->get('/account/favourites')->assertInertia(fn ($p) => $p->has('favourites', 1));
         $this->post("/account/favourites/{$this->v->product_id}");
         $this->get('/account/favourites')->assertInertia(fn ($p) => $p->has('favourites', 0));

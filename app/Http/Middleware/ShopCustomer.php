@@ -15,6 +15,14 @@ class ShopCustomer
     {
         abort_unless(Feature::on('storefront'), 404);
 
-        return Auth::guard('customer')->check() ? $next($request) : redirect()->route('shop.account.login');
+        if (Auth::guard('customer')->check()) {
+            return $next($request);
+        }
+        // Remembered so the item is saved as soon as they sign in.
+        if ($request->routeIs('shop.account.favourite')) {
+            $request->session()->put('wish', (int) $request->route('id'));
+        }
+
+        return redirect()->route('shop.account.login');
     }
 }

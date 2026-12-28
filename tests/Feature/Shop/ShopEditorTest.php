@@ -29,7 +29,7 @@ class ShopEditorTest extends TestCase
         $category = Category::create(['name' => 'Lips']);
         Product::create(['name' => 'Tint', 'show_online' => true, 'category_id' => $category->id])->variants()->create(['sale_price' => 100, 'stock' => 1]);
 
-        $this->get('/')->assertInertia(fn ($p) => $p->where('blocks.0.type', 'banner')->where('blocks.0.slides.0.image', '/banners/banner-1.svg')
+        $this->get('/')->assertInertia(fn ($p) => $p->where('blocks.0.type', 'banner')->where('blocks.0.slides.0.image', '/banners/vamiro-campaign-1.png')
             ->where('blocks.2.rows.0.products.0.name', 'Tint')->where('shop.color', '#c2246b'));
         $this->get("/?category={$category->id}")->assertInertia(fn ($p) => $p->where('blocks', [])->has('products.data', 1));
     }

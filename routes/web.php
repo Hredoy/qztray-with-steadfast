@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('throttle:120,1,shop')->group(function () {
     Route::get('/', [\App\Http\Controllers\ShopController::class, 'home'])->name('home');
     Route::get('shop/p/{id}', [\App\Http\Controllers\ShopController::class, 'product'])->whereNumber('id')->name('shop.product');
+    Route::get('shop/p/{id}/quick', [\App\Http\Controllers\ShopController::class, 'quick'])->whereNumber('id')->middleware('throttle:120,1,quick-view')->name('shop.quick');
     Route::post('shop/locale', [LocaleController::class, 'update'])->name('shop.locale');
     Route::get('checkout', [\App\Http\Controllers\CheckoutController::class, 'show'])->name('shop.checkout');
     Route::post('checkout/quote', [\App\Http\Controllers\CheckoutController::class, 'quote'])->name('shop.checkout.quote');
@@ -160,6 +161,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('products/import/apply', [ProductImportController::class, 'apply'])->name('products.import.apply');
     Route::controller(\App\Http\Controllers\ProductMediaController::class)->prefix('products/{product}')->group(function () {
         Route::post('images', 'store')->name('products.images.store');
+        Route::put('images/{image}', 'assign')->name('products.images.assign');
         Route::delete('images/{image}', 'destroy')->name('products.images.destroy');
         Route::post('images/{image}/original', 'original')->name('products.images.original');
         Route::post('images/{image}/clean', 'clean')->middleware('throttle:30,1,clean')->name('products.images.clean');

@@ -91,6 +91,7 @@ function addMedia(files: File[], kind: 'images' | 'video') {
     const data = kind === 'video' ? { video: files[0] } : { images: files, product_variant_id: uploadVariant.value || null };
     router.post(route(`products.${kind}.store`, p.id), data as never, { ...visit, forceFormData: true });
 }
+const assignImage = (id: number, e: Event) => router.put(route('products.images.assign', [p.id, id]), { product_variant_id: (e.target as HTMLSelectElement).value || null }, visit);
 const removeImage = (id: number) => router.delete(route('products.images.destroy', [p.id, id]), visit);
 const imageAction = (action: 'original' | 'clean', id: number) => router.post(route(`products.images.${action}`, [p.id, id]), {}, visit);
 const removeVideo = () => router.delete(route('products.video.destroy', p.id), visit);
@@ -324,7 +325,10 @@ const err = (k: string) => errors.value[k];
                 <div class="flex flex-wrap gap-3">
                     <figure v-for="im in media?.photos" :key="im.id" class="w-36 text-xs">
                         <img :src="im.url" alt="" class="h-36 w-36 rounded-lg border bg-white object-contain" />
-                        <figcaption>{{ rows.find((r) => r.id === im.product_variant_id)?.label ?? t('products.gallery.allVariants') }}</figcaption>
+                        <select :value="im.product_variant_id ?? ''" class="border-input mt-1 min-h-9 w-full rounded-md border bg-transparent px-2" :aria-label="t('products.media.variant')" @change="assignImage(im.id, $event)">
+                            <option value="">{{ t('products.gallery.allVariants') }}</option>
+                            <option v-for="r in variantRows" :key="r.id" :value="r.id">{{ r.label }}</option>
+                        </select>
                         <p v-if="im.bg_status === 'pending'" role="status">{{ t('products.media.cleaning') }}</p>
                         <p v-if="im.bg_status === 'failed'" class="text-destructive">{{ t('products.media.failed') }}</p>
                         <div class="flex flex-wrap gap-2">

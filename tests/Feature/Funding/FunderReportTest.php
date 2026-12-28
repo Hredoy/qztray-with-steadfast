@@ -301,6 +301,9 @@ class FunderReportTest extends TestCase
         // 3 x 12 + 3 x 15 + 4 x 9
         $this->assertEquals(117.0, $this->row($a)['in_stock_cost']);
         $this->assertEquals(50.0, $this->row(Funder::owner())['in_stock_cost']);
+        // unsold value uses sale price (100): 10 units for A, 5 untagged for the owner
+        $this->assertEquals(1000.0, app(\App\Services\Funding\FunderReport::class)->unsoldValue($a));
+        $this->assertEquals(500.0, app(\App\Services\Funding\FunderReport::class)->unsoldValue(Funder::owner()));
     }
 
     public function test_products_breaks_a_funders_sales_down_by_product(): void

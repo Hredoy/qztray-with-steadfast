@@ -86,6 +86,8 @@ class HandleInertiaRequests extends Middleware
             'customer' => \Illuminate\Support\Facades\Auth::guard('customer')->user()?->name,
             'color' => $site['color'],
             'logo' => $site['logo'],
+            'categories' => app(ShopCatalog::class)->categories(),
+            'wishlist' => \Illuminate\Support\Facades\Auth::guard('customer')->user()?->favourites()->pluck('products.id')->all() ?? [],
             'pages' => array_map(fn ($p) => ['slug' => $p['slug'], 'title' => $p['title'], 'title_bn' => $p['title_bn'] ?? null], $site['pages']),
             'zone' => $zone ? ShopPages::render($site[$zone], app(ShopCatalog::class)) : [],
         ];

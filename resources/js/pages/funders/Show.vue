@@ -97,6 +97,7 @@ const props = defineProps<{
         running_invested?: number;
         running_stock_bought?: number;
     }[];
+    unsoldValue: number;
     ledger: {
         id: number;
         type: string;
@@ -870,11 +871,13 @@ const th =
                             <CardDescription
                                 >Every investment, stock purchase, sale and
                                 payout and expense in date order, with running
-                                totals.</CardDescription
+                                totals. "Will earn" is what has sold plus
+                                unsold stock at today's sale price
+                                (approximate).</CardDescription
                             >
                         </CardHeader>
                         <EmptyState
-                            v-if="!statement.length"
+                            v-if="!statement.length && !unsoldValue"
                             title="No activity yet"
                             :description="`No investments, purchases or sales for this ${who} yet. Record money in from the payments tab to get started.`"
                         >
@@ -905,6 +908,9 @@ const th =
                                         </th>
                                         <th :class="[th, 'text-right']">
                                             Profit
+                                        </th>
+                                        <th :class="[th, 'text-right']">
+                                            Will earn (approx.)
                                         </th>
                                         <th
                                             :class="[
@@ -1007,6 +1013,15 @@ const th =
                                             }}
                                         </td>
                                         <td
+                                            class="px-3 py-2 text-right tabular-nums"
+                                        >
+                                            {{
+                                                r.kind === 'sale'
+                                                    ? money(r.amount)
+                                                    : '—'
+                                            }}
+                                        </td>
+                                        <td
                                             class="hidden px-3 py-2 text-right text-muted-foreground tabular-nums lg:table-cell"
                                         >
                                             {{
@@ -1027,6 +1042,21 @@ const th =
                                                     : '—'
                                             }}
                                         </td>
+                                    </tr>
+                                    <tr v-if="unsoldValue" class="border-t">
+                                        <td class="px-3 py-2" colspan="10">
+                                            Unsold stock in hand (at today's
+                                            sale price)
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right tabular-nums"
+                                        >
+                                            {{ money(unsoldValue) }}
+                                        </td>
+                                        <td
+                                            class="hidden lg:table-cell"
+                                            colspan="2"
+                                        ></td>
                                     </tr>
                                 </tbody>
                                 <tfoot
@@ -1060,6 +1090,16 @@ const th =
                                             class="px-3 py-2 text-right tabular-nums"
                                         >
                                             {{ money(stmtTotals.profit) }}
+                                        </td>
+                                        <td
+                                            class="px-3 py-2 text-right tabular-nums"
+                                        >
+                                            {{
+                                                money(
+                                                    stmtTotals.sold +
+                                                        unsoldValue,
+                                                )
+                                            }}
                                         </td>
                                         <td
                                             class="hidden lg:table-cell"

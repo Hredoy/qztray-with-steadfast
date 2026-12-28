@@ -218,6 +218,10 @@ class ShopAccountController extends Controller
         Auth::guard('customer')->login($account, $remember);
         $request->session()->regenerate();
         $request->session()->put('customer_stamp', $account->sessionStamp());
+        $wish = $request->session()->pull('wish');
+        if ($wish && app(ShopCatalog::class)->find($wish)) {
+            $account->favourites()->syncWithoutDetaching([$wish]);
+        }
     }
 
     private function account(): CustomerAccount

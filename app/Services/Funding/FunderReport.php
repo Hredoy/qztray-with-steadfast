@@ -294,14 +294,22 @@ class FunderReport
             ->values();
     }
 
-    /** @return Collection<int, float> on-hand (all warehouses) x (avg_cost ?? last_cost ?? cost_price), by product funder */
-    private function inStock(int $ownerId): Collection
+    /** Unsold on-hand stock of the funder's products at today's sale price (an estimate of what is still to be earned). */
+    public function unsoldValue(Funder $f): float
+    {
+        $ownerId = $f->is_owner ? $f->id : (int) Funder::where('is_owner', true)->value('id');
+
+        return round((float) ($this->inStock($ownerId, 'product_variants.sale_price')[$f->id] ?? 0), 2);
+    }
+
+    /** @return Collection<int, float> on-hand (all warehouses) x unit price (default: cost), by product funder */
+    private function inStock(int $ownerId, string $price = 'COALESCE(product_variants.avg_cost, product_variants.last_cost, product_variants.cost_price, 0)'): Collection
     {
         return DB::table('stock_levels')
             ->join('product_variants', 'product_variants.id', '=', 'stock_levels.product_variant_id')
             ->join('products', 'products.id', '=', 'product_variants.product_id')
             ->selectRaw('COALESCE(products.funder_id, ?) as fid, '
-                .'SUM(stock_levels.on_hand * COALESCE(product_variants.avg_cost, product_variants.last_cost, product_variants.cost_price, 0)) as total', [$ownerId])
+                ."SUM(stock_levels.on_hand * {$price}) as total", [$ownerId])
             ->groupBy('fid')->pluck('total', 'fid');
     }
 }

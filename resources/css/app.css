@@ -173,31 +173,52 @@
 
 /* Public shop palette, scoped to the ShopLayout root. */
 .shop {
-    --background: #ffffff;
+    color-scheme: light;
+    --background: #fffaf8;
     --card: #ffffff;
     --card-foreground: var(--foreground);
-    --foreground: #3b1712;
-    --muted: #fdf1f7;
-    --muted-foreground: #7d5a57;
-    --border: #f5dbe7;
-    --input: #efcfdf;
+    --foreground: #351b1b;
+    --muted: #fff0f5;
+    --muted-foreground: #826a6b;
+    --border: #f0dce2;
+    --input: #ead4dc;
     --primary: var(--brand, #c2246b);
     --primary-foreground: #ffffff;
     --ring: var(--primary);
-    --radius: 0.5rem;
+    --radius: 0.9rem;
 }
 
 .dark .shop {
-    --background: #1a100f;
-    --card: #241615;
+    color-scheme: dark;
+    --background: #180d11;
+    --card: #25151b;
     --foreground: #fdeef3;
-    --muted: #32201f;
-    --muted-foreground: #caaaaa;
-    --border: #46302f;
-    --input: #46302f;
+    --muted: #33202a;
+    --muted-foreground: #cbaab5;
+    --border: #48303a;
+    --input: #48303a;
     --primary: color-mix(in srgb, var(--brand, #c2246b), white 45%);
-    --primary-foreground: #3b1712;
+    --primary-foreground: #2a0f18;
     --ring: var(--primary);
+}
+
+/* Native scroll-driven entrance: no script, and browsers without it simply show the content. */
+@media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+        .shop .reveal {
+            animation: shop-rise linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 45%;
+        }
+    }
+}
+
+@keyframes shop-rise {
+    from {
+        opacity: 0;
+        translate: 0 2.5rem;
+        scale: 0.95;
+    }
 }
 
 .shop :focus-visible {

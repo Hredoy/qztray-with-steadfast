@@ -49,13 +49,17 @@ class ShopCatalog
             return null;
         }
         $variants = $this->variants($p);
-        $gallery = ProductImage::where('product_id', $p->id)->orderBy('position')->pluck('path');
+        $photos = ProductImage::where('product_id', $p->id)->orderBy('position')->get(['path', 'product_variant_id']);
+        $paths = collect([$p->image_path])->concat($photos->pluck('path'))->filter()->unique()->values();
+        $owner = $photos->pluck('product_variant_id', 'path');
 
         return $this->card($p, $variants) + [
             'description' => $p->description,
             'video' => $p->video_path ? $this->url($p->video_path) : null,
             'arrival_note' => $p->arrival_note,
-            'images' => collect([$p->image_path])->concat($gallery)->filter()->unique()->map(fn ($path) => $this->url($path))->values()->all(),
+            'images' => $paths->map(fn ($path) => $this->url($path))->all(),
+            // Which variant each picture shows, so choosing one can bring its picture forward.
+            'gallery' => $paths->map(fn ($path) => ['url' => $this->url($path), 'variant_id' => $owner[$path] ?? null])->all(),
             'variants' => $variants->all(),
         ];
     }
@@ -164,6 +168,8 @@ class ShopCatalog
             'image' => $image ? $this->url($image) : null,
             'price' => (float) $variants->min('price'),
             'from' => $variants->pluck('price')->unique()->count() > 1,
+            // Set when there is nothing to choose, so a card can add it to the cart directly.
+            'variant_id' => $variants->count() === 1 ? $variants->first()['id'] : null,
             'state' => $variants->pluck('state')->sortByDesc(fn ($s) => self::STATE_RANK[$s])->first() ?? 'out',
         ];
     }

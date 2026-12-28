@@ -244,5 +244,33 @@
             "approved": "Accepted",
             "rejected": "Not accepted"
         }
+    },
+    "ui": {
+        "quickView": "Quick view",
+        "wishlist": "Wishlist",
+        "addWish": "Add to wishlist",
+        "removeWish": "Remove from wishlist",
+        "options": "Choose option",
+        "added": "Added to cart",
+        "close": "Close",
+        "description": "Product description",
+        "video": "Product video",
+        "play": "Play slides",
+        "pause": "Pause slides",
+        "theme": "Switch light or dark mode",
+        "home": "Home",
+        "account": "Account",
+        "cartTab": "Cart",
+        "details": "View full details",
+        "picked": "Picked with love",
+        "bannerText": "Discover lovely little things that make every day brighter.",
+        "explore": "Explore the collection",
+        "tagline": "A little joy, picked just for you.",
+        "footerText": "Small finds, happy moments. Browse our latest picks and find something that makes your day.",
+        "footerTrust": "Secure checkout · Friendly local delivery",
+        "shopHeading": "Shop",
+        "helpHeading": "Help & information",
+        "allProducts": "All products",
+        "rights": "All rights reserved."
     }
 }

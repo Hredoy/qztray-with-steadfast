@@ -118,7 +118,7 @@
     "costNone": "No cost changes yet",
     "openingStock": "Opening stock (optional)",
     "openingStockHint": "Recorded as a manual stock adjustment. Enter the cost later when you create a purchase.",
-    "media": {
+    "media": { "variant": "Variant shown in this photo",
         "hint": "Photos get a clean white background automatically. Up to 8 photos and one MP4 video (50 MB).",
         "photos": "Add photos",
         "video": "Add a video (MP4)",

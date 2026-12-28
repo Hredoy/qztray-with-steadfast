@@ -37,6 +37,15 @@ class ProductMediaController extends Controller
         return $this->mediaResponse($request, $product);
     }
 
+    /** Which variant a photo shows; empty means all of them. */
+    public function assign(Request $request, Product $product, ProductImage $image)
+    {
+        $data = $request->validate(['product_variant_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('product_variants', 'id')->where('product_id', $product->id)]]);
+        $this->own($product, $image)->update(['product_variant_id' => $data['product_variant_id'] ?? null]);
+
+        return $this->mediaResponse($request, $product);
+    }
+
     public function original(Request $request, Product $product, ProductImage $image)
     {
         $this->media->useOriginal($this->own($product, $image));
