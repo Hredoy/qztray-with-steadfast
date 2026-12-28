@@ -58,7 +58,7 @@ class CategoriesCollectionsTest extends TestCase
 
     public function test_category_tree_cycle_and_delete_guards(): void
     {
-        $u = User::factory()->create();
+        $u = $this->superAdmin();
         $a = Category::create(['name' => 'A']);
         $b = Category::create(['name' => 'B', 'parent_id' => $a->id]);
 

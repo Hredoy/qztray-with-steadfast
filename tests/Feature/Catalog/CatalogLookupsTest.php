@@ -26,7 +26,7 @@ class CatalogLookupsTest extends TestCase
 
     public function test_brand_crud(): void
     {
-        $u = User::factory()->create();
+        $u = $this->superAdmin();
         $this->actingAs($u)->get('/brands')->assertInertia(fn (Assert $p) => $p->component('catalog/Lookups'));
         $this->actingAs($u)->post('/brands', ['name' => 'Acme'])->assertRedirect();
         $b = Brand::firstWhere('name', 'Acme');
@@ -39,7 +39,7 @@ class CatalogLookupsTest extends TestCase
 
     public function test_unit_and_tax_crud_validate(): void
     {
-        $u = User::factory()->create();
+        $u = $this->superAdmin();
         $this->actingAs($u)->post('/units', ['name' => 'kg'])->assertRedirect();
         $this->assertDatabaseHas('units', ['name' => 'kg']);
         $this->actingAs($u)->post('/taxes', ['name' => 'VAT', 'rate' => 150])->assertSessionHasErrors('rate');

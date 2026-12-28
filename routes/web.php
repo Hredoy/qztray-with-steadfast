@@ -159,7 +159,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('products/export', [ProductImportController::class, 'export'])->name('products.export');
     Route::post('products/import/preview', [ProductImportController::class, 'preview'])->name('products.import.preview');
     Route::post('products/import/apply', [ProductImportController::class, 'apply'])->name('products.import.apply');
-    Route::controller(\App\Http\Controllers\ProductMediaController::class)->prefix('products/{product}')->group(function () {
+    Route::controller(\App\Http\Controllers\ProductMediaController::class)->prefix('products/{product}')->middleware('can:catalog.manage')->group(function () {
         Route::post('images', 'store')->name('products.images.store');
         Route::put('images/{image}', 'assign')->name('products.images.assign');
         Route::delete('images/{image}', 'destroy')->name('products.images.destroy');
@@ -185,16 +185,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('prices/export', [\App\Http\Controllers\PriceController::class, 'export'])->name('prices.export');
     Route::post('prices/import/preview', [\App\Http\Controllers\PriceController::class, 'importPreview'])->name('prices.import.preview');
     Route::post('prices/import/apply', [\App\Http\Controllers\PriceController::class, 'importApply'])->name('prices.import.apply');
-    Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy'])->middlewareFor(['store', 'update', 'destroy'], 'can:catalog.manage');
     Route::post('collections/preview', [\App\Http\Controllers\CollectionController::class, 'preview'])->name('collections.preview');
     Route::post('promotions/{promotion}/toggle', [\App\Http\Controllers\PromotionController::class, 'toggle'])->name('promotions.toggle');
     Route::resource('promotions', \App\Http\Controllers\PromotionController::class);
     Route::resource('collections', \App\Http\Controllers\CollectionController::class)->only(['index', 'store', 'update', 'destroy']);
     foreach (['brands', 'units', 'taxes'] as $kind) {
         Route::get($kind, [LookupController::class, 'index'])->defaults('kind', $kind)->name("$kind.index");
-        Route::post($kind, [LookupController::class, 'store'])->defaults('kind', $kind)->name("$kind.store");
-        Route::put("$kind/{id}", [LookupController::class, 'update'])->defaults('kind', $kind)->name("$kind.update");
-        Route::delete("$kind/{id}", [LookupController::class, 'destroy'])->defaults('kind', $kind)->name("$kind.destroy");
+        Route::post($kind, [LookupController::class, 'store'])->defaults('kind', $kind)->name("$kind.store")->middleware('can:catalog.manage');
+        Route::put("$kind/{id}", [LookupController::class, 'update'])->defaults('kind', $kind)->name("$kind.update")->middleware('can:catalog.manage');
+        Route::delete("$kind/{id}", [LookupController::class, 'destroy'])->defaults('kind', $kind)->name("$kind.destroy")->middleware('can:catalog.manage');
     }
     Route::middleware('can:settings.manage')->group(function () {
         Route::get('settings/tax', [TaxSettingsController::class, 'edit'])->name('settings.tax');

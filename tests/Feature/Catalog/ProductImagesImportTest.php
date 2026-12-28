@@ -35,7 +35,7 @@ class ProductImagesImportTest extends TestCase
     public function test_multi_image_upload_with_variant_mapping_and_validation(): void
     {
         Storage::fake('public');
-        $u = User::factory()->create();
+        $u = $this->superAdmin();
         $v = ProductVariant::factory()->create();
         $p = $v->product;
 

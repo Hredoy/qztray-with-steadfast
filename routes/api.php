@@ -93,8 +93,8 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
             Route::put('/', 'update');
             Route::post('image', 'upload');
         });
-        Route::controller(\App\Http\Controllers\ProductMediaController::class)->prefix('products/{product}')->group(function () {
-            Route::get('media', 'show');
+        Route::controller(\App\Http\Controllers\ProductMediaController::class)->prefix('products/{product}')->middleware('can:catalog.manage')->group(function () {
+            Route::get('media', 'show')->withoutMiddleware('can:catalog.manage');
             Route::post('images', 'store');
             Route::delete('images/{image}', 'destroy');
             Route::post('images/{image}/original', 'original');

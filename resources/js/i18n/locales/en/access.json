@@ -54,6 +54,7 @@
         "roles_manage": "Manage users, roles, departments and permissions",
         "finance_manage": "Cash accounts, expenses, opening balances, receivables and reminders",
         "inventory_manage": "Count stock and apply stock-count adjustments",
+        "catalog_manage": "Add, change and delete categories, brands, units, taxes and product photos or video",
         "web_orders_manage": "Verify, approve and reject online store orders"
     }
 }
