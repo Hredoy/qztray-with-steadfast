@@ -144,6 +144,11 @@ class ProductController extends Controller
 
     public function store(Request $request, ProductVariantSync $sync)
     {
+        // Creating a product stays open to staff; attaching its photos or video is a catalogue change.
+        if ($request->hasFile('images') || $request->hasFile('video')) {
+            Gate::authorize('catalog.manage');
+        }
+
         $data = $this->validateProduct($request);
 
         if (! $request->boolean('force_create')) {
