@@ -19,18 +19,19 @@ class WebOrderController extends Controller
     {
         $status = in_array($request->query('status'), self::STATUSES, true) ? $request->query('status') : 'pending';
 
-        return Inertia::render('web-orders/Index', [
-            'status' => $status,
-            'statuses' => self::STATUSES,
-            'orders' => WebOrder::query()
-                ->when($status === 'balance', fn ($q) => $q->balanceWaiting(), fn ($q) => $q->where('status', $status))
-                ->latest('id')->paginate(25, ['id', 'number', 'type', 'name', 'phone', 'total', 'payment_method', 'status', 'created_at'])->withQueryString(),
-        ]);
+        $orders = WebOrder::query()
+            ->when($status === 'balance', fn ($q) => $q->balanceWaiting(), fn ($q) => $q->where('status', $status))
+            ->latest('id')->paginate(25, ['id', 'number', 'type', 'name', 'phone', 'total', 'payment_method', 'status', 'created_at'])->withQueryString();
+
+        return $request->is('api/*')
+            ? response()->json($orders)
+            : Inertia::render('web-orders/Index', ['status' => $status, 'statuses' => self::STATUSES, 'orders' => $orders]);
     }
 
-    public function show(WebOrder $webOrder)
+    public function show(Request $request, WebOrder $webOrder)
     {
-        return Inertia::render('web-orders/Show', [
+        $api = $request->is('api/*');
+        $data = [
             'order' => [
                 ...$webOrder->only(['id', 'number', 'type', 'status', 'name', 'phone', 'address', 'thana', 'district', 'payment_method', 'invoice_id', 'reject_reason', 'created_at']),
                 'subtotal' => (float) $webOrder->subtotal,
@@ -42,7 +43,7 @@ class WebOrderController extends Controller
                 'hold_expired' => $webOrder->status === 'pending' && ! $webOrder->isHolding(),
                 'items' => $webOrder->items->map->only(['name', 'qty', 'unit_price', 'line_total']),
                 'proofs' => $webOrder->proofs->map(fn (WebPaymentProof $p) => [
-                    'url' => route('web-orders.proof', [$webOrder, $p], false),
+                    'url' => $api ? "/api/mobile/web-orders/{$webOrder->id}/proofs/{$p->id}" : route('web-orders.proof', [$webOrder, $p], false),
                     'id' => $p->id,
                     'status' => $p->status,
                     'method' => $p->method,
@@ -58,7 +59,9 @@ class WebOrderController extends Controller
                 'booked' => (bool) ($webOrder->invoice->stead_fast_id || $webOrder->invoice->pathao_consignment_id || $webOrder->invoice->carrybee_consignment_id || $webOrder->invoice->shipments()->exists()),
             ] : null,
             'cashAccounts' => CashAccount::orderBy('name')->get(['id', 'name']),
-        ]);
+        ];
+
+        return $api ? response()->json($data) : Inertia::render('web-orders/Show', $data);
     }
 
     public function proof(WebOrder $webOrder, WebPaymentProof $proof)
@@ -76,7 +79,9 @@ class WebOrderController extends Controller
         ]);
         $invoice = $approval->approve($webOrder, (float) ($data['amount'] ?? 0), $data['cash_account_id'] ?? null);
 
-        return redirect()->route('invoices.show', $invoice->id)->with('success', "{$webOrder->number} approved.");
+        return $request->is('api/*')
+            ? response()->json(['invoice_id' => $invoice->id])
+            : redirect()->route('invoices.show', $invoice->id)->with('success', "{$webOrder->number} approved.");
     }
 
     public function reject(Request $request, WebOrder $webOrder, WebOrderApproval $approval)
@@ -84,7 +89,7 @@ class WebOrderController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']]);
         $approval->reject($webOrder, $data['reason']);
 
-        return back()->with('success', "{$webOrder->number} rejected.");
+        return $this->respond($request, "{$webOrder->number} rejected.");
     }
 
     public function approveBalance(Request $request, WebOrder $webOrder, WebPaymentProof $proof, WebOrderApproval $approval)
@@ -92,7 +97,7 @@ class WebOrderController extends Controller
         $data = $request->validate(['amount' => ['required', 'numeric', 'gt:0'], 'cash_account_id' => ['required', 'exists:cash_accounts,id']]);
         $approval->approveBalance($webOrder, $proof, (float) $data['amount'], (int) $data['cash_account_id']);
 
-        return back()->with('success', "{$webOrder->number} payment recorded.");
+        return $this->respond($request, "{$webOrder->number} payment recorded.");
     }
 
     public function rejectBalance(Request $request, WebOrder $webOrder, WebPaymentProof $proof, WebOrderApproval $approval)
@@ -100,7 +105,12 @@ class WebOrderController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:255']]);
         $approval->rejectBalance($webOrder, $proof, $data['reason']);
 
-        return back()->with('success', "{$webOrder->number} payment rejected.");
+        return $this->respond($request, "{$webOrder->number} payment rejected.");
+    }
+
+    private function respond(Request $request, string $message)
+    {
+        return $request->is('api/*') ? response()->json(['message' => $message]) : back()->with('success', $message);
     }
 
     /** Where else this screenshot or transaction id has already been used. */

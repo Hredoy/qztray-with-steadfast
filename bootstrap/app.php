@@ -18,14 +18,17 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
         $middleware->alias([
             'mobile.auth' => \App\Http\Middleware\AuthenticateApiToken::class,
+            'shop.customer' => \App\Http\Middleware\ShopCustomer::class,
         ]);
 
         $middleware->web(append: [
             HandleAppearance::class,
             SetLocale::class,
+            \App\Http\Middleware\CheckShopCustomer::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

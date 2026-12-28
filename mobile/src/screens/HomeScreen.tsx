@@ -33,7 +33,10 @@ import { InboxModule } from './InboxModule'
 import { NewSaleModal } from './NewSaleModal'
 import { PaymentsModule } from './PaymentsModule'
 import { PreordersModule } from './PreordersModule'
+import { ProductEditor } from './ProductEditor'
 import { QuotationsModule } from './QuotationsModule'
+import { ShopModule } from './ShopModule'
+import { WebOrdersModule } from './WebOrdersModule'
 import type {
   Customer,
   Invoice,
@@ -54,7 +57,7 @@ function customerToOption(customer: Customer): SelectOption {
   }
 }
 
-type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'payments' | 'products' | 'imports' | 'inbox' | 'settings'
+type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'payments' | 'products' | 'imports' | 'inbox' | 'settings' | 'weborders' | 'shop'
 
 type MenuIconName = React.ComponentProps<typeof MaterialCommunityIcons>['name']
 
@@ -67,6 +70,8 @@ const menuItems: Array<{ key: TabKey; label: string; icon: MenuIconName; descrip
   { key: 'payments', label: 'Payments', icon: 'cash-multiple', description: 'Collect dues, advances, and fix entries.' },
   { key: 'preorders', label: 'Pre-orders', icon: 'package-variant-closed-plus', description: 'Deposits, goods on the way, and ready-to-ship orders.' },
   { key: 'products', label: 'Products', icon: 'package-variant-closed', description: 'Search catalog, variants, SKU, and stock.' },
+  { key: 'weborders', label: 'Web orders', icon: 'cart-check', description: 'Approve or reject online orders.' },
+  { key: 'shop', label: 'Shop', icon: 'storefront-outline', description: 'Arrange the online shop pages.' },
   { key: 'imports', label: 'Imports', icon: 'database-import-outline', description: 'Upload supplier PDFs and confirm stock.' },
   { key: 'settings', label: 'Settings', icon: 'cog-outline', description: 'Profile, appearance, password, and WhatsApp.' },
 ]
@@ -145,6 +150,8 @@ export function HomeScreen() {
         {tab === 'payments' && <PaymentsModule token={token} />}
         {tab === 'products' && <ProductsModule token={token} />}
         {tab === 'imports' && <ImportsModule token={token} />}
+        {tab === 'weborders' && <WebOrdersModule token={token} />}
+        {tab === 'shop' && <ShopModule token={token} />}
         {tab === 'settings' && <SettingsModule token={token} refreshUser={refreshUser} signOut={signOut} />}
       </View>
 
@@ -262,7 +269,7 @@ export function HomeScreen() {
               contentContainerStyle={styles.sideDrawerScrollContent}
               showsVerticalScrollIndicator={false}
             >
-              {menuItems.filter((item) => item.key !== 'inbox' || user?.inbox).map((item) => (
+              {menuItems.filter((item) => (item.key !== 'inbox' || user?.inbox) && (item.key !== 'weborders' || user?.web_orders) && (item.key !== 'shop' || user?.manage_shop)).map((item) => (
                 <Pressable
                   key={item.key}
                   style={[styles.sideItem, tab === item.key && styles.sideItemActive]}
@@ -1295,9 +1302,11 @@ function ProductsModule({ token }: { token: string }) {
   const [optName, setOptName] = useState('')
   const [vrows, setVrows] = useState<{ value: string; stock: string }[]>([])
 
+  const [editId, setEditId] = useState<number | null>(null)
+
   const addProduct = async () => {
     try {
-      await apiRequest('/products', { token, method: 'POST', body: vrows.length
+      const created = await apiRequest<{ data: Product }>('/products', { token, method: 'POST', body: vrows.length
           ? { name: np.name, sku: np.sku || null, sale_price: np.sale_price || null, option_name: optName || 'Variant', variants: vrows.filter((r) => r.value.trim()).map((r) => ({ value: r.value.trim(), opening_stock: r.stock || null })) }
           : { name: np.name, sku: np.sku || null, barcode: np.barcode || null, sale_price: np.sale_price || null, opening_stock: np.opening_stock || null } })
       toast.success('Product added', np.opening_stock ? `Opening stock ${np.opening_stock} recorded as an adjustment.` : np.name)
@@ -1306,6 +1315,8 @@ function ProductsModule({ token }: { token: string }) {
       setOptName('')
       setVrows([])
       load()
+      // Straight on to photos and video for the new product.
+      setEditId(created.data.id)
     } catch (error) {
       toast.error('Could not add product', error instanceof Error ? error.message : 'Try again.')
     }
@@ -1332,6 +1343,7 @@ function ProductsModule({ token }: { token: string }) {
 
   return (
     <Screen title="Products" subtitle="Search by SKU, inspect variants, and track stock." right={<Button label="Add" onPress={() => setAddVisible(true)} />}>
+      <ProductEditor token={token} productId={editId} onClose={(changed) => { setEditId(null); if (changed) load() }} />
       <AppModal visible={addVisible} title="Add Product" onClose={() => setAddVisible(false)}>
         <Input label="Name" value={np.name} onChangeText={(v) => setNp((o) => ({ ...o, name: v }))} />
         <Input scannable label="SKU (optional)" value={np.sku} onChangeText={(v) => setNp((o) => ({ ...o, sku: v }))} />
@@ -1377,6 +1389,7 @@ function ProductsModule({ token }: { token: string }) {
         items.map((item) => (
           <Card key={item.id}>
             <KeyValue label={item.name} value={`Stock ${item.total_stock}`} />
+            <Button label="Edit, photos & video" variant="secondary" onPress={() => setEditId(item.id)} />
             {item.variants.map((variant) => (
               <KeyValue
                 key={variant.id}

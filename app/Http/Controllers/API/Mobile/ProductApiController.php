@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\API\Mobile;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\Catalog\ProductMedia;
 use App\Support\MobileData;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 
 class ProductApiController extends Controller
 {
@@ -67,6 +71,46 @@ class ProductApiController extends Controller
         return response()->json(['message' => 'Product created.', 'data' => MobileData::product($product->load('variants'))], 201);
     }
 
+    /** Everything the app's edit screen needs. */
+    public function show(Request $request, Product $product)
+    {
+        return response()->json(['data' => $product->only(['id', 'name', 'description', 'category_id', 'status', 'arrival_note']) + [
+            'show_online' => (bool) $product->show_online,
+            'online_preorder' => (bool) $product->online_preorder,
+            'variants' => $product->variants()->sellable()->get()->map(fn (ProductVariant $v) => ['id' => $v->id, 'label' => $v->variant_name ?: $product->name, 'sale_price' => (float) $v->sale_price, 'stock' => (int) $v->stock])->values(),
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'can_edit_prices' => $request->user()->can('prices.edit'),
+        ] + ProductMedia::data($product)]);
+    }
+
+    public function update(Request $request, Product $product)
+    {
+        $d = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'category_id' => ['nullable', 'exists:categories,id'],
+            'status' => ['sometimes', 'in:active,inactive'],
+            'show_online' => ['sometimes', 'boolean'],
+            'online_preorder' => ['sometimes', 'boolean'],
+            'arrival_note' => ['nullable', 'string', 'max:120'],
+            'variants' => ['sometimes', 'array'],
+            'variants.*.id' => ['required', 'integer', Rule::exists('product_variants', 'id')->where('product_id', $product->id)],
+            'variants.*.sale_price' => ['required', 'numeric', 'min:0'],
+        ]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($request, $product, $d) {
+            foreach ($d['variants'] ?? [] as $row) {
+                $variant = $product->variants()->findOrFail($row['id']);
+                if (round((float) $row['sale_price'], 2) !== round((float) $variant->sale_price, 2)) {
+                    abort_unless($request->user()->can('prices.edit'), 403, 'You may not change prices.');
+                    $variant->update(['sale_price' => $row['sale_price']]);
+                }
+            }
+            $product->update(Arr::except($d, 'variants'));
+        });
+
+        return $this->show($request, $product->refresh());
+    }
+
     public function search(Request $request)
     {
         $q = trim($request->string('q')->toString());
@@ -83,7 +127,7 @@ class ProductApiController extends Controller
                     ->orWhereHas('product', fn ($product) => $product->where('name', 'like', "%{$q}%"))
                     ->orWhere('variant_name', 'like', "%{$q}%");
             })
-            ->orderByRaw("CASE WHEN sku = ? THEN 0 ELSE 1 END", [$q])
+            ->orderByRaw('CASE WHEN sku = ? THEN 0 ELSE 1 END', [$q])
             ->limit(12)
             ->get()
             ->map(fn ($variant) => [

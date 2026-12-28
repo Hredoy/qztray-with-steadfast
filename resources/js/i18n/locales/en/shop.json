@@ -113,7 +113,8 @@
             "pending": "Waiting",
             "approved": "Approved",
             "rejected": "Rejected",
-            "balance": "Balance payments"
+            "balance": "Balance payments",
+            "cancelled": "Cancelled"
         },
         "proof": "Payment screenshot",
         "trx": "Transaction ID",
@@ -131,7 +132,14 @@
         "approvePreorderConfirm": "Approve {number}? This creates the pre-order.",
         "balanceConfirm": "Record ৳{amount} on the invoice?",
         "booked": "A courier is already booked. Recording this does not change what the courier collects: correct it with the courier.",
-        "holdExpired": "The 24-hour hold ran out, so this order no longer holds stock or a coupon. Confirm with the customer before approving."
+        "holdExpired": "The 24-hour hold ran out, so this order no longer holds stock or a coupon. Confirm with the customer before approving.",
+        "accounts": "Customer logins",
+        "accountsHint": "Reset a forgotten password or switch a login off.",
+        "reset": "Reset password",
+        "resetConfirm": "Set a new password for {phone}?",
+        "disable": "Switch off",
+        "enable": "Switch on",
+        "search": "Search by name or phone"
     },
     "preorderNow": "Pre-order",
     "mixedCart": "Your cart has the other kind of item. Order pre-order and in-stock items separately.",
@@ -194,5 +202,47 @@
         "empty": "No sections yet.",
         "uploadFailed": "That picture could not be uploaded. Use JPG, PNG or WebP up to 4 MB.",
         "saved": "Saved."
+    },
+    "account": {
+        "signIn": "Sign in",
+        "mine": "My account",
+        "register": "Create account",
+        "phone": "Phone number",
+        "password": "Password",
+        "newPassword": "New password",
+        "currentPassword": "Current password",
+        "confirm": "Repeat the password",
+        "name": "Your name",
+        "remember": "Keep me signed in",
+        "haveAccount": "I already have an account",
+        "noAccount": "New here? Create an account",
+        "forgot": "Forgot your password? Contact the shop and we will reset it.",
+        "orders": "Orders",
+        "payments": "Payments",
+        "favourites": "Favourites",
+        "profile": "Profile",
+        "logout": "Sign out",
+        "noOrders": "No orders yet.",
+        "noPayments": "No payments yet.",
+        "noFavourites": "Nothing saved yet.",
+        "view": "View and track",
+        "cancel": "Cancel order",
+        "cancelConfirm": "Cancel order {number}?",
+        "claimTitle": "Missing an earlier order?",
+        "claimHelp": "Paste the link of an order you placed with this number to add it here.",
+        "claimLink": "Order link",
+        "claim": "Add this order",
+        "photo": "Profile photo",
+        "save": "Save",
+        "saved": "Saved to favourites",
+        "changePassword": "Change password",
+        "delivery": "Delivery address",
+        "prev": "Previous",
+        "next": "Next",
+        "sent": {
+            "pending": "Being checked",
+            "approved": "Accepted",
+            "rejected": "Not accepted"
+        }
     }
 }

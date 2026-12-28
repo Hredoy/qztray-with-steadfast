@@ -8,6 +8,7 @@ use App\Services\Shop\OrderTracking;
 use App\Support\Erp\CheckoutSettings;
 use App\Support\Feature;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -26,7 +27,10 @@ class CheckoutController extends Controller
     {
         $this->assertOpen();
 
-        return Inertia::render('shop/Checkout', ['methods' => CheckoutSettings::methods(), 'payment' => CheckoutSettings::get()]);
+        return Inertia::render('shop/Checkout', [
+            'methods' => CheckoutSettings::methods(), 'payment' => CheckoutSettings::get(),
+            'customer' => Auth::guard('customer')->user()?->only(['name', 'phone', 'address', 'thana', 'district', 'zone']),
+        ]);
     }
 
     public function quote(Request $request, Checkout $checkout)
@@ -58,7 +62,7 @@ class CheckoutController extends Controller
             'screenshot' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $token = $checkout->place($data, $request->file('screenshot'));
+        $token = $checkout->place($data + ['ip' => $request->ip(), 'account_id' => Auth::guard('customer')->id()], $request->file('screenshot'));
 
         return redirect()->route('shop.order', ['token' => $token, 'placed' => 1]);
     }

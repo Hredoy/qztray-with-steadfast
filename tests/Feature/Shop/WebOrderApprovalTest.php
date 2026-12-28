@@ -161,4 +161,28 @@ class WebOrderApprovalTest extends TestCase
             ->component('web-orders/Show')->where('order.proofs.0.duplicates', [$first->number]));
         $this->get(route('web-orders.index'))->assertInertia(fn ($p) => $p->component('web-orders/Index')->has('orders.data', 2)->where('webOrdersPending', 2));
     }
+
+    public function test_the_app_can_read_approve_and_reject_orders(): void
+    {
+        $o = $this->order();
+        $second = $this->order(['phone' => '01812345678', 'items' => [['variant_id' => $this->v->id, 'qty' => 1]]]);
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/mobile/web-orders')->assertUnauthorized();
+
+        $this->staff->apiTokens()->create(['name' => 't', 'token_hash' => hash('sha256', 'tok')]);
+        $app = $this->withToken('tok');
+        $app->getJson('/api/mobile/web-orders')->assertOk()->assertJsonCount(2, 'data');
+        $app->getJson("/api/mobile/web-orders/{$o->id}")->assertOk()->assertJsonPath('order.number', $o->number)->assertJsonPath('order.proofs.0.url', "/api/mobile/web-orders/{$o->id}/proofs/{$o->proofs()->first()->id}");
+        $app->get("/api/mobile/web-orders/{$o->id}/proofs/{$o->proofs()->first()->id}")->assertOk();
+        $app->postJson("/api/mobile/web-orders/{$o->id}/approve", ['amount' => 260, 'cash_account_id' => $this->box->id])->assertOk()->assertJsonStructure(['invoice_id']);
+        $app->postJson("/api/mobile/web-orders/{$second->id}/reject", ['reason' => 'No money'])->assertOk();
+        $this->assertSame(['approved', 'rejected'], [$o->fresh()->status, $second->fresh()->status]);
+    }
+
+    public function test_a_phone_left_unused_for_two_months_must_sign_in_again(): void
+    {
+        $this->staff->apiTokens()->create(['name' => 't', 'token_hash' => hash('sha256', 'tok')]);
+        $this->travel(61)->days();
+        $this->withToken('tok')->getJson('/api/mobile/web-orders')->assertUnauthorized();
+    }
 }

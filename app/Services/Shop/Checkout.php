@@ -25,6 +25,8 @@ class Checkout
 {
     private const MAX_OPEN_ORDERS = 3;
 
+    private const MAX_OPEN_ORDERS_PER_IP = 10;
+
     public function __construct(private ShopCatalog $catalog, private SaleCreator $sales) {}
 
     /** @param array<int, array{variant_id: int|string, qty: int|string}> $items */
@@ -100,17 +102,19 @@ class Checkout
         ];
     }
 
-    /** shortcut: compares phones in PHP; store the canonical number if waiting orders reach the thousands. */
-    private function assertOpenOrderLimit(string $phone): void
+    private function assertOpenOrderLimit(string $phone, ?string $ip): void
     {
-        $open = WebOrder::holding()->pluck('phone')->filter(fn ($p) => self::phoneKey($p) === self::phoneKey($phone))->count();
-        if ($open >= self::MAX_OPEN_ORDERS) {
+        if (WebOrder::holding()->where('phone_key', self::phoneKey($phone))->count() >= self::MAX_OPEN_ORDERS) {
             throw ValidationException::withMessages(['phone' => __('You already have :n orders waiting. Please wait until we check them.', ['n' => self::MAX_OPEN_ORDERS])]);
+        }
+        // Higher than the phone limit: mobile networks put many shoppers behind one address.
+        if ($ip && WebOrder::holding()->where('ip', $ip)->count() >= self::MAX_OPEN_ORDERS_PER_IP) {
+            throw ValidationException::withMessages(['phone' => __('Too many orders are waiting from your connection. Please try again later.')]);
         }
     }
 
     /** The last ten digits, so +880, 00880, 0 and no prefix are all one number. */
-    private static function phoneKey(string $phone): string
+    public static function phoneKey(string $phone): string
     {
         return substr(preg_replace('/\D/', '', $phone), -10);
     }
@@ -139,7 +143,7 @@ class Checkout
                 $ids->each(fn ($id) => StockLevel::lockFor($id, $warehouse));
                 // Likewise, two checkouts must not both take the last use of a limited coupon.
                 Promotion::whereNotNull('usage_limit')->orderBy('id')->lockForUpdate()->get();
-                $this->assertOpenOrderLimit($data['phone']);
+                $this->assertOpenOrderLimit($data['phone'], $data['ip'] ?? null);
                 $quote = $this->quote($data['items'], $data['zone'], $data['coupon'] ?? null);
 
                 if ($quote['type'] === 'preorder' && $data['payment_method'] === 'cod') {
@@ -154,6 +158,7 @@ class Checkout
                     'subtotal' => $quote['subtotal'], 'discount_total' => $quote['discount_total'], 'tax_total' => $quote['tax_total'],
                     'delivery_charge' => $quote['delivery_charge'], 'total' => $quote['total'], 'pricing' => $quote['pricing'],
                     'hold_expires_at' => now()->addHours(WebOrder::HOLD_HOURS),
+                    'phone_key' => self::phoneKey($data['phone']), 'ip' => $data['ip'] ?? null, 'account_id' => $data['account_id'] ?? null,
                 ]);
                 $order->update(['number' => sprintf('WEB-%06d', $order->id)]);
                 foreach ($quote['lines'] as $l) {

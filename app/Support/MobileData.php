@@ -22,6 +22,8 @@ class MobileData
             'email' => $user->email,
             'email_verified_at' => $user->email_verified_at?->toISOString(),
             'two_factor_enabled' => (bool) $user->two_factor_secret,
+            'web_orders' => $user->can('web_orders.manage') && \App\Support\Feature::on('storefront'),
+            'manage_shop' => $user->can('settings.manage') && \App\Support\Feature::on('storefront'),
             'inbox' => $user->can('inbox.use') && app(\App\Services\Inbox\Channels\ChannelRegistry::class)->connected() !== [],
         ];
     }
@@ -190,7 +192,9 @@ class MobileData
             'invoice_date' => $purchaseImport->invoice_date?->format('Y-m-d'),
             'total_amount' => (float) $purchaseImport->total_amount,
             // installed mobile builds still expect the legacy pending/confirmed vocabulary
-            'status' => match ($purchaseImport->status) { 'received' => 'confirmed', 'draft' => 'pending', default => $purchaseImport->status },
+            'status' => match ($purchaseImport->status) {
+                'received' => 'confirmed', 'draft' => 'pending', default => $purchaseImport->status
+            },
             'created_at' => $purchaseImport->created_at?->toISOString(),
         ];
 

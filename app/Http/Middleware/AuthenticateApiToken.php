@@ -23,7 +23,10 @@ class AuthenticateApiToken
             ->where('token_hash', hash('sha256', $plainTextToken))
             ->first();
 
-        if (! $apiToken || ($apiToken->expires_at && $apiToken->expires_at->isPast())) {
+        // A phone left unused this long has to sign in again.
+        $idle = $apiToken && ($apiToken->last_used_at ?? $apiToken->created_at)?->lt(now()->subDays(60));
+
+        if (! $apiToken || $idle || ($apiToken->expires_at && $apiToken->expires_at->isPast())) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 

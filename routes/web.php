@@ -35,7 +35,29 @@ Route::middleware('throttle:120,1,shop')->group(function () {
     Route::get('pages/{slug}', [\App\Http\Controllers\ShopController::class, 'page'])->name('shop.page');
     Route::get('policy/{page}', [\App\Http\Controllers\ShopController::class, 'policy'])->name('shop.policy');
     Route::get('sitemap.xml', [\App\Http\Controllers\ShopController::class, 'sitemap'])->name('shop.sitemap');
+
+    // Shoppers' accounts. Staff sign in at /login, which is a different system.
+    Route::controller(\App\Http\Controllers\ShopAccountController::class)->prefix('account')->group(function () {
+        Route::get('login', 'form')->name('shop.account.login');
+        Route::get('register', 'form')->name('shop.account.register');
+        Route::post('login', 'login')->middleware('throttle:20,1,account-login')->name('shop.account.signin');
+        Route::post('register', 'register')->middleware('throttle:5,10,account-register')->name('shop.account.signup');
+        Route::middleware('shop.customer')->group(function () {
+            Route::get('/', 'orders')->name('shop.account');
+            Route::get('payments', 'payments')->name('shop.account.payments');
+            Route::get('favourites', 'favourites')->name('shop.account.favourites');
+            Route::get('profile', 'profile')->name('shop.account.profile');
+            Route::post('profile', 'updateProfile')->name('shop.account.update');
+            Route::put('password', 'updatePassword')->middleware('throttle:6,1,account-password')->name('shop.account.password');
+            Route::post('claim', 'claim')->middleware('throttle:10,10,account-claim')->name('shop.account.claim');
+            Route::post('orders/{id}/cancel', 'cancel')->whereNumber('id')->name('shop.account.cancel');
+            Route::post('favourites/{id}', 'toggleFavourite')->whereNumber('id')->name('shop.account.favourite');
+            Route::post('logout', 'logout')->name('shop.account.logout');
+        });
+    });
 });
+
+Route::redirect('staff', '/login');
 
 // The old public wholesale page listed other customers' orders; the shop replaces it.
 Route::redirect('customer-dashboard', '/');
@@ -62,6 +84,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::middleware('can:web_orders.manage')->prefix('web-orders')->name('web-orders.')->group(function () {
         Route::get('/', [\App\Http\Controllers\WebOrderController::class, 'index'])->name('index');
+        Route::get('accounts', [\App\Http\Controllers\CustomerAccountController::class, 'index'])->name('accounts');
+        Route::post('accounts/{account}/reset', [\App\Http\Controllers\CustomerAccountController::class, 'reset'])->name('accounts.reset');
+        Route::post('accounts/{account}/toggle', [\App\Http\Controllers\CustomerAccountController::class, 'toggle'])->name('accounts.toggle');
         Route::get('{webOrder}', [\App\Http\Controllers\WebOrderController::class, 'show'])->name('show');
         Route::get('{webOrder}/proofs/{proof}', [\App\Http\Controllers\WebOrderController::class, 'proof'])->name('proof');
         Route::post('{webOrder}/approve', [\App\Http\Controllers\WebOrderController::class, 'approve'])->name('approve');

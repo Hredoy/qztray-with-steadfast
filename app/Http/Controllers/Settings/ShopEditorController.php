@@ -15,12 +15,11 @@ class ShopEditorController extends Controller
 {
     private const TYPES = ['banner', 'categories', 'category_rows', 'products', 'text', 'image'];
 
-    public function edit()
+    public function edit(Request $request)
     {
-        return Inertia::render('settings/ShopEditor', [
-            'site' => ShopPages::get(),
-            'categories' => Category::orderBy('name')->get(['id', 'name']),
-        ]);
+        $data = ['site' => ShopPages::get(), 'categories' => Category::orderBy('name')->get(['id', 'name'])];
+
+        return $request->is('api/*') ? response()->json($data) : Inertia::render('settings/ShopEditor', $data);
     }
 
     public function update(Request $request)
@@ -65,7 +64,7 @@ class ShopEditorController extends Controller
         }
         ShopPages::save($request->validate($rules));
 
-        return back();
+        return $request->is('api/*') ? response()->json(['message' => 'Saved.']) : back();
     }
 
     public function upload(Request $request)
