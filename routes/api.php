@@ -14,7 +14,8 @@ use App\Http\Controllers\API\PathaoWebhookController;
 use App\Http\Controllers\ProductLookupController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/fraud-check', [FraudCheckController::class, 'check']);
+// Public and unauthenticated, so it is rate limited against number harvesting.
+Route::post('/fraud-check', [FraudCheckController::class, 'check'])->middleware('throttle:10,1,fraud');
 
 // Public: no mobile.auth. Verified via Pathao's own webhook signature instead.
 Route::post('/webhooks/pathao', [PathaoWebhookController::class, 'handle'])->name('webhooks.pathao');
@@ -29,7 +30,7 @@ Route::get('/webhooks/meta', [\App\Http\Controllers\API\MetaWebhookController::c
 Route::post('/webhooks/meta', [\App\Http\Controllers\API\MetaWebhookController::class, 'handle'])->name('webhooks.meta');
 
 Route::prefix('mobile')->name('mobile.')->group(function () {
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:6,1,mobile-login');
 
     Route::middleware('mobile.auth')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
@@ -85,6 +86,13 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/products', [ProductApiController::class, 'store']);
         Route::get('/products/search', [ProductApiController::class, 'search']);
         Route::get('/products/lookup', ProductLookupController::class);
+        Route::get('/products/{product}', [ProductApiController::class, 'show'])->whereNumber('product');
+        Route::put('/products/{product}', [ProductApiController::class, 'update'])->whereNumber('product');
+        Route::controller(\App\Http\Controllers\Settings\ShopEditorController::class)->middleware('can:settings.manage')->prefix('shop-editor')->group(function () {
+            Route::get('/', 'edit');
+            Route::put('/', 'update');
+            Route::post('image', 'upload');
+        });
         Route::controller(\App\Http\Controllers\ProductMediaController::class)->prefix('products/{product}')->group(function () {
             Route::get('media', 'show');
             Route::post('images', 'store');
@@ -93,6 +101,16 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
             Route::post('images/{image}/clean', 'clean')->middleware('throttle:30,1,clean');
             Route::post('video', 'storeVideo');
             Route::delete('video', 'destroyVideo');
+        });
+
+        Route::controller(\App\Http\Controllers\WebOrderController::class)->middleware('can:web_orders.manage')->prefix('web-orders')->group(function () {
+            Route::get('/', 'index');
+            Route::get('{webOrder}', 'show');
+            Route::get('{webOrder}/proofs/{proof}', 'proof');
+            Route::post('{webOrder}/approve', 'approve');
+            Route::post('{webOrder}/reject', 'reject');
+            Route::post('{webOrder}/proofs/{proof}/approve', 'approveBalance');
+            Route::post('{webOrder}/proofs/{proof}/reject', 'rejectBalance');
         });
 
         Route::get('/purchase-imports', [PurchaseImportApiController::class, 'index']);

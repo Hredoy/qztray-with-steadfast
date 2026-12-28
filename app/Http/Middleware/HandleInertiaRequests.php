@@ -83,6 +83,7 @@ class HandleInertiaRequests extends Middleware
         $zone = ['shop.product' => 'product', 'shop.checkout' => 'checkout', 'shop.order' => 'order'][$request->route()?->getName()] ?? null;
 
         return [
+            'customer' => \Illuminate\Support\Facades\Auth::guard('customer')->user()?->name,
             'color' => $site['color'],
             'logo' => $site['logo'],
             'pages' => array_map(fn ($p) => ['slug' => $p['slug'], 'title' => $p['title'], 'title_bn' => $p['title_bn'] ?? null], $site['pages']),

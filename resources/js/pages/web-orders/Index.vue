@@ -21,6 +21,7 @@ const when = (v: string) => new Date(v).toLocaleString(locale.value);
     <Head :title="t('shop.webOrders.title')" />
     <AppLayout>
         <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
+            <Link href="/web-orders/accounts" class="self-start text-sm underline">{{ t('shop.webOrders.accounts') }}</Link>
             <PageHeader :title="t('shop.webOrders.title')" :description="t('shop.webOrders.description')" />
             <nav class="flex gap-2 text-sm">
                 <Link v-for="s in statuses" :key="s" :href="`/web-orders?status=${s}`" class="rounded-lg border px-3 py-2" :class="s === status && 'bg-primary text-primary-foreground'">

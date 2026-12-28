@@ -9,7 +9,9 @@ import { useI18n } from 'vue-i18n';
 type State = 'in_stock' | 'preorder' | 'out';
 
 const props = defineProps<{
+    favourite: boolean;
     product: {
+        id: number;
         name: string;
         description: string | null;
         arrival_note: string | null;
@@ -101,6 +103,9 @@ const buyable = computed(() => page.props.flags.storefront_checkout && selected.
                 </template>
                 <p v-if="mixed" class="text-sm text-destructive" :class="buyable ? 'hidden md:block' : ''" role="alert">{{ t('shop.mixedCart') }} <Link href="/checkout" class="underline">{{ t('shop.goToCheckout') }}</Link></p>
                 <p v-if="added" role="status"><Link href="/checkout" class="inline-flex min-h-11 items-center underline">{{ t('shop.goToCheckout') }}</Link></p>
+                <button type="button" class="min-h-11 w-full rounded-full border px-5 text-sm" :aria-pressed="favourite" @click="router.post(`/account/favourites/${product.id}`, {}, { preserveScroll: true })">
+                    <span aria-hidden="true">{{ favourite ? '♥' : '♡' }}</span> {{ t(favourite ? 'shop.account.saved' : 'shop.account.save') }}
+                </button>
                 <button type="button" class="min-h-11 w-full rounded-full border px-5 text-sm" @click="share">{{ t(copied ? 'shop.linkCopied' : 'shop.share') }}</button>
             </aside>
         </div>

@@ -15,5 +15,14 @@
     "You already have :n orders waiting. Please wait until we check them.": "আপনার :nটি অর্ডার অপেক্ষায় আছে। আমরা যাচাই করা পর্যন্ত অপেক্ষা করুন।",
     "The coupon :name has been used up. Contact the customer.": ":name কুপনটির ব্যবহার শেষ। ক্রেতার সঙ্গে যোগাযোগ করুন।",
     "Choose a darker colour, so white text on it can be read.": "আরও গাঢ় রং বাছুন, যাতে তার উপর সাদা লেখা পড়া যায়।",
-    "A product can have at most :max photos.": "একটি পণ্যে সর্বোচ্চ :max টি ছবি রাখা যায়।"
+    "A product can have at most :max photos.": "একটি পণ্যে সর্বোচ্চ :max টি ছবি রাখা যায়।",
+    "This number already has an account. Sign in, or ask the shop to reset the password.": "এই নম্বরে অ্যাকাউন্ট আছে। সাইন ইন করুন, বা দোকানকে পাসওয়ার্ড রিসেট করতে বলুন।",
+    "Too many attempts. Please wait and try again.": "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।",
+    "The number or password is not right.": "নম্বর বা পাসওয়ার্ড ঠিক নয়।",
+    "Saved.": "সংরক্ষিত।",
+    "This link does not match an order placed with your number.": "এই লিংক আপনার নম্বরের কোনো অর্ডারের সাথে মেলে না।",
+    "This order can no longer be cancelled. Contact the shop.": "এই অর্ডার আর বাতিল করা যাবে না। দোকানে যোগাযোগ করুন।",
+    "Too many orders are waiting from your connection. Please try again later.": "আপনার সংযোগ থেকে অনেক অর্ডার অপেক্ষায় আছে। পরে চেষ্টা করুন।",
+    "New password for :phone: :password": ":phone এর নতুন পাসওয়ার্ড: :password",
+    "This order is now in your account.": "অর্ডারটি এখন আপনার অ্যাকাউন্টে।"
 }

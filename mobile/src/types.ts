@@ -5,6 +5,8 @@ export type User = {
   email_verified_at?: string | null
   two_factor_enabled?: boolean
   inbox?: boolean
+  web_orders?: boolean
+  manage_shop?: boolean
 }
 
 export type Address = {

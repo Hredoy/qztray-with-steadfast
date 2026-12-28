@@ -38,7 +38,7 @@ class ShopController extends Controller
         abort_if($product === null, 404);
 
         // Facebook and Messenger read these from the HTML; they do not run the page's JavaScript.
-        return Inertia::render('shop/Product', ['product' => $product])->withViewData(['og' => [
+        return Inertia::render('shop/Product', ['product' => $product, 'favourite' => (bool) \Illuminate\Support\Facades\Auth::guard('customer')->user()?->favourites()->whereKey($id)->exists()])->withViewData(['og' => [
             'title' => $product['name'],
             'description' => \Illuminate\Support\Str::limit((string) $product['description'], 160),
             'image' => ($product['images'][0] ?? null) ? url($product['images'][0]) : null,

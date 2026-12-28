@@ -67,6 +67,12 @@ class ShopCatalog
             ->latest('id')->limit($limit)->get()->map(fn (Product $p) => $this->card($p, $this->variants($p)))->all();
     }
 
+    /** Cards for the ids a visitor may still open. @param int[] $ids */
+    public function cards(array $ids): array
+    {
+        return $this->visible()->whereKey($ids)->latest('id')->get()->map(fn (Product $p) => $this->card($p, $this->variants($p)))->all();
+    }
+
     /** @return int[] every product a visitor can open */
     public function ids(): array
     {

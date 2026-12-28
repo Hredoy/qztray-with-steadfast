@@ -6,7 +6,7 @@ import axios from 'axios';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-const props = defineProps<{
+const props = defineProps<{ customer?: Record<string, string | null> | null;
     methods: string[];
     payment: Record<string, any>;
 }>();
@@ -14,12 +14,12 @@ const props = defineProps<{
 const { t } = useI18n();
 const form = useForm({
     client_key: crypto.randomUUID(),
-    name: '',
-    phone: '',
-    address: '',
-    thana: '',
-    district: '',
-    zone: 'inside',
+    name: props.customer?.name ?? '',
+    phone: props.customer?.phone ?? '',
+    address: props.customer?.address ?? '',
+    thana: props.customer?.thana ?? '',
+    district: props.customer?.district ?? '',
+    zone: props.customer?.zone ?? 'inside',
     coupon: '',
     payment_method: props.methods[0] ?? '',
     trx_id: '',
