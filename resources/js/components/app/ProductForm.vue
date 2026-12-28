@@ -327,7 +327,7 @@ const err = (k: string) => errors.value[k];
                         <img :src="im.url" alt="" class="h-36 w-36 rounded-lg border bg-white object-contain" />
                         <select :value="im.product_variant_id ?? ''" class="border-input mt-1 min-h-9 w-full rounded-md border bg-transparent px-2" :aria-label="t('products.media.variant')" @change="assignImage(im.id, $event)">
                             <option value="">{{ t('products.gallery.allVariants') }}</option>
-                            <option v-for="r in variantRows" :key="r.id" :value="r.id">{{ r.label }}</option>
+                            <option v-for="r in rows" :key="r.id" :value="r.id">{{ r.label }}</option>
                         </select>
                         <p v-if="im.bg_status === 'pending'" role="status">{{ t('products.media.cleaning') }}</p>
                         <p v-if="im.bg_status === 'failed'" class="text-destructive">{{ t('products.media.failed') }}</p>
