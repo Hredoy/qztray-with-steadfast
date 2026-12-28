@@ -8,7 +8,7 @@ services:
       - path: .env
         required: false
     environment:
-      APP_ENV: local
+      APP_ENV: production
       APP_DEBUG: "false"
       APP_URL: https://vamiro.shop
       ASSET_URL: https://vamiro.shop
@@ -47,8 +47,9 @@ services:
       FEATURE_SETTINGS_ROLES: "true"
       FEATURE_INVENTORY_ENFORCE: "false"
       FEATURE_SALES_WHOLESALE_DEPRECATED: "true"
-      SESSION_DRIVER: database
-      CACHE_STORE: database
+      SESSION_DRIVER: redis
+      CACHE_STORE: redis
+      REDIS_HOST: redis
       QUEUE_CONNECTION: database
       DIRECT_PRINT_PRINTER: "Xprinter XP-T361U"
       LINUX_PRINT_COMMAND: lp
@@ -58,6 +59,15 @@ services:
     restart: unless-stopped
     ports:
       - "8084:80"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/up"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     volumes:
       - storage_data:/var/www/html/storage
 
@@ -69,8 +79,8 @@ services:
     env_file:
       - path: .env
         required: false
-    environment:
-      APP_ENV: local
+    environment: &worker_env
+      APP_ENV: production
       APP_DEBUG: "false"
       APP_URL: https://vamiro.shop
       ASSET_URL: https://vamiro.shop
@@ -107,8 +117,9 @@ services:
       FEATURE_SETTINGS_ROLES: "true"
       FEATURE_INVENTORY_ENFORCE: "false"
       FEATURE_SALES_WHOLESALE_DEPRECATED: "true"
-      SESSION_DRIVER: database
-      CACHE_STORE: database
+      SESSION_DRIVER: redis
+      CACHE_STORE: redis
+      REDIS_HOST: redis
       QUEUE_CONNECTION: database
       DIRECT_PRINT_PRINTER: "Xprinter XP-T361U"
       LINUX_PRINT_COMMAND: lp
@@ -125,6 +136,38 @@ services:
     volumes:
       - storage_data:/var/www/html/storage
 
+  # Not cron inside app: cron drops the container's settings and ran against an empty SQLite setup.
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: happy-app
+    container_name: happy-scheduler
+    env_file:
+      - path: .env
+        required: false
+    environment: *worker_env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - app
+    restart: unless-stopped
+    command: php artisan schedule:work
+    volumes:
+      - storage_data:/var/www/html/storage
+
+  redis:
+    image: redis:7-alpine
+    container_name: happy-redis
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+    volumes:
+      - redis_data:/data
+
   tunnel:
     image: cloudflare/cloudflared:latest
     container_name: happy-tunnel
@@ -138,3 +181,4 @@ services:
 
 volumes:
   storage_data:
+  redis_data:

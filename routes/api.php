@@ -29,7 +29,7 @@ Route::get('/webhooks/meta', [\App\Http\Controllers\API\MetaWebhookController::c
 Route::post('/webhooks/meta', [\App\Http\Controllers\API\MetaWebhookController::class, 'handle'])->name('webhooks.meta');
 
 Route::prefix('mobile')->name('mobile.')->group(function () {
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1,mobile-login');
 
     Route::middleware('mobile.auth')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);

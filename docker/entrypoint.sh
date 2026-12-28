@@ -19,8 +19,4 @@ until php artisan migrate --force; do
     sleep 3
 done
 
-if [ "$1" = "apache2-foreground" ]; then
-    cron
-fi
-
 exec "$@"
