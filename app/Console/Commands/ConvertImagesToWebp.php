@@ -63,11 +63,12 @@ class ConvertImagesToWebp extends Command
     private function retireOriginals(): int
     {
         $public = Storage::disk('public');
+        $used = $this->stored()->flip();
         $moved = 0;
-        foreach ($this->stored()->filter(fn ($p) => str_ends_with($p, '.webp')) as $path) {
-            foreach (['jpg', 'jpeg', 'png', 'JPG', 'JPEG', 'PNG'] as $extension) {
-                $old = substr($path, 0, -4).$extension;
-                if ($public->exists($old)) {
+        // Every file in the picture folders, not only those a row still leads to.
+        foreach (['products', 'categories', 'brands', 'avatars'] as $folder) {
+            foreach ($public->files($folder) as $old) {
+                if (preg_match('/\.(jpe?g|png)$/i', $old) && ! $used->has($old)) {
                     Storage::disk('local')->put("pre-webp/$old", $public->get($old));
                     $public->delete($old);
                     $moved++;

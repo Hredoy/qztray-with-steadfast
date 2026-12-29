@@ -6,6 +6,7 @@ use App\Support\Images;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class ImagesTest extends TestCase
@@ -52,12 +53,15 @@ class ImagesTest extends TestCase
         $brand = \App\Models\Brand::create(['name' => 'Acme']);
         $brand->forceFill(['image_path' => 'brands/old.png'])->save();
 
+        Storage::disk('public')->put('products/orphan.jpg', 'left behind');
+
         $this->artisan('images:webp')->assertSuccessful();
 
         $this->assertSame('brands/old.webp', $brand->fresh()->image_path);
         Storage::disk('public')->assertExists('brands/old.webp');
         Storage::disk('public')->assertMissing('brands/old.png');
-        Storage::disk('local')->assertExists('pre-webp/brands/old.png');
+        Storage::disk('local')->assertExists(['pre-webp/brands/old.png', 'pre-webp/products/orphan.jpg']);
+        Storage::disk('public')->assertMissing('products/orphan.jpg');
     }
 
     public function test_a_picture_claiming_a_huge_size_is_not_opened(): void
@@ -65,5 +69,7 @@ class ImagesTest extends TestCase
         $header = "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.pack('NN', 10000, 10000)."\x08\x02\0\0\0\0\0\0\0";
 
         $this->assertNull(Images::encode($header, 100, 100));
+        $this->expectException(ValidationException::class);
+        Images::store(UploadedFile::fake()->createWithContent('huge.png', $header), 'products');
     }
 }

@@ -16,6 +16,7 @@
     "The coupon :name has been used up. Contact the customer.": ":name কুপনটির ব্যবহার শেষ। ক্রেতার সঙ্গে যোগাযোগ করুন।",
     "Choose a darker colour, so white text on it can be read.": "আরও গাঢ় রং বাছুন, যাতে তার উপর সাদা লেখা পড়া যায়।",
     "A product can have at most :max photos.": "একটি পণ্যে সর্বোচ্চ :max টি ছবি রাখা যায়।",
+    "This picture is too large. Use one under 40 megapixels.": "ছবিটি অনেক বড়। ৪০ মেগাপিক্সেলের কম একটি ছবি দিন।",
     "This number already has an account. Sign in, or ask the shop to reset the password.": "এই নম্বরে অ্যাকাউন্ট আছে। সাইন ইন করুন, বা দোকানকে পাসওয়ার্ড রিসেট করতে বলুন।",
     "Too many attempts. Please wait and try again.": "অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।",
     "The number or password is not right.": "নম্বর বা পাসওয়ার্ড ঠিক নয়।",

@@ -30,7 +30,7 @@ class ProductMedia
         foreach ($files as $file) {
             $this->clean(ProductImage::create([
                 'product_id' => $product->id, 'product_variant_id' => $variantId,
-                'path' => Images::store($file, 'products'), 'position' => ++$position,
+                'path' => Images::store($file, 'products', field: 'images'), 'position' => ++$position,
             ]));
         }
     }

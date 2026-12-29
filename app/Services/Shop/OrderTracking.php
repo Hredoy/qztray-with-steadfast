@@ -65,7 +65,7 @@ class OrderTracking
                 throw ValidationException::withMessages(['screenshot' => __('A payment cannot be sent for this order now.')]);
             }
             $order->proofs()->create([
-                'path' => \App\Support\Images::store($screenshot, 'payment-proofs', 'local', 2000, 88), 'file_hash' => hash_file('sha256', $screenshot->getRealPath()),
+                'path' => \App\Support\Images::store($screenshot, 'payment-proofs', 'local', 2000, 88, 'screenshot'), 'file_hash' => hash_file('sha256', $screenshot->getRealPath()),
                 'method' => $data['payment_method'], 'trx_id' => $data['trx_id'] ?? null, 'sender' => $data['sender'] ?? null,
                 'claimed_amount' => $order->status === 'pending' ? ($order->pricing['deposit'] ?? $order->total) : $order->invoice->due_amount,
             ]);

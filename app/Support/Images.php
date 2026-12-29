@@ -5,6 +5,7 @@ namespace App\Support;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /** Every picture we keep is a compressed WebP, and pages are sent a copy made for the size they show it at. */
 class Images
@@ -12,9 +13,16 @@ class Images
     /** Widths that may be asked for; anything else is refused so the cache cannot be flooded. */
     public const WIDTHS = [64, 96, 128, 192, 256, 384, 512, 640, 768, 960, 1200, 1280, 1600, 1920, 2400];
 
+    private const MAX_PIXELS = 40_000_000;
+
     /** Stores an upload as WebP no wider or taller than $max. A file GD cannot read is kept as it came. */
-    public static function store(UploadedFile $file, string $dir, string $disk = 'public', int $max = 1600, int $quality = 82): string
+    public static function store(UploadedFile $file, string $dir, string $disk = 'public', int $max = 1600, int $quality = 82, string $field = 'image'): string
     {
+        // Keeping it as it came would keep its metadata too, such as where the photo was taken.
+        $size = @getimagesize($file->getRealPath());
+        if ($size && $size[0] * $size[1] > self::MAX_PIXELS) {
+            throw ValidationException::withMessages([$field => __('This picture is too large. Use one under 40 megapixels.')]);
+        }
         $webp = self::encode((string) file_get_contents($file->getRealPath()), $max, $max, $quality);
         if ($webp === null) {
             return $file->store($dir, $disk);
@@ -36,7 +44,7 @@ class Images
     {
         // A small file can claim a huge picture; opening one would take the memory of the whole server.
         $size = @getimagesizefromstring($bytes);
-        if (! function_exists('imagewebp') || ! $size || $size[0] * $size[1] > 40_000_000) {
+        if (! function_exists('imagewebp') || ! $size || $size[0] * $size[1] > self::MAX_PIXELS) {
             return null;
         }
         // A large photo needs far more memory open than it does on disk.

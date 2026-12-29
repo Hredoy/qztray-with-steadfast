@@ -153,7 +153,7 @@ class ShopAccountController extends Controller
         $old = $account->avatar_path;
         unset($data['avatar']);
         if ($request->hasFile('avatar')) {
-            $data['avatar_path'] = \App\Support\Images::store($request->file('avatar'), 'avatars', max: 512);
+            $data['avatar_path'] = \App\Support\Images::store($request->file('avatar'), 'avatars', max: 512, field: 'avatar');
         }
         $account->update($data);
         if ($old && $old !== $account->avatar_path) {

@@ -167,7 +167,7 @@ class Checkout
 
                 if ($screenshot && $data['payment_method'] !== 'cod') {
                     // Private disk: only staff may ever see a payment screenshot.
-                    $path = \App\Support\Images::store($screenshot, 'payment-proofs', 'local', 2000, 88);
+                    $path = \App\Support\Images::store($screenshot, 'payment-proofs', 'local', 2000, 88, 'screenshot');
                     $order->proofs()->create([
                         'path' => $path, 'file_hash' => hash_file('sha256', $screenshot->getRealPath()), 'method' => $data['payment_method'],
                         'trx_id' => $data['trx_id'] ?? null, 'sender' => $data['sender'] ?? null, 'claimed_amount' => $quote['deposit'] ?? $quote['total'],
