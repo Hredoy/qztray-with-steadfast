@@ -23,7 +23,7 @@ defineProps<{
                 :href="home()"
                 class="relative z-20 flex items-center text-lg font-medium"
             >
-                <img src="/logo/kawaiicart-192.png" alt="KawaiiCart" class="mr-2 size-10 object-contain" />
+                <img src="/img/96/logo/kawaiicart-192.png" alt="KawaiiCart" class="mr-2 size-10 object-contain" />
                 {{ name }}
             </Link>
         </div>

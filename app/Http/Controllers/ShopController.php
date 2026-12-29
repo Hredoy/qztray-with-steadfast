@@ -41,7 +41,7 @@ class ShopController extends Controller
         return Inertia::render('shop/Product', ['product' => $product])->withViewData(['og' => [
             'title' => $product['name'],
             'description' => \Illuminate\Support\Str::limit((string) $product['description'], 160),
-            'image' => ($product['images'][0] ?? null) ? url($product['images'][0]) : null,
+            'image' => ($product['images'][0] ?? null) ? url('/img/1200/'.ltrim(str_replace('/storage/', '/', (string) parse_url($product['images'][0], PHP_URL_PATH)), '/').'?jpg=1') : null,
         ]]);
     }
 

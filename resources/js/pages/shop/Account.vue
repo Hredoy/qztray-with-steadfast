@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fixed } from '@/lib/img';
 import FileDrop from '@/components/app/FileDrop.vue';
 import ProductCard from '@/components/shop/ProductCard.vue';
 import ShopLayout from '@/layouts/ShopLayout.vue';
@@ -36,7 +37,7 @@ const button = 'min-h-11 rounded-full bg-primary px-6 font-semibold text-primary
     <ShopLayout>
         <div class="mx-auto max-w-4xl space-y-4">
             <div class="flex flex-wrap items-center gap-3">
-                <img v-if="account.avatar" :src="account.avatar" alt="" class="size-14 rounded-full border object-cover" />
+                <img v-if="account.avatar" v-bind="fixed(account.avatar, 56)" alt="" class="size-14 rounded-full border object-cover" />
                 <div class="min-w-0">
                     <h1 class="text-2xl font-semibold break-words">{{ account.name }}</h1>
                     <p class="text-sm text-muted-foreground">{{ account.phone }}</p>

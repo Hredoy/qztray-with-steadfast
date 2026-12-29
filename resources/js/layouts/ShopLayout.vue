@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fixed, fluid } from '@/lib/img';
 import Blocks from '@/components/shop/Blocks.vue';
 import QuickView from '@/components/shop/QuickView.vue';
 import { updateTheme, useAppearance } from '@/composables/useAppearance';
@@ -58,7 +59,7 @@ const setLocale = (code: string) => router.post('/shop/locale', { locale: code }
         <header class="sticky top-0 z-30 border-b border-border/80 bg-background/95 shadow-[0_3px_18px_rgba(54,24,30,.045)] backdrop-blur-xl">
             <div class="flex w-full flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 lg:px-8">
                 <Link href="/" class="flex min-h-11 min-w-0 items-center gap-2.5 sm:flex-none" :aria-label="`${page.props.name} home`">
-                    <img v-if="page.props.shop?.logo" :src="page.props.shop.logo" :alt="page.props.name" class="size-11 shrink-0 rounded-full object-contain sm:size-12" />
+                    <img v-if="page.props.shop?.logo" v-bind="fixed(page.props.shop.logo, 48)" :alt="page.props.name" class="size-11 shrink-0 rounded-full object-contain sm:size-12" />
                     <span class="max-w-32 truncate text-lg font-extrabold tracking-tight text-foreground sm:max-w-44 sm:text-xl">{{ page.props.name }}</span>
                 </Link>
 
@@ -109,7 +110,7 @@ const setLocale = (code: string) => router.post('/shop/locale', { locale: code }
             <div class="grid w-full gap-8 px-5 py-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr] lg:px-8 lg:py-14">
                 <div class="max-w-md">
                     <Link href="/" class="inline-flex items-center gap-3">
-                        <img v-if="page.props.shop?.logo" :src="page.props.shop.logo" :alt="page.props.name" class="size-14 rounded-full bg-white object-contain p-0.5" />
+                        <img v-if="page.props.shop?.logo" v-bind="fixed(page.props.shop.logo, 56)" :alt="page.props.name" class="size-14 rounded-full bg-white object-contain p-0.5" />
                         <span class="text-2xl font-extrabold tracking-tight text-white">{{ page.props.name }}</span>
                     </Link>
                     <p class="mt-3 text-sm leading-6">{{ t('shop.ui.footerText') }}</p>
@@ -162,7 +163,7 @@ const setLocale = (code: string) => router.post('/shop/locale', { locale: code }
             <ul class="grid grid-cols-3 gap-3">
                 <li v-for="c in categories" :key="c.id">
                     <Link :href="`/?category=${c.id}`" class="block text-center text-xs font-semibold" @click="menu?.close()">
-                        <img v-if="c.image" :src="c.image" alt="" class="mb-1 aspect-square w-full rounded-2xl object-cover" />
+                        <img v-if="c.image" v-bind="fluid(c.image, '33vw', [128, 192, 256, 384])" alt="" class="mb-1 aspect-square w-full rounded-2xl object-cover" />
                         <span v-else class="mb-1 flex aspect-square w-full items-center justify-center rounded-2xl bg-muted text-2xl font-black text-primary/60" aria-hidden="true">{{ Array.from(c.name as string)[0] }}</span>
                         <span class="line-clamp-2 break-words">{{ c.name }}</span>
                     </Link>

@@ -26,7 +26,7 @@ defineProps<{
             >
                 <div class="flex size-24 items-center justify-center">
                     <img
-                        src="/logo/kawaiicart-192.png"
+                        src="/img/96/logo/kawaiicart-192.png"
                         alt="KawaiiCart"
                         class="size-24 object-contain"
                     />

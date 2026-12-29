@@ -3,7 +3,7 @@ import { Image, Linking, Switch, Text, View } from 'react-native'
 
 import { apiRequest } from '../api'
 import { AppModal, Button, Card, Input, LoadingCard, SelectField } from '../components'
-import { absolute, errorText, IMAGE_TYPES, pickUpload } from '../media'
+import { thumb, absolute, errorText, IMAGE_TYPES, pickUpload } from '../media'
 import { useTheme } from '../theme'
 import { useToast } from '../Toast'
 
@@ -125,7 +125,7 @@ export function ProductEditor({ token, productId, onClose }: { token: string; pr
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {p.photos.map((photo) => (
                 <View key={photo.id} style={{ width: 130, gap: 6 }}>
-                  <Image source={{ uri: absolute(photo.url) }} style={{ width: 130, height: 130, borderRadius: 10, backgroundColor: '#fff' }} resizeMode="contain" />
+                  <Image source={{ uri: thumb(photo.url, 384) }} style={{ width: 130, height: 130, borderRadius: 10, backgroundColor: '#fff' }} resizeMode="contain" />
                   {photo.bg_status === 'pending' ? <Text style={{ color: colors.textMuted, fontSize: 12 }}>Removing background…</Text> : null}
                   {photo.bg_status === 'failed' ? <Text style={{ color: colors.danger, fontSize: 12 }}>Background not removed</Text> : null}
                   {photo.has_original ? <Button label="Use original" variant="secondary" onPress={() => media('Restoring…', `images/${photo.id}/original`)} /> : null}

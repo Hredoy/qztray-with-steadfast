@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fluid } from '@/lib/img';
 import StateBadge from '@/components/shop/StateBadge.vue';
 import WishButton from '@/components/shop/WishButton.vue';
 import { addToCart } from '@/lib/cart';
@@ -29,7 +30,7 @@ function add() {
     <article class="reveal group relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-primary/15">
         <div class="relative overflow-hidden bg-muted">
             <Link :href="`/shop/p/${product.id}`" tabindex="-1" aria-hidden="true">
-                <img v-if="product.image" :src="product.image" alt="" loading="lazy" class="aspect-square w-full object-cover transition duration-700 group-hover:scale-110" />
+                <img v-if="product.image" v-bind="fluid(product.image, '(min-width:1536px) 12vw, (min-width:1280px) 16vw, (min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw', [256, 384, 512, 640, 768])" alt="" loading="lazy" class="aspect-square w-full object-cover transition duration-700 group-hover:scale-110" />
                 <span v-else class="flex aspect-square w-full items-center justify-center p-3 text-center text-sm text-muted-foreground">{{ product.name }}</span>
             </Link>
             <WishButton :id="product.id" class="absolute top-2 right-2" />

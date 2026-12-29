@@ -25,6 +25,9 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\WholesaleController;
 use Illuminate\Support\Facades\Route;
 
+// Outside the web group: no session cookie, so the CDN can cache pictures.
+Route::get('img/{width}/{path}', \App\Http\Controllers\ImageController::class)->whereNumber('width')->where('path', '.*')->withoutMiddleware('web')->name('image');
+
 Route::middleware('throttle:120,1,shop')->group(function () {
     Route::get('/', [\App\Http\Controllers\ShopController::class, 'home'])->name('home');
     Route::get('shop/p/{id}', [\App\Http\Controllers\ShopController::class, 'product'])->whereNumber('id')->name('shop.product');

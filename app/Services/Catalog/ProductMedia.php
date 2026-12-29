@@ -5,6 +5,7 @@ namespace App\Services\Catalog;
 use App\Jobs\CleanProductPhoto;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Support\Images;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -29,7 +30,7 @@ class ProductMedia
         foreach ($files as $file) {
             $this->clean(ProductImage::create([
                 'product_id' => $product->id, 'product_variant_id' => $variantId,
-                'path' => $file->store('products', 'public'), 'position' => ++$position,
+                'path' => Images::store($file, 'products'), 'position' => ++$position,
             ]));
         }
     }

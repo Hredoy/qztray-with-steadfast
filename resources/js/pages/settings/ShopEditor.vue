@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sized } from '@/lib/img';
 import FileDrop from '@/components/app/FileDrop.vue';
 import FormSection from '@/components/app/FormSection.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
@@ -87,7 +88,7 @@ const field = 'w-full rounded-lg border bg-background p-2';
             <FormSection :title="t('shop.builder.logo')">
                 <label class="flex items-center gap-3 text-sm">{{ t('shop.builder.colour') }} <input v-model="form.color" type="color" class="h-10 w-16 rounded border" /></label>
                 <div class="flex flex-wrap items-center gap-3 text-sm">
-                    <img v-if="form.logo" :src="form.logo" alt="" class="h-12 w-auto" />
+                    <img v-if="form.logo" :src="sized(form.logo, 192)" alt="" class="h-12 w-auto" />
                     <FileDrop instant compact accept="image/jpeg,image/png,image/webp" :max-mb="4" :label="t('shop.builder.logo')" @change="upload($event, (url) => (form.logo = url))" />
                     <Button v-if="form.logo" type="button" variant="outline" @click="form.logo = null">{{ t('shop.builder.removeLogo') }}</Button>
                 </div>
@@ -144,7 +145,7 @@ const field = 'w-full rounded-lg border bg-background p-2';
                         <label v-if="b.type === 'products' || b.type === 'category_rows'">{{ t('shop.builder.limit') }} <Input v-model="b.limit" type="number" min="1" max="24" /></label>
                         <template v-if="b.type === 'image'">
                             <div class="sm:col-span-2">
-                                <img v-if="b.image" :src="b.image" alt="" class="mb-2 max-h-40 rounded-lg" />
+                                <img v-if="b.image" :src="sized(b.image, 640)" alt="" class="mb-2 max-h-40 rounded-lg" />
                                 <FileDrop instant compact accept="image/jpeg,image/png,image/webp" :max-mb="4" :label="t('shop.builder.picture')" @change="upload($event, (url) => (b.image = url))" />
                             </div>
                             <label>{{ t('shop.builder.alt') }} <Input v-model="b.alt" maxlength="150" /></label>
@@ -152,7 +153,7 @@ const field = 'w-full rounded-lg border bg-background p-2';
                         <label v-if="b.type === 'image' || b.type === 'text'">{{ t('shop.builder.link') }} <Input v-model="b.link" maxlength="500" /></label>
                         <template v-if="b.type === 'banner'">
                             <div v-for="(s, n) in b.slides" :key="n" class="rounded-lg border p-2 sm:col-span-2">
-                                <img :src="s.image" alt="" class="mb-2 max-h-32 rounded" />
+                                <img :src="sized(s.image, 512)" alt="" class="mb-2 max-h-32 rounded" />
                                 <div class="grid gap-2 sm:grid-cols-2">
                                     <label>{{ t('shop.builder.link') }} <Input v-model="s.link" maxlength="500" /></label>
                                     <label>{{ t('shop.builder.alt') }} <Input v-model="s.alt" maxlength="150" /></label>

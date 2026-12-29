@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fluid } from '@/lib/img';
 import { Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -23,7 +24,7 @@ const arrow = 'hidden size-10 items-center justify-center rounded-full border bo
             <li v-for="c in categories" :key="c.id" class="reveal w-28 shrink-0 snap-start sm:w-44">
                 <Link :href="`/?category=${c.id}`" class="group block text-center" :aria-current="current === c.id ? 'page' : undefined">
                     <span class="block aspect-square overflow-hidden rounded-[2rem] border-2 border-transparent bg-muted shadow-sm transition duration-300 group-hover:-translate-y-1 group-hover:rotate-2 group-hover:border-primary group-hover:shadow-lg group-aria-[current=page]:border-primary">
-                        <img v-if="c.image" :src="c.image" alt="" loading="lazy" class="size-full object-cover transition duration-500 group-hover:scale-110" />
+                        <img v-if="c.image" v-bind="fluid(c.image, '(min-width:640px) 176px, 112px', [128, 192, 256, 384])" alt="" loading="lazy" class="size-full object-cover transition duration-500 group-hover:scale-110" />
                         <span v-else class="flex size-full items-center justify-center text-4xl font-black text-primary/60" aria-hidden="true">{{ Array.from(c.name)[0] }}</span>
                     </span>
                     <span class="mt-2 line-clamp-2 block text-xs font-bold break-words sm:text-sm">{{ c.name }}</span>

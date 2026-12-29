@@ -3,7 +3,7 @@ import { Image, Switch, Text, View } from 'react-native'
 
 import { apiRequest } from '../api'
 import { AppModal, Button, Card, Input, LoadingCard, Screen, SelectField } from '../components'
-import { absolute, errorText, IMAGE_TYPES, pickUpload } from '../media'
+import { thumb, absolute, errorText, IMAGE_TYPES, pickUpload } from '../media'
 import { useTheme } from '../theme'
 import { useToast } from '../Toast'
 
@@ -123,7 +123,7 @@ export function ShopModule({ token }: { token: string }) {
   const field = (label: string, key: keyof Block, multiline = false) => (
     <Input label={label} multiline={multiline} value={String(block?.[key] ?? '')} onChangeText={(v) => patch(editing!, { [key]: v || null } as Partial<Block>)} />
   )
-  const picture = (url: string) => <Image source={{ uri: absolute(url) }} style={{ width: '100%', height: 120, borderRadius: 8 }} resizeMode="contain" />
+  const picture = (url: string) => <Image source={{ uri: thumb(url, 960) }} style={{ width: '100%', height: 120, borderRadius: 8 }} resizeMode="contain" />
   const category = categories.find((c) => c.id === block?.category)
 
   return (

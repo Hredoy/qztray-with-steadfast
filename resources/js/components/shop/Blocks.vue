@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fluid } from '@/lib/img';
 import Banner from '@/components/shop/Banner.vue';
 import CategoryRail from '@/components/shop/CategoryRail.vue';
 import ProductCard from '@/components/shop/ProductCard.vue';
@@ -41,7 +42,7 @@ const grid = 'grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:
             </section>
 
             <component :is="b.link ? 'a' : 'div'" v-else-if="b.type === 'image' && b.image" :href="b.link || undefined" :rel="b.link && external(b.link) ? 'noopener' : undefined">
-                <img :src="b.image" :alt="b.alt || ''" loading="lazy" class="w-full rounded-3xl" />
+                <img v-bind="fluid(b.image, '100vw', [640, 960, 1280, 1600, 1920, 2400])" :alt="b.alt || ''" loading="lazy" class="w-full rounded-3xl" />
             </component>
         </template>
     </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fixed } from '@/lib/img';
 import FileDrop from '@/components/app/FileDrop.vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
@@ -321,10 +322,10 @@ const err = (k: string) => errors.value[k];
                 <FileDrop accept="video/mp4" :max-mb="50" :label="t('products.media.video')" @change="form.video = $event[0] ?? null" />
             </template>
             <template v-else>
-                <img v-if="p.image_path && !media?.photos.length" :src="`/storage/${p.image_path}`" alt="" class="h-32 rounded-lg border object-cover" />
+                <img v-if="p.image_path && !media?.photos.length" v-bind="fixed(`/storage/${p.image_path}`, 192)" alt="" class="h-32 rounded-lg border object-cover" />
                 <div class="flex flex-wrap gap-3">
                     <figure v-for="im in media?.photos" :key="im.id" class="w-36 text-xs">
-                        <img :src="im.url" alt="" class="h-36 w-36 rounded-lg border bg-white object-contain" />
+                        <img v-bind="fixed(im.url, 144)" alt="" class="h-36 w-36 rounded-lg border bg-white object-contain" />
                         <select :value="im.product_variant_id ?? ''" class="border-input mt-1 min-h-9 w-full rounded-md border bg-transparent px-2" :aria-label="t('products.media.variant')" @change="assignImage(im.id, $event)">
                             <option value="">{{ t('products.gallery.allVariants') }}</option>
                             <option v-for="r in rows" :key="r.id" :value="r.id">{{ r.label }}</option>

@@ -1,0 +1,59 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Support\Images;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class ImagesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_an_upload_is_kept_as_a_smaller_webp(): void
+    {
+        Storage::fake('public');
+
+        $path = Images::store(UploadedFile::fake()->image('big.jpg', 3000, 1500), 'products');
+
+        $this->assertStringEndsWith('.webp', $path);
+        $this->assertSame([1600, 800, IMAGETYPE_WEBP], array_slice(getimagesizefromstring(Storage::disk('public')->get($path)), 0, 3));
+    }
+
+    public function test_a_picture_is_served_at_the_width_asked_for(): void
+    {
+        Storage::fake('public');
+        $path = Images::store(UploadedFile::fake()->image('a.png', 800, 800), 'products');
+
+        $response = $this->get("/img/256/$path")->assertOk()->assertHeader('Content-Type', 'image/webp');
+
+        $this->assertSame(256, getimagesize($response->baseResponse->getFile()->getPathname())[0]);
+        $this->assertEmpty($response->headers->getCookies());
+        $this->get("/img/256/$path?jpg=1")->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+    }
+
+    public function test_only_listed_widths_and_public_pictures_are_served(): void
+    {
+        Storage::fake('public');
+        $path = Images::store(UploadedFile::fake()->image('a.png', 300, 300), 'products');
+
+        $this->get("/img/257/$path")->assertNotFound();
+        $this->get('/img/256/logo/../../.env.png')->assertNotFound();
+        $this->get('/img/256/nothing.jpg')->assertNotFound();
+    }
+
+    public function test_old_pictures_are_converted_and_the_originals_kept(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('brands/old.png', UploadedFile::fake()->image('old.png', 100, 100)->getContent());
+        $brand = \App\Models\Brand::create(['name' => 'Acme']);
+        $brand->forceFill(['image_path' => 'brands/old.png'])->save();
+
+        $this->artisan('images:webp')->assertSuccessful();
+
+        $this->assertSame('brands/old.webp', $brand->fresh()->image_path);
+        Storage::disk('public')->assertExists(['brands/old.png', 'brands/old.webp']);
+    }
+}

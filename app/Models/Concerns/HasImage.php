@@ -2,6 +2,7 @@
 
 namespace App\Models\Concerns;
 
+use App\Support\Images;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -36,7 +37,7 @@ trait HasImage
             return;
         }
         $old = $this->image_path;
-        $this->forceFill(['image_path' => $file?->store($this->getTable(), 'public')])->save();
+        $this->forceFill(['image_path' => $file ? Images::store($file, $this->getTable()) : null])->save();
         if ($old) {
             Storage::disk('public')->delete($old);
         }

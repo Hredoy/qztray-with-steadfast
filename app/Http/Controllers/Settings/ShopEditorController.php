@@ -72,7 +72,7 @@ class ShopEditorController extends Controller
         // No SVG: an uploaded one could carry script.
         $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:4096']]);
 
-        return response()->json(['url' => '/storage/'.$request->file('image')->store('shop', 'public')]);
+        return response()->json(['url' => '/storage/'.\App\Support\Images::store($request->file('image'), 'shop', max: 2400)]);
     }
 
     private static function luminance(string $hex): float

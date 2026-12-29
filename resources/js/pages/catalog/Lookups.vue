@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fixed } from '@/lib/img';
 import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
@@ -84,7 +85,7 @@ const columns = computed<ColumnDef<Row>[]>(() => [
                         <p v-if="form.errors.rate" class="text-destructive mt-1 text-sm">{{ form.errors.rate }}</p>
                     </div>
                     <div v-if="isBrand" class="flex flex-wrap items-center gap-3 sm:col-span-2">
-                        <img v-if="current && !form.remove_image" :src="current" alt="" class="size-16 rounded-md border object-cover" />
+                        <img v-if="current && !form.remove_image" v-bind="fixed(current, 64)" alt="" class="size-16 rounded-md border object-cover" />
                         <FileDrop :key="fileKey" class="w-full" accept="image/jpeg,image/png,image/webp" :max-mb="4" :label="t('catalog.image')" @change="pick" />
                         <label v-if="current" class="flex min-h-11 items-center gap-2 text-sm sm:min-h-9">
                             <input v-model="form.remove_image" type="checkbox" class="size-4" />

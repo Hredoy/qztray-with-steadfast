@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\ProductImage;
 use App\Services\GeminiService;
+use App\Support\Images;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Storage;
@@ -30,8 +31,9 @@ class CleanProductPhoto implements ShouldQueue
 
         try {
             [$bytes, $mime] = $gemini->cleanProductPhoto($disk->get($source), $disk->mimeType($source) ?: 'image/jpeg');
-            $path = 'products/'.Str::random(40).($mime === 'image/png' ? '.png' : '.jpg');
-            $disk->put($path, $bytes);
+            $webp = Images::encode($bytes, 1600, 1600);
+            $path = 'products/'.Str::random(40).($webp !== null ? '.webp' : ($mime === 'image/png' ? '.png' : '.jpg'));
+            $disk->put($path, $webp ?? $bytes);
         } catch (Throwable $e) {
             report($e);
             $image->update(['bg_status' => 'failed']);

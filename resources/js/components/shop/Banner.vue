@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fluid } from '@/lib/img';
 import { Link } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -34,7 +35,7 @@ const arrow = 'absolute top-1/2 hidden size-11 -translate-y-1/2 items-center jus
         <div ref="track" class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]" @scroll.passive="scrolled">
             <article v-for="(s, n) in slides" :key="n" class="w-full shrink-0 snap-start">
                 <component :is="s.link && external(s.link) ? 'a' : Link" :href="s.link || '/'" :rel="s.link && external(s.link) ? 'noopener' : undefined" class="relative block aspect-[2.1/1] overflow-hidden sm:aspect-[3.6/1]">
-                    <img :src="s.image" :alt="s.alt || title(s)" :loading="n ? 'lazy' : 'eager'" class="absolute inset-0 size-full object-cover object-[left_center] sm:object-center" />
+                    <img v-bind="fluid(s.image, '(max-width:639px) 145vw, 100vw', [640, 960, 1280, 1600, 1920, 2400])" :alt="s.alt || title(s)" :loading="n ? 'lazy' : 'eager'" class="absolute inset-0 size-full object-cover object-[left_center] sm:object-center" />
                     <span v-if="title(s)" class="absolute inset-0 hidden bg-gradient-to-l from-white/95 via-white/75 to-transparent sm:block" />
                     <span v-if="title(s)" class="absolute top-0 right-0 hidden h-full w-1/2 flex-col justify-center px-8 sm:flex lg:px-16">
                         <span class="mb-3 w-fit rounded-full bg-primary/10 px-3 py-1.5 text-[10px] font-extrabold tracking-[.18em] text-primary uppercase">{{ t('shop.ui.picked') }}</span>
