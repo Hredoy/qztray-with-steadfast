@@ -44,9 +44,10 @@ class ImagesTest extends TestCase
         $this->get('/img/256/nothing.jpg')->assertNotFound();
     }
 
-    public function test_old_pictures_are_converted_and_the_originals_kept(): void
+    public function test_old_pictures_are_converted_and_the_originals_made_private(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         Storage::disk('public')->put('brands/old.png', UploadedFile::fake()->image('old.png', 100, 100)->getContent());
         $brand = \App\Models\Brand::create(['name' => 'Acme']);
         $brand->forceFill(['image_path' => 'brands/old.png'])->save();
@@ -54,6 +55,15 @@ class ImagesTest extends TestCase
         $this->artisan('images:webp')->assertSuccessful();
 
         $this->assertSame('brands/old.webp', $brand->fresh()->image_path);
-        Storage::disk('public')->assertExists(['brands/old.png', 'brands/old.webp']);
+        Storage::disk('public')->assertExists('brands/old.webp');
+        Storage::disk('public')->assertMissing('brands/old.png');
+        Storage::disk('local')->assertExists('pre-webp/brands/old.png');
+    }
+
+    public function test_a_picture_claiming_a_huge_size_is_not_opened(): void
+    {
+        $header = "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.pack('NN', 10000, 10000)."\x08\x02\0\0\0\0\0\0\0";
+
+        $this->assertNull(Images::encode($header, 100, 100));
     }
 }

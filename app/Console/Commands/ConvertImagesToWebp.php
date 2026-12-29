@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Support\Images;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,9 +23,7 @@ class ConvertImagesToWebp extends Command
     public function handle(): int
     {
         $disk = Storage::disk('public');
-        $paths = collect(self::COLUMNS)->flatMap(fn ($columns, $table) => collect($columns)
-            ->flatMap(fn ($column) => DB::table($table)->whereNotNull($column)->pluck($column)))
-            ->unique()->filter(fn ($p) => preg_match('/\.(jpe?g|png)$/i', $p) && $disk->exists($p))->values();
+        $paths = $this->stored()->filter(fn ($p) => preg_match('/\.(jpe?g|png)$/i', $p) && $disk->exists($p))->values();
 
         if ($this->option('dry-run')) {
             $this->info($paths->count().' pictures would be converted.');
@@ -39,7 +38,6 @@ class ConvertImagesToWebp extends Command
 
                 continue;
             }
-            // The old file stays: shop pages may still point at it, and it is the way back.
             $new = preg_replace('/\.(jpe?g|png)$/i', '.webp', $old);
             $disk->put($new, $webp);
             foreach (self::COLUMNS as $table => $columns) {
@@ -50,7 +48,33 @@ class ConvertImagesToWebp extends Command
             $done++;
         }
         $this->info("Converted $done pictures.");
+        $this->info('Moved '.$this->retireOriginals().' originals out of public reach.');
 
         return self::SUCCESS;
+    }
+
+    private function stored(): Collection
+    {
+        return collect(self::COLUMNS)->flatMap(fn ($columns, $table) => collect($columns)
+            ->flatMap(fn ($column) => DB::table($table)->whereNotNull($column)->pluck($column)))->unique();
+    }
+
+    /** Deleting a photo only removes its WebP, so an original left public would outlive it. */
+    private function retireOriginals(): int
+    {
+        $public = Storage::disk('public');
+        $moved = 0;
+        foreach ($this->stored()->filter(fn ($p) => str_ends_with($p, '.webp')) as $path) {
+            foreach (['jpg', 'jpeg', 'png', 'JPG', 'JPEG', 'PNG'] as $extension) {
+                $old = substr($path, 0, -4).$extension;
+                if ($public->exists($old)) {
+                    Storage::disk('local')->put("pre-webp/$old", $public->get($old));
+                    $public->delete($old);
+                    $moved++;
+                }
+            }
+        }
+
+        return $moved;
     }
 }

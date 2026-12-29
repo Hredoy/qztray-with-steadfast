@@ -34,7 +34,9 @@ class Images
     /** The picture scaled down to fit the box (never up), or null when it cannot be read. */
     public static function encode(string $bytes, int $maxWidth, int $maxHeight, int $quality = 82, string $format = 'webp'): ?string
     {
-        if (! function_exists('imagewebp')) {
+        // A small file can claim a huge picture; opening one would take the memory of the whole server.
+        $size = @getimagesizefromstring($bytes);
+        if (! function_exists('imagewebp') || ! $size || $size[0] * $size[1] > 40_000_000) {
             return null;
         }
         // A large photo needs far more memory open than it does on disk.
