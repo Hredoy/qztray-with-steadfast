@@ -27,6 +27,15 @@ class ApiToken extends Model
         ];
     }
 
+    /** The token behind this plain text, unless it expired or sat unused for 60 days. */
+    public static function findValid(string $plain): ?self
+    {
+        $token = static::query()->with('user')->where('token_hash', hash('sha256', $plain))->first();
+        $idle = ($token?->last_used_at ?? $token?->created_at)?->lt(now()->subDays(60));
+
+        return $token && ! $idle && ! $token->expires_at?->isPast() ? $token : null;
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

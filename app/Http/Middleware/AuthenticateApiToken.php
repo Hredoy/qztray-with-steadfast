@@ -18,15 +18,10 @@ class AuthenticateApiToken
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        $apiToken = ApiToken::query()
-            ->with('user')
-            ->where('token_hash', hash('sha256', $plainTextToken))
-            ->first();
+        // A phone left unused too long has to sign in again.
+        $apiToken = ApiToken::findValid($plainTextToken);
 
-        // A phone left unused this long has to sign in again.
-        $idle = $apiToken && ($apiToken->last_used_at ?? $apiToken->created_at)?->lt(now()->subDays(60));
-
-        if (! $apiToken || $idle || ($apiToken->expires_at && $apiToken->expires_at->isPast())) {
+        if (! $apiToken) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 

@@ -119,6 +119,12 @@ class ShopCatalog
         return StockLevel::forVariant($v, $warehouse)->available() - WebOrder::heldQty($v->id);
     }
 
+    /** Whether a visitor may see this product, and this variant of it, in the shop. */
+    public function publishes(Product $product, ?ProductVariant $variant = null): bool
+    {
+        return ($variant === null || $variant->is_active) && $this->visible()->whereKey($product->id)->exists();
+    }
+
     private function visible(): Builder
     {
         return Product::query()

@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApiToken;
+use App\Models\PriceList;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\VariantPrice;
 use App\Support\Images;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -82,6 +85,24 @@ class ImagesTest extends TestCase
         $variant = $product->variants()->first() ?? $product->variants()->create(['variant_name' => 'Pink', 'sku' => 'M-1-P']);
 
         $this->get("/photo/96?variant={$variant->id}")->assertNotFound();
+
+        // Published means what the catalogue means: priced, active, and the shop switched on.
+        config(['features.storefront' => true]);
+        $product->forceFill(['show_online' => true])->save();
+        $this->get("/photo/96?variant={$variant->id}")->assertNotFound();
+        $variant->forceFill(['sale_price' => 100])->save();
+        VariantPrice::updateOrCreate(['product_variant_id' => $variant->id, 'price_list_id' => PriceList::default()->id, 'min_qty' => 1], ['price' => 100]);
+        $this->get("/photo/96?variant={$variant->id}")->assertRedirect('/img/96/products/a.webp');
+        $variant->forceFill(['is_active' => false])->save();
+        $this->get("/photo/96?variant={$variant->id}")->assertNotFound();
+
+        // An app token works until it has sat unused for 60 days.
+        $token = ApiToken::create(['user_id' => User::factory()->create()->id, 'name' => 'phone', 'token_hash' => hash('sha256', 'abc'), 'last_used_at' => now()->subDays(61)]);
+        $this->withToken('abc')->get("/photo/96?variant={$variant->id}")->assertNotFound();
+        $token->update(['last_used_at' => now()]);
+        $this->withToken('abc')->get("/photo/96?variant={$variant->id}")->assertRedirect('/img/96/products/a.webp');
+        $this->withoutToken();
+
         $this->actingAs(User::factory()->create());
         $this->get("/photo/96?variant={$variant->id}")->assertRedirect('/img/96/products/a.webp');
         $this->get('/photo/96?sku=M-1')->assertRedirect('/img/96/products/a.webp');
