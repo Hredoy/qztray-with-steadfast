@@ -32,7 +32,7 @@ class SaleReturnController extends Controller
             ],
             'refundOnly' => $this->service->isRefundOnly($invoice),
             'items' => $invoice->items->map(fn ($i) => [
-                'id' => $i->id, 'name' => $i->name, 'qty' => $i->qty, 'returnable' => $this->service->returnable($i),
+                'id' => $i->id, 'product_variant_id' => $i->product_variant_id, 'name' => $i->name, 'qty' => $i->qty, 'returnable' => $this->service->returnable($i),
                 'unit' => $i->qty ? round((float) $i->line_total / $i->qty, 2) : 0,
             ])->values(),
             'accounts' => CashAccount::orderBy('name')->get(['id', 'name']),
@@ -71,7 +71,7 @@ class SaleReturnController extends Controller
             'total' => (float) $saleReturn->total, 'refund_method' => $saleReturn->refund_method, 'refund_amount' => (float) $saleReturn->refund_amount,
             'invoice' => $saleReturn->invoice, 'customer' => $saleReturn->customer,
             'items' => $saleReturn->items->map(fn ($i) => [
-                'name' => $i->invoiceItem->name, 'qty' => $i->qty, 'unit_price' => (float) $i->unit_price, 'total' => (float) $i->total, 'condition' => $i->condition,
+                'product_variant_id' => $i->invoiceItem->product_variant_id, 'name' => $i->invoiceItem->name, 'qty' => $i->qty, 'unit_price' => (float) $i->unit_price, 'total' => (float) $i->total, 'condition' => $i->condition,
             ]),
         ]]);
     }

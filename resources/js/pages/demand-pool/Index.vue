@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -67,7 +68,7 @@ function request() {
                         <template v-for="g in groups" :key="g.variant_id">
                             <tr class="border-t">
                                 <td class="p-2"><input type="checkbox" class="size-5" :checked="allSelected(g)" :aria-label="g.name" @change="toggleGroup(g, ($event.target as HTMLInputElement).checked)" /></td>
-                                <td class="p-2">
+                                <td class="p-2"><ProductThumb :variant="g.variant_id" :sku="g.sku" class="mr-2" />
                                     <button type="button" class="text-left font-medium underline-offset-2 hover:underline" @click="toggleOpen(g.variant_id)">{{ g.name }}</button>
                                     <span v-if="g.draft" class="bg-muted ml-2 rounded-full border px-2 py-0.5 text-xs">{{ t('demandPool.newProduct') }}</span>
                                     <p v-if="g.sku" class="text-muted-foreground text-xs">{{ g.sku }}</p>

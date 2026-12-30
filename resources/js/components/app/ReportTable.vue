@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -65,7 +66,7 @@ const ariaSort = (c: ReportColumn) => (sortKey.value === c.key ? (dir.value === 
             <tbody>
                 <tr v-for="(r, i) in sorted" :key="i" class="hover:bg-muted/40 border-t">
                     <td v-if="selectKey" class="px-3"><input type="checkbox" class="size-5" :checked="selected.includes(idOf(r))" :aria-label="String(r.name ?? '')" @change="toggleRow(r, ($event.target as HTMLInputElement).checked)" /></td>
-                    <td v-for="c in columns" :key="c.key" class="px-3 py-2" :class="[numeric(c) ? 'text-right tabular-nums' : '', Number(r[c.key]) < 0 && numeric(c) ? 'text-destructive' : '']">{{ fmt(r[c.key], c) }}</td>
+                    <td v-for="c in columns" :key="c.key" class="px-3 py-2" :class="[numeric(c) ? 'text-right tabular-nums' : '', Number(r[c.key]) < 0 && numeric(c) ? 'text-destructive' : '']"><ProductThumb v-if="c.key === 'name' && (r.sku || r.variant_id)" :variant="r.variant_id" :sku="r.sku" :size="32" class="mr-2" />{{ fmt(r[c.key], c) }}</td>
                 </tr>
             </tbody>
             <tfoot v-if="totals" class="bg-muted/60 sticky bottom-0 font-semibold">

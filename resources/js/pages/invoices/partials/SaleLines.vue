@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import axios from 'axios';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -202,7 +203,8 @@ watch(() => props.form.payments.length, (n) => { if (n) props.form.payment_metho
 
                 <div v-for="(l, i) in form.items" :key="l.product_variant_id ?? l.uid" class="rounded-lg border p-3" :class="enforce && !isPre && l.available <= 0 ? 'opacity-60' : ''">
                     <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
+                        <ProductThumb :variant="l.product_variant_id" :sku="l.sku" :size="48" />
+                        <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-medium">{{ l.name }}</p>
                             <p v-if="l.sku" class="text-xs text-gray-400">{{ l.sku }}</p>
                         </div>

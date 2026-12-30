@@ -42,7 +42,7 @@ class OrderTracking
             'stage' => $stage,
             'payment_method' => $order->payment_method,
             'reject_reason' => $order->reject_reason,
-            'items' => $order->items->map(fn ($i) => ['name' => $i->name, 'qty' => $i->qty, 'line_total' => (float) $i->line_total]),
+            'items' => $order->items->map(fn ($i) => ['product_variant_id' => $i->product_variant_id, 'name' => $i->name, 'qty' => $i->qty, 'line_total' => (float) $i->line_total]),
             'delivery_charge' => (float) $order->delivery_charge,
             'total' => $invoice ? (float) $invoice->grand_total : (float) $order->total,
             // Before approval this is what the customer says they sent; afterwards it is what was actually recorded.

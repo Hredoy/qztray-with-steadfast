@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import PageHeader from '@/components/app/PageHeader.vue';
@@ -53,7 +54,7 @@ const hasFree = props.quotation.items.some((i) => !i.product_variant_id);
                     </tr></thead>
                     <tbody>
                         <tr v-for="(i, n) in quotation.items" :key="n" class="border-t">
-                            <td class="p-2 whitespace-pre-line">{{ i.name }} <span class="text-muted-foreground text-xs">{{ i.sku }}</span></td>
+                            <td class="p-2 whitespace-pre-line"><ProductThumb :variant="i.product_variant_id" :sku="i.sku" class="mr-2" />{{ i.name }} <span class="text-muted-foreground text-xs">{{ i.sku }}</span></td>
                             <td class="p-2">{{ i.qty }}</td><td class="p-2">{{ i.unit_price }}</td>
                             <td class="p-2">{{ i.discount }}{{ i.discount_type === 'percent' ? '%' : '' }}</td><td class="p-2">{{ i.line_total }}</td>
                         </tr>

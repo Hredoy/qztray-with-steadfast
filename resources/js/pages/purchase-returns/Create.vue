@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import PageHeader from '@/components/app/PageHeader.vue';
@@ -44,7 +45,7 @@ const inp = 'bg-background h-9 rounded-md border px-2 text-sm';
                         </tr></thead>
                         <tbody>
                             <tr v-for="i in purchase.items" :key="i.id" class="border-t">
-                                <td class="p-2">{{ i.name }}</td><td class="p-2">{{ i.unit_cost }}</td><td class="p-2">{{ i.returnable }}</td><td class="p-2">{{ i.in_stock }}</td>
+                                <td class="p-2"><ProductThumb :variant="i.product_variant_id" class="mr-2" />{{ i.name }}</td><td class="p-2">{{ i.unit_cost }}</td><td class="p-2">{{ i.returnable }}</td><td class="p-2">{{ i.in_stock }}</td>
                                 <td class="p-2">
                                     <input v-model.number="form.items[i.id]" type="number" min="0" :max="i.returnable" :class="[inp, 'w-24']" />
                                     <div v-if="err(`items.${i.id}`)" class="text-destructive text-xs">{{ err(`items.${i.id}`) }}</div>

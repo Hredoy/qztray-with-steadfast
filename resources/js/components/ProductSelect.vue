@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import axios from 'axios';
 import { ScanBarcode } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
@@ -122,7 +123,8 @@ const { onKeydown } = useBarcodeWedge(onCode);
                 class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-gray-50 disabled:opacity-50 dark:hover:bg-gray-800"
                 @mousedown.prevent="pick(v)"
             >
-                <div class="min-w-0">
+                <ProductThumb :variant="v.variant_id" />
+                <div class="min-w-0 flex-1">
                     <p class="truncate font-medium">{{ v.name }}</p>
                     <p v-if="v.variant_name" class="truncate text-xs text-gray-500">{{ v.variant_name }}</p>
                     <p v-if="v.sku" class="text-xs text-gray-400">{{ t('common.productSelect.sku') }}: {{ v.sku }}</p>

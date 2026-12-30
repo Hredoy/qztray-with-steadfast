@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
@@ -41,8 +42,8 @@ function save(row: Row, list: PList, e: Event) {
 }
 
 const columns = computed<ColumnDef<Row>[]>(() => [
-    { id: 'name', header: t('prices.variant'), cell: ({ row }) => h('div', [h('div', row.original.name), h('div', { class: 'text-muted-foreground text-xs' }, row.original.sku ?? ''),
-        h(Link, { href: route('prices.history', { variant: row.original.id }), class: 'text-xs underline' }, () => t('prices.hist.viewHistory'))]) },
+    { id: 'name', header: t('prices.variant'), cell: ({ row }) => h('div', { class: 'flex items-center gap-2' }, [h(ProductThumb, { variant: row.original.id }), h('div', [h('div', row.original.name), h('div', { class: 'text-muted-foreground text-xs' }, row.original.sku ?? ''),
+        h(Link, { href: route('prices.history', { variant: row.original.id }), class: 'text-xs underline' }, () => t('prices.hist.viewHistory'))])]) },
     ...props.lists.map((l): ColumnDef<Row> => ({
         id: `list_${l.id}`, header: l.name,
         cell: ({ row }) => {

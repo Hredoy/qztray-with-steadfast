@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { h } from 'vue';
@@ -20,7 +21,7 @@ const { t } = useI18n();
 
 const num = (k: keyof Row) => ({ accessorKey: k, header: () => t(`inventory.overview.${k}`), cell: ({ row }: { row: { original: Row } }) => h('span', { class: 'tabular-nums' }, String(row.original[k])) });
 const columns: ColumnDef<Row, any>[] = [
-    { id: 'product', header: () => t('inventory.overview.product'), cell: ({ row }) => `${row.original.name}${row.original.variant_name ? ` - ${row.original.variant_name}` : ''}` },
+    { id: 'product', header: () => t('inventory.overview.product'), cell: ({ row }) => h('span', { class: 'flex items-center gap-2' }, [h(ProductThumb, { variant: row.original.id, size: 36 }), `${row.original.name}${row.original.variant_name ? ` - ${row.original.variant_name}` : ''}`]) },
     { accessorKey: 'sku', header: () => t('inventory.count.sku') },
     num('on_hand'), num('reserved'), num('available'), num('damaged'),
     { accessorKey: 'cost_price', header: () => t('inventory.overview.cost_price'), cell: ({ row }) => h(MoneyText, { amount: row.original.cost_price }) },

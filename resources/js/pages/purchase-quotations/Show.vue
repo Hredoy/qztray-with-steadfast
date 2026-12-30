@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import PageHeader from '@/components/app/PageHeader.vue';
@@ -50,7 +51,7 @@ const act = (status: string) => router.post(route('purchase-quotations.status', 
                     </tr></thead>
                     <tbody>
                         <tr v-for="(i, n) in quotation.items" :key="n" class="border-t">
-                            <td class="p-2">{{ i.name }} <span v-if="!i.variant_id" class="bg-info/15 rounded px-1 text-xs">{{ t('purchasing.newProductTag') }}</span> <span class="text-muted-foreground text-xs">{{ i.sku }}</span></td>
+                            <td class="p-2"><ProductThumb :variant="i.variant_id" :sku="i.sku" class="mr-2" />{{ i.name }} <span v-if="!i.variant_id" class="bg-info/15 rounded px-1 text-xs">{{ t('purchasing.newProductTag') }}</span> <span class="text-muted-foreground text-xs">{{ i.sku }}</span></td>
                             <td class="p-2">{{ i.qty }}</td><td class="p-2">{{ i.moq ?? '—' }}</td><td class="p-2">{{ i.lead_time_days ?? '—' }}</td>
                             <td class="p-2">{{ i.quoted_price ?? '—' }}</td><td class="p-2">{{ i.is_free_stock ? '✓' : '' }}</td>
                         </tr>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import BalanceProof from './BalanceProof.vue';
 import FormSection from '@/components/app/FormSection.vue';
 import PageHeader from '@/components/app/PageHeader.vue';
@@ -71,7 +72,7 @@ const submitApprove = () => {
                     </p>
                     <ul class="divide-y text-sm">
                         <li v-for="(i, n) in order.items" :key="n" class="flex justify-between gap-2 py-2">
-                            <span>{{ i.name }} × {{ i.qty }}</span><span>৳{{ Number(i.line_total) }}</span>
+                            <span class="flex min-w-0 items-center gap-2"><ProductThumb :variant="i.product_variant_id" :size="48" />{{ i.name }} × {{ i.qty }}</span><span>৳{{ Number(i.line_total) }}</span>
                         </li>
                         <li v-if="order.discount_total" class="flex justify-between py-2"><span>{{ t('shop.checkout.discount') }}</span><span>−৳{{ order.discount_total }}</span></li>
                         <li v-if="order.tax_total" class="flex justify-between py-2"><span>{{ t('shop.checkout.tax') }}</span><span>৳{{ order.tax_total }}</span></li>

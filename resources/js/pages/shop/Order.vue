@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import FileDrop from '@/components/app/FileDrop.vue';
 import { clearCart } from '@/lib/cart';
 import ShopLayout from '@/layouts/ShopLayout.vue';
@@ -58,7 +59,7 @@ onMounted(() => {
                 <li v-for="p in order.parcels" :key="p.courier + p.code" class="flex justify-between p-3"><span>{{ p.courier }}</span><span class="font-mono break-all">{{ p.code }}</span></li>
             </ul>
             <ul class="divide-y rounded-2xl border text-sm">
-                <li v-for="(item, i) in order.items" :key="i" class="flex justify-between p-3"><span>{{ item.name }} × {{ item.qty }}</span><span>৳{{ item.line_total }}</span></li>
+                <li v-for="(item, i) in order.items" :key="i" class="flex items-center justify-between gap-3 p-3"><span class="flex min-w-0 items-center gap-2"><ProductThumb :variant="item.product_variant_id" :size="48" />{{ item.name }} × {{ item.qty }}</span><span>৳{{ item.line_total }}</span></li>
                 <li class="flex justify-between p-3"><span>{{ t('shop.checkout.delivery') }}</span><span>৳{{ order.delivery_charge }}</span></li>
                 <li class="flex justify-between p-3 font-semibold"><span>{{ t('shop.checkout.total') }}</span><span>৳{{ order.total }}</span></li>
                 <template v-if="order.status !== 'rejected' && (order.stage || order.type === 'preorder')">

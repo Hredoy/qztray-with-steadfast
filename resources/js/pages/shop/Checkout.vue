@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import FileDrop from '@/components/app/FileDrop.vue';
 import { cart, removeFromCart } from '@/lib/cart';
 import ShopLayout from '@/layouts/ShopLayout.vue';
@@ -85,6 +86,7 @@ const card = 'space-y-3 rounded-2xl border p-4';
                 <ul class="divide-y rounded-2xl border">
                     <li v-for="(item, i) in cart" :key="item.variant_id" class="p-3">
                         <div class="flex items-center gap-2">
+                            <ProductThumb :variant="item.variant_id" :size="48" />
                             <span class="min-w-0 flex-1 text-sm break-words">{{ quote?.lines[i]?.name ?? item.name }}</span>
                             <input v-model.number="item.qty" type="number" min="1" max="10" class="h-11 w-16 rounded-lg border border-input bg-background px-2" :aria-label="t('shop.checkout.qty')" />
                             <span v-if="quote?.lines[i]" class="w-20 text-right text-sm">৳{{ quote.lines[i].line_total }}</span>

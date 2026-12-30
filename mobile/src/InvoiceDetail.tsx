@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
+import { ProductThumb } from './ProductThumb'
 import * as Linking from 'expo-linking'
 import React from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
@@ -167,6 +168,7 @@ export function InvoiceDetail({ invoice, token, visible, booked, onClose, onEdit
                       <View style={[s.qty, { backgroundColor: colors.bgMuted }]}>
                         <Text style={{ color: colors.brand, fontWeight: '800' }}>{it.qty}×</Text>
                       </View>
+                      <ProductThumb variant={it.product_variant_id} sku={it.sku} />
                       <View style={{ flex: 1 }}>
                         <Text style={[s.itemName, { color: colors.textStrong }]}>{it.name}</Text>
                         <Text style={[s.itemSub, { color: colors.textMuted }]}>

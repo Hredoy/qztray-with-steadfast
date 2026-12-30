@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { fixed } from '@/lib/img';
 import FileDrop from '@/components/app/FileDrop.vue';
 import ProductCard from '@/components/shop/ProductCard.vue';
@@ -54,6 +55,7 @@ const button = 'min-h-11 rounded-full bg-primary px-6 font-semibold text-primary
                 <p v-if="!orders?.data.length" class="text-muted-foreground">{{ t('shop.account.noOrders') }}</p>
                 <article v-for="o in orders?.data" :key="o.id" class="space-y-2 rounded-2xl border p-4 text-sm">
                     <div class="flex justify-between gap-2"><h2 class="font-semibold">{{ o.number }}</h2><span>{{ o.date }}</span></div>
+                    <div class="flex flex-wrap gap-2"><ProductThumb v-for="v in o.variants" :key="v" :variant="v" :size="56" /></div>
                     <p class="break-words">{{ o.items }}</p>
                     <p class="font-medium">{{ stateOf(o) }}</p>
                     <div class="flex flex-wrap items-center gap-3">

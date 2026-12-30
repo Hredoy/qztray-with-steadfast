@@ -10,13 +10,13 @@ use App\Models\OrderNote;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\PurchaseImport;
+use App\Services\Preorder\PreorderStats;
+use App\Support\Erp\PreorderSettings;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use App\Services\Preorder\PreorderStats;
-use App\Support\Erp\PreorderSettings;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
@@ -167,6 +167,7 @@ class DashboardController extends Controller
             ->map(fn (ProductVariant $variant) => [
                 'product' => $variant->product?->name,
                 'variant' => $variant->variant_name,
+                'variant_id' => $variant->id,
                 'sale_price' => (float) $variant->sale_price,
                 'cost_price' => (float) $variant->cost_price,
                 'margin' => round((((float) $variant->sale_price - (float) $variant->cost_price) / (float) $variant->sale_price) * 100, 1),

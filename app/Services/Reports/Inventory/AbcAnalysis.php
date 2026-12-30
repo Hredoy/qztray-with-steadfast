@@ -61,7 +61,7 @@ class AbcAnalysis extends ReportQuery
             $class = $total <= 0 ? 'C' : ($before / $total < 0.80 ? 'A' : ($before / $total < 0.95 ? 'B' : 'C'));
 
             return [
-                'name' => $r->name, 'sku' => $r->sku, 'qty' => (int) $r->qty, 'revenue' => round((float) $r->revenue, 2),
+                'name' => $r->name, 'sku' => $r->sku, 'variant_id' => (int) $r->variant ?: null, 'qty' => (int) $r->qty, 'revenue' => round((float) $r->revenue, 2),
                 'share' => $total > 0 ? round((float) $r->revenue / $total * 100, 1) : 0, 'cumulative' => $total > 0 ? round($running / $total * 100, 1) : 0, 'class' => $class,
             ];
         });

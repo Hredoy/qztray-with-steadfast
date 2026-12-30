@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { WithThumb, ProductThumb } from '../ProductThumb'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { apiRequest } from '../api'
@@ -47,7 +48,7 @@ export function PreordersModule({ token }: { token: string }) {
   const [items, setItems] = useState<Invoice[]>([])
 
   const [detail, setDetail] = useState<Invoice | null>(null)
-  const [detailLines, setDetailLines] = useState<Array<{ id: number; name: string; qty: number; line_total: number }>>([])
+  const [detailLines, setDetailLines] = useState<Array<{ id: number; name: string; qty: number; line_total: number; product_variant_id?: number | null; sku?: string | null }>>([])
   const [depositAmount, setDepositAmount] = useState('')
   const [depositMethod, setDepositMethod] = useState<SelectOption>(METHODS[0])
   const [saving, setSaving] = useState(false)
@@ -76,7 +77,7 @@ export function PreordersModule({ token }: { token: string }) {
     setDetailLines([])
     setDepositAmount('')
     try {
-      const r = await apiRequest<{ data: Invoice & { items?: Array<{ id: number; name: string; qty: number; line_total: number }> } }>(`/invoices/${invoice.id}`, { token })
+      const r = await apiRequest<{ data: Invoice & { items?: Array<{ id: number; name: string; qty: number; line_total: number; product_variant_id?: number | null; sku?: string | null }> } }>(`/invoices/${invoice.id}`, { token })
       setDetailLines(r.data.items ?? [])
     } catch {
       // the summary above is still useful without the lines
@@ -287,7 +288,7 @@ export function PreordersModule({ token }: { token: string }) {
               <KeyValue label="Deposit paid" value={money(detail.paid)} />
               <KeyValue label="Balance" value={money(detail.due)} />
               {detailLines.map((l) => (
-                <KeyValue key={l.id} label={`${l.qty} × ${l.name}`} value={money(l.line_total)} />
+                <WithThumb key={l.id} variant={l.product_variant_id} sku={l.sku}><KeyValue label={`${l.qty} × ${l.name}`} value={money(l.line_total)} /></WithThumb>
               ))}
             </Card>
             {(detail.due ?? 0) > 0 ? (
@@ -323,8 +324,10 @@ export function PreordersModule({ token }: { token: string }) {
           <Input label="Search a product" value={search} onChangeText={findProducts} placeholder="Name or SKU" />
           {results.map((v) => (
             <Pressable key={v.variant_id} style={styles.result} onPress={() => addVariant(v)}>
-              <Text style={styles.resultTitle}>{[v.name, v.variant_name].filter(Boolean).join(' ')}</Text>
-              <Text style={styles.muted}>{v.sku} • {money(v.price)} • {v.available} in stock</Text>
+              <WithThumb variant={v.variant_id}>
+                <Text style={styles.resultTitle}>{[v.name, v.variant_name].filter(Boolean).join(' ')}</Text>
+                <Text style={styles.muted}>{v.sku} • {money(v.price)} • {v.available} in stock</Text>
+              </WithThumb>
             </Pressable>
           ))}
           <Text style={[styles.muted, { marginTop: 8 }]}>Not in the catalogue yet? Add it as a new product:</Text>
@@ -338,6 +341,7 @@ export function PreordersModule({ token }: { token: string }) {
           <SectionTitle title="Cart" />
           {cart.length ? cart.map((l) => (
             <View key={l.key} style={styles.cartLine}>
+              <ProductThumb variant={l.product_variant_id} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.resultTitle}>{l.name}{l.new_product ? '  (new)' : ''}</Text>
                 <Text style={styles.muted}>{money(l.price)} each</Text>

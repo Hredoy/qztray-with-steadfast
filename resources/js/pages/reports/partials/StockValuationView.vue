@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronsUpDown, Download, Filter, PackageSearch, RotateCcw, Search, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
@@ -333,7 +334,8 @@ const stockOptions = computed(() => [
                         <Card class="gap-3 py-3">
                             <CardContent class="grid gap-3 px-3">
                                 <div class="flex items-start justify-between gap-3">
-                                    <div class="min-w-0">
+                                    <ProductThumb :variant="r.variant_id" :sku="r.sku" />
+                                    <div class="min-w-0 flex-1">
                                         <p class="truncate font-medium">{{ r.name }}</p>
                                         <p v-if="r.sku" class="text-muted-foreground truncate text-xs">{{ r.sku }}</p>
                                     </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -120,7 +121,7 @@ const err = (k: string) => (form.errors as Record<string, string>)[k];
 
             <div v-for="(l, n) in form.lines" :key="n" class="grid gap-2 rounded-lg border p-3 sm:grid-cols-6">
                 <div class="sm:col-span-2">
-                    <div v-if="l.product_variant_id" class="text-sm font-medium">{{ l.name }}</div>
+                    <div v-if="l.product_variant_id" class="flex items-center gap-2 text-sm font-medium"><ProductThumb :variant="l.product_variant_id" />{{ l.name }}</div>
                     <template v-else>
                         <input v-model="l.product_name" type="text" :class="[inp, 'w-full']" :placeholder="t('purchasing.draftName')" :aria-label="t('purchasing.draftName')" />
                         <input v-model="l.variant_name" type="text" :class="[inp, 'mt-1 w-full']" :placeholder="t('purchasing.variantName')" :aria-label="t('purchasing.variantName')" />

@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { WithThumb, ProductThumb } from './ProductThumb'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { apiRequest } from './api'
@@ -51,14 +52,17 @@ export function ProductLines({ token, lines, onChange }: { token: string; lines:
       <Input label="Search a product" value={search} onChangeText={find} placeholder="Name, SKU or barcode" scannable />
       {results.map((v) => (
         <Pressable key={v.variant_id} style={styles.result} onPress={() => add(v)} accessibilityRole="button">
-          <Text style={styles.title}>{[v.name, v.variant_name].filter(Boolean).join(' ')}</Text>
-          <Text style={styles.muted}>{v.sku} • {money(v.price)} • {v.available} in stock</Text>
+          <WithThumb variant={v.variant_id}>
+            <Text style={styles.title}>{[v.name, v.variant_name].filter(Boolean).join(' ')}</Text>
+            <Text style={styles.muted}>{v.sku} • {money(v.price)} • {v.available} in stock</Text>
+          </WithThumb>
         </Pressable>
       ))}
 
       {lines.length ? lines.map((l) => (
         <View key={l.key} style={styles.line}>
           <View style={styles.lineTop}>
+            <ProductThumb variant={l.product_variant_id} sku={l.sku} />
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{l.name}</Text>
               <Text style={[styles.muted, l.qty > l.available && styles.warn]}>{l.sku} • {l.available} in stock{l.qty > l.available ? ' — more than in stock' : ''}</Text>

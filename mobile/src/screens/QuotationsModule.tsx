@@ -1,4 +1,5 @@
 import * as Linking from 'expo-linking'
+import { WithThumb } from '../ProductThumb'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
@@ -179,7 +180,7 @@ export function QuotationsModule({ token, onOpenInvoice }: { token: string; onOp
               <KeyValue label="Status" value={LABEL[detail.q.status] ?? detail.q.status} />
               <KeyValue label="Customer" value={`${detail.q.name} • ${detail.q.phone}`} />
               <KeyValue label="Address" value={detail.q.address} />
-              {detail.q.items.map((i, n) => <KeyValue key={n} label={`${i.qty} × ${i.name}`} value={money(i.line_total)} />)}
+              {detail.q.items.map((i, n) => <WithThumb key={n} sku={i.sku}><KeyValue label={`${i.qty} × ${i.name}`} value={money(i.line_total)} /></WithThumb>)}
               <KeyValue label="Delivery" value={money(detail.q.delivery_charge)} />
               <KeyValue label="Total" value={money(detail.q.grand_total)} />
               {detail.q.notes ? <Text style={styles.muted}>{detail.q.notes}</Text> : null}

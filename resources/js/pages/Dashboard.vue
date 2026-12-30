@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { AlertTriangle, ArrowRight, Banknote, Boxes, ClipboardList, FileWarning, PackageX, Receipt, Truck, Wallet } from 'lucide-vue-next';
 import { computed } from 'vue';
@@ -175,7 +176,7 @@ const hasAttention = computed(() => attention.value.some((a) => a.n > 0));
                                 <thead class="text-muted-foreground text-left"><tr><th class="py-1">{{ t('dashboard.product') }}</th><th class="py-1 text-right">{{ t('dashboard.sale') }}</th><th class="py-1 text-right">{{ t('dashboard.cost') }}</th><th class="py-1 text-right">{{ t('dashboard.margin') }}</th></tr></thead>
                                 <tbody>
                                     <tr v-for="row in money.productMargins.slice(0, 8)" :key="(row.product ?? '') + (row.variant ?? '')" class="border-t">
-                                        <td class="py-1.5">{{ row.product }}<span v-if="row.variant" class="text-muted-foreground"> / {{ row.variant }}</span></td>
+                                        <td class="py-1.5"><ProductThumb :variant="row.variant_id" :size="32" class="mr-2" />{{ row.product }}<span v-if="row.variant" class="text-muted-foreground"> / {{ row.variant }}</span></td>
                                         <td class="py-1.5 text-right"><MoneyText :amount="row.sale_price" /></td><td class="py-1.5 text-right"><MoneyText :amount="row.cost_price" /></td>
                                         <td class="py-1.5 text-right font-medium" :class="row.margin < 15 ? 'text-destructive' : 'text-success'">{{ row.margin }}%</td>
                                     </tr>

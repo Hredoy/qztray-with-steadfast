@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -48,7 +49,7 @@ function receive() {
                 </thead>
                 <tbody>
                     <tr v-for="(i, n) in purchase.items" :key="i.id" class="border-t">
-                        <td class="p-2">{{ i.name }}</td><td class="p-2 text-center">{{ i.quantity }}</td>
+                        <td class="p-2"><ProductThumb :variant="i.product_variant_id" class="mr-2" />{{ i.name }}</td><td class="p-2 text-center">{{ i.quantity }}</td>
                         <td class="p-2 text-center">{{ i.unit_cost }}</td><td class="p-2 text-center">{{ i.received }}</td>
                         <td v-if="canReceive" class="p-2">
                             <input v-model.number="form.lines[n].quantity" type="number" min="0" class="bg-background h-9 w-20 rounded-md border px-2" :aria-label="t('purchasing.receiveQty')" />

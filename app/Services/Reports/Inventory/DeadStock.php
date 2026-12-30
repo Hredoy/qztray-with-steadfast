@@ -52,7 +52,7 @@ class DeadStock extends InventoryReport
             ->havingRaw('COALESCE(SUM(stock_levels.on_hand), 0) > 0')
             ->havingRaw('(MAX(ls.last_sold) IS NULL OR MAX(ls.last_sold) < ?)', [$cutoff])
             ->get()->map(fn ($r) => [
-                'name' => $this->label($r), 'sku' => $r->sku, 'on_hand' => (int) $r->on_hand, 'value' => round((int) $r->on_hand * (float) $r->unit_cost, 2),
+                'name' => $this->label($r), 'sku' => $r->sku, 'variant_id' => (int) $r->vid, 'on_hand' => (int) $r->on_hand, 'value' => round((int) $r->on_hand * (float) $r->unit_cost, 2),
                 'last_sold' => $r->last_sold ? substr((string) $r->last_sold, 0, 10) : '', 'idle_days' => $r->last_sold ? (int) CarbonImmutable::parse($r->last_sold)->diffInDays(now(), true) : null,
             ])->sortByDesc('value');
     }

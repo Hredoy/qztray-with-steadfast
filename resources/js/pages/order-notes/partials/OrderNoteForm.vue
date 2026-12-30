@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ProductSelect, { type LookupVariant } from "@/components/ProductSelect.vue";
@@ -92,6 +93,7 @@ watch(
             <label class="mb-1 block text-sm font-medium">Product List</label>
             <ProductSelect mode="sale" allow-preorder @select="addLine" />
             <div v-for="(l, i) in lines" :key="l.variant_id" class="mt-2 flex items-center gap-2 text-sm">
+                <ProductThumb :variant="l.variant_id" :size="32" />
                 <span class="flex-1 truncate">{{ l.name }}<template v-if="l.variant_name"> ({{ l.variant_name }})</template></span>
                 <input v-model.number="l.unit" type="number" min="0" class="w-20 rounded border p-1 text-right" />
                 <input v-model.number="l.qty" type="number" min="1" class="w-16 rounded border p-1 text-center" />

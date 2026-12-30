@@ -31,7 +31,7 @@ class PurchaseReturnController extends Controller
                 'id' => $purchase->id,
                 'label' => $purchase->invoice_number ?? "#{$purchase->id}",
                 'items' => $purchase->items->filter(fn ($i) => $i->product_variant_id)->map(fn ($i) => [
-                    'id' => $i->id, 'name' => trim($i->product_name.' '.$i->variant_name), 'unit_cost' => (float) $i->unit_cost,
+                    'id' => $i->id, 'product_variant_id' => $i->product_variant_id, 'name' => trim($i->product_name.' '.$i->variant_name), 'unit_cost' => (float) $i->unit_cost,
                     'returnable' => $this->service->returnable($i), 'in_stock' => $i->variant ? StockLevel::totalOnHand($i->variant->id) : 0,
                 ])->values(),
             ] : null,
@@ -62,6 +62,7 @@ class PurchaseReturnController extends Controller
             'total' => (float) $purchaseReturn->total, 'credit_applied' => (float) $purchaseReturn->credit_applied, 'notes' => $purchaseReturn->notes,
             'supplier' => $purchaseReturn->supplier, 'purchase' => $purchaseReturn->purchaseImport,
             'items' => $purchaseReturn->items->map(fn ($i) => [
+                'product_variant_id' => $i->purchaseImportItem->product_variant_id,
                 'name' => trim($i->purchaseImportItem->product_name.' '.$i->purchaseImportItem->variant_name),
                 'quantity' => $i->quantity, 'unit_cost' => (float) $i->unit_cost, 'total' => (float) $i->total,
             ]),

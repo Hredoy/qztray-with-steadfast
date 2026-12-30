@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ChevronDown, Copy, MoreHorizontal, Phone, RefreshCw } from 'lucide-vue-next';
@@ -315,7 +316,8 @@ const summaryRow = 'focus-visible:ring-ring min-h-11 cursor-pointer rounded px-4
                         <p v-if="!items.length" class="text-muted-foreground py-3 text-sm">{{ t('fulfillment.show.noItems') }}</p>
                         <ul v-else class="divide-y text-sm">
                             <li v-for="it in items" :key="it.id" class="flex items-start justify-between gap-3 py-3">
-                                <div class="min-w-0">
+                                <ProductThumb :variant="it.product_variant_id" :sku="it.sku" :size="48" />
+                                <div class="min-w-0 flex-1">
                                     <p class="font-medium break-words">{{ it.name }}</p>
                                     <p class="text-muted-foreground tabular-nums">
                                         {{ it.qty }} × {{ money(it.unit_price) }}

@@ -95,6 +95,7 @@ class ShopAccountController extends Controller
                 'id' => $o->id, 'number' => $o->number, 'date' => $o->created_at->toDateString(),
                 'total' => $view['total'], 'status' => $view['status'], 'stage' => $view['stage'], 'expired' => $view['expired'], 'pay_by' => $view['pay_by'],
                 'items' => $o->items->map(fn ($i) => "{$i->name} × {$i->qty}")->implode(', '),
+                'variants' => $o->items->pluck('product_variant_id')->filter()->unique()->values(),
                 'url' => '/o/'.Checkout::token($o->client_key),
                 'can_cancel' => $o->status === 'pending' && ! $o->proofs()->exists() && ! $view['expired'],
             ];

@@ -48,7 +48,7 @@ class PreorderDemandReport extends ReportQuery
         return app(DemandPool::class)->groups()
             ->when($f['q'], fn ($c, $s) => $c->filter(fn ($g) => str_contains(mb_strtolower($g['name'].' '.$g['sku']), mb_strtolower($s))))
             ->map(fn ($g) => [
-                'name' => $g['name'], 'sku' => $g['sku'], 'demanded' => $g['demanded'], 'quoted' => $g['quoted'], 'ordered' => $g['ordered'], 'to_buy' => $g['to_buy'],
+                'name' => $g['name'], 'sku' => $g['sku'], 'variant_id' => $g['variant_id'] ?? null, 'demanded' => $g['demanded'], 'quoted' => $g['quoted'], 'ordered' => $g['ordered'], 'to_buy' => $g['to_buy'],
                 'customers' => count($g['rows']), 'oldest' => collect($g['rows'])->pluck('deposit_at')->filter()->min() ? substr((string) collect($g['rows'])->pluck('deposit_at')->filter()->min(), 0, 10) : '',
             ]);
     }

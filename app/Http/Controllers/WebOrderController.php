@@ -41,7 +41,7 @@ class WebOrderController extends Controller
                 'total' => (float) $webOrder->total,
                 'deposit' => $webOrder->pricing['deposit'] ?? null,
                 'hold_expired' => $webOrder->status === 'pending' && ! $webOrder->isHolding(),
-                'items' => $webOrder->items->map->only(['name', 'qty', 'unit_price', 'line_total']),
+                'items' => $webOrder->items->map->only(['product_variant_id', 'name', 'qty', 'unit_price', 'line_total']),
                 'proofs' => $webOrder->proofs->map(fn (WebPaymentProof $p) => [
                     'url' => $api ? "/api/mobile/web-orders/{$webOrder->id}/proofs/{$p->id}" : route('web-orders.proof', [$webOrder, $p], false),
                     'id' => $p->id,

@@ -163,7 +163,7 @@ class StockValuation extends InventoryReport
             $expected = $remaining * ((float) $v->sale_price - $rate);
 
             return [
-                'name' => $this->label($v), 'sku' => $v->sku, 'purchased' => $purchased, 'unit_purchase' => round($rate, 2), 'purchase_cost' => round($purchased * $rate, 2), 'sold' => $sold,
+                'name' => $this->label($v), 'sku' => $v->sku, 'variant_id' => (int) $vid, 'purchased' => $purchased, 'unit_purchase' => round($rate, 2), 'purchase_cost' => round($purchased * $rate, 2), 'sold' => $sold,
                 'unit_sale' => round($unitSale, 2), 'revenue' => round($revenue, 2), 'sale_value' => round($revenue + $remaining * (float) $v->sale_price, 2), 'realized' => round($realized, 2), 'remaining' => $remaining,
                 'expected' => round($expected, 2), 'total_profit' => round($realized + $expected, 2), 'on_hand' => (int) $v->on_hand,
             ];
@@ -186,7 +186,7 @@ class StockValuation extends InventoryReport
         $f['stock'] === 'out' && $q->havingRaw('COALESCE(SUM(stock_levels.on_hand), 0) <= 0');
 
         return $q->get()->map(fn ($r) => [
-            'name' => $this->label($r), 'sku' => $r->sku, 'on_hand' => (int) $r->on_hand, 'reserved' => (int) $r->reserved, 'available' => (int) $r->on_hand - (int) $r->reserved,
+            'name' => $this->label($r), 'sku' => $r->sku, 'variant_id' => (int) $r->vid, 'on_hand' => (int) $r->on_hand, 'reserved' => (int) $r->reserved, 'available' => (int) $r->on_hand - (int) $r->reserved,
             'unit_cost' => round((float) $r->unit_cost, 2), 'value' => round((int) $r->on_hand * (float) $r->unit_cost, 2), 'retail' => round((int) $r->on_hand * (float) $r->sale_price, 2),
         ])->sortByDesc('value');
     }

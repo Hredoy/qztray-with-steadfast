@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, router } from '@inertiajs/vue3';
 import axios from 'axios';
 import { Minus, Pause, Plus, Printer, Trash2, UserRound, X } from 'lucide-vue-next';
@@ -239,7 +240,7 @@ const methodKeys = ['bkash', 'nagad', 'bank'] as const;
                         <ul v-else class="grid gap-2">
                             <li v-for="(l, i) in lines" :key="l.product_variant_id" class="rounded-xl border p-3" :class="overStock(l) ? 'border-destructive' : ''">
                                 <div class="flex items-start justify-between gap-2">
-                                    <div class="min-w-0"><p class="truncate font-medium">{{ l.name }}</p><p class="text-muted-foreground text-xs">{{ l.sku }} · {{ money(shown(l)) }}</p></div>
+                                    <ProductThumb :variant="l.product_variant_id" :size="48" /><div class="min-w-0 flex-1"><p class="truncate font-medium">{{ l.name }}</p><p class="text-muted-foreground text-xs">{{ l.sku }} · {{ money(shown(l)) }}</p></div>
                                     <p class="font-semibold tabular-nums">{{ totals ? money(totals.lines[i]?.total ?? 0) : '' }}</p>
                                 </div>
                                 <div class="mt-2 flex flex-wrap items-center gap-2">

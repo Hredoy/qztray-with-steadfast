@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { WithThumb } from '../ProductThumb'
 import { Alert, Image, Text, View } from 'react-native'
 
 import { apiRequest } from '../api'
@@ -33,7 +34,7 @@ type Detail = {
     deposit: number | null
     hold_expired: boolean
     reject_reason: string | null
-    items: { name: string; qty: number; line_total: string }[]
+    items: { name: string; qty: number; line_total: string; product_variant_id?: number | null }[]
     proofs: Proof[]
   }
   invoice: { due: number; booked: boolean } | null
@@ -133,7 +134,7 @@ export function WebOrdersModule({ token }: { token: string }) {
               <KeyValue label={o.name} value={o.phone} />
               <Text style={{ color: colors.text }}>{`${o.address}, ${o.thana}, ${o.district}`}</Text>
               {o.items.map((i, n) => (
-                <KeyValue key={n} label={`${i.name} × ${i.qty}`} value={`৳${Number(i.line_total)}`} />
+                <WithThumb key={n} variant={i.product_variant_id}><KeyValue label={`${i.name} × ${i.qty}`} value={`৳${Number(i.line_total)}`} /></WithThumb>
               ))}
               <KeyValue label="Total" value={`৳${o.total}`} />
               <KeyValue label="Payment" value={o.payment_method} />

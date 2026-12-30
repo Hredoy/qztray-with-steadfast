@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import FileDrop from '@/components/app/FileDrop.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
@@ -73,7 +74,7 @@ const apply = () =>
                 <template v-else>
                     <p class="text-sm font-medium">{{ t('inventory.count.previewOk', { n: previewRows.length }) }}</p>
                     <ul class="mt-1 text-sm">
-                        <li v-for="v in previewRows" :key="v.id">
+                        <li v-for="v in previewRows" :key="v.id"><ProductThumb :variant="v.id" :size="32" class="mr-2" />
                             {{ v.name }} {{ v.variant_name }}: {{ v.system_qty }} → {{ preview.counts[v.id] }}
                             ({{ preview.counts[v.id] - v.system_qty > 0 ? '+' : '' }}{{ preview.counts[v.id] - v.system_qty }})
                         </li>
@@ -94,7 +95,7 @@ const apply = () =>
                 </TableHeader>
                 <TableBody>
                     <TableRow v-for="v in variants" :key="v.id">
-                        <TableCell>{{ v.name }} <span class="text-muted-foreground">{{ v.variant_name }}</span></TableCell>
+                        <TableCell><ProductThumb :variant="v.id" class="mr-2" />{{ v.name }} <span class="text-muted-foreground">{{ v.variant_name }}</span></TableCell>
                         <TableCell>{{ v.sku }}</TableCell>
                         <TableCell class="text-end">{{ v.system_qty }}</TableCell>
                         <TableCell>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import BarcodeInput from '@/components/BarcodeInput.vue';
@@ -229,6 +230,7 @@ function confirm() {
                             :class="item._new ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''"
                         >
                             <td class="p-2">
+                                <ProductThumb :sku="item.sku" :size="32" class="mb-1" />
                                 <input
                                     v-model="item.product_name"
                                     :disabled="purchaseImport.status === 'received'"

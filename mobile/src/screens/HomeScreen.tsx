@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
+import { WithThumb, ProductThumb } from '../ProductThumb'
 import * as DocumentPicker from 'expo-document-picker'
 import * as Linking from 'expo-linking'
 import * as Notifications from 'expo-notifications'
@@ -1388,7 +1389,7 @@ function ProductsModule({ token }: { token: string }) {
       ) : items.length ? (
         items.map((item) => (
           <Card key={item.id}>
-            <KeyValue label={item.name} value={`Stock ${item.total_stock}`} />
+            <WithThumb product={item.id} size={64}><KeyValue label={item.name} value={`Stock ${item.total_stock}`} /></WithThumb>
             <Button label="Edit, photos & video" variant="secondary" onPress={() => setEditId(item.id)} />
             {item.variants.map((variant) => (
               <KeyValue
@@ -1513,6 +1514,7 @@ function ImportsModule({ token }: { token: string }) {
       <AppModal visible={modalVisible} title="Import Review" onClose={() => setModalVisible(false)}>
         {selected?.items?.map((item, index) => (
           <Card key={`${item.id}-${index}`}>
+            <ProductThumb variant={item.product_variant_id} sku={item.sku} size={64} />
             <Input label="Product" value={item.product_name} onChangeText={(value) => updateItem(index, { product_name: value })} />
             <Input label="Variant" value={item.variant_name ?? ''} onChangeText={(value) => updateItem(index, { variant_name: value })} />
             <Input label="SKU" value={item.sku ?? ''} onChangeText={(value) => updateItem(index, { sku: value })} />

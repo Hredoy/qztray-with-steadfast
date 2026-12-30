@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, router } from '@inertiajs/vue3';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -157,7 +158,7 @@ async function printPdf() {
                         <template v-for="product in products" :key="product.id">
                             <!-- product header row -->
                             <tr class="border-b bg-gray-100/60 dark:bg-gray-700/40">
-                                <td colspan="3" class="px-3 py-2 font-semibold text-gray-700 dark:text-gray-300">
+                                <td colspan="3" class="px-3 py-2 font-semibold text-gray-700 dark:text-gray-300"><ProductThumb :product="product.id" :size="32" class="mr-2" />
                                     {{ product.name }}
                                 </td>
                             </tr>
@@ -168,7 +169,7 @@ async function printPdf() {
                                 :key="v.id"
                                 class="border-b hover:bg-gray-50 dark:hover:bg-gray-800/50"
                             >
-                                <td class="p-3 pl-7 text-gray-600 dark:text-gray-400">
+                                <td class="p-3 pl-7 text-gray-600 dark:text-gray-400"><ProductThumb :variant="v.id" :size="32" class="mr-2" />
                                     {{ v.variant_name ?? '(default)' }}
                                 </td>
                                 <td class="p-3">

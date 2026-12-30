@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import PageHeader from '@/components/app/PageHeader.vue';
@@ -32,7 +33,7 @@ const { t } = useI18n();
                 <table class="w-full text-sm">
                     <thead><tr class="text-left"><th class="p-2">{{ t('saleReturns.product') }}</th><th class="p-2">{{ t('saleReturns.qty') }}</th><th class="p-2">{{ t('saleReturns.condition') }}</th><th class="p-2">{{ t('saleReturns.unitPrice') }}</th><th class="p-2 text-right">{{ t('saleReturns.total') }}</th></tr></thead>
                     <tbody>
-                        <tr v-for="(i, n) in saleReturn.items" :key="n" class="border-t"><td class="p-2">{{ i.name }}</td><td class="p-2">{{ i.qty }}</td><td class="p-2">{{ t(`saleReturns.${i.condition}`) }}</td><td class="p-2">{{ i.unit_price }}</td><td class="p-2 text-right">{{ i.total }}</td></tr>
+                        <tr v-for="(i, n) in saleReturn.items" :key="n" class="border-t"><td class="p-2"><ProductThumb :variant="i.product_variant_id" class="mr-2" />{{ i.name }}</td><td class="p-2">{{ i.qty }}</td><td class="p-2">{{ t(`saleReturns.${i.condition}`) }}</td><td class="p-2">{{ i.unit_price }}</td><td class="p-2 text-right">{{ i.total }}</td></tr>
                         <tr class="border-t font-medium"><td class="p-2" colspan="4">{{ t('saleReturns.total') }}</td><td class="p-2 text-right">{{ saleReturn.total }}</td></tr>
                     </tbody>
                 </table>

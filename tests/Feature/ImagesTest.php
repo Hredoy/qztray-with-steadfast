@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Product;
+use App\Models\User;
 use App\Support\Images;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -71,5 +73,18 @@ class ImagesTest extends TestCase
         $this->assertNull(Images::encode($header, 100, 100));
         $this->expectException(ValidationException::class);
         Images::store(UploadedFile::fake()->createWithContent('huge.png', $header), 'products');
+    }
+
+    public function test_a_line_can_ask_for_its_products_picture_and_visitors_only_see_published_ones(): void
+    {
+        $product = Product::create(['name' => 'Mirror', 'sku' => 'M-1']);
+        $product->forceFill(['image_path' => 'products/a.webp', 'show_online' => false])->save();
+        $variant = $product->variants()->first() ?? $product->variants()->create(['variant_name' => 'Pink', 'sku' => 'M-1-P']);
+
+        $this->get("/photo/96?variant={$variant->id}")->assertNotFound();
+        $this->actingAs(User::factory()->create());
+        $this->get("/photo/96?variant={$variant->id}")->assertRedirect('/img/96/products/a.webp');
+        $this->get('/photo/96?sku=M-1')->assertRedirect('/img/96/products/a.webp');
+        $this->get('/photo/96?sku=nothing')->assertNotFound();
     }
 }

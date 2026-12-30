@@ -70,7 +70,7 @@ class PurchaseController extends Controller
                 'invoice_number' => $purchase->invoice_number, 'invoice_date' => $purchase->invoice_date?->toDateString(),
                 'total_amount' => $purchase->total_amount, 'amount_paid' => $purchase->amount_paid, 'due' => $purchase->due,
                 'items' => $purchase->items->map(fn ($i) => [
-                    'id' => $i->id, 'name' => trim($i->product_name.' '.$i->variant_name), 'sku' => $i->sku, 'quantity' => $i->quantity,
+                    'id' => $i->id, 'product_variant_id' => $i->product_variant_id, 'name' => trim($i->product_name.' '.$i->variant_name), 'sku' => $i->sku, 'quantity' => $i->quantity,
                     'unit_cost' => $i->unit_cost, 'set_cost' => $i->set_cost, 'last_cost' => $i->variant?->last_cost,
                     'received' => (int) $purchase->receipts->flatMap->items->where('purchase_import_item_id', $i->id)->sum('quantity'),
                 ])->values(),

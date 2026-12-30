@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -52,7 +53,7 @@ const sel = 'bg-background h-9 rounded-md border px-2 text-sm';
                     <tbody>
                         <tr v-for="c in changes.data" :key="c.id" class="border-t">
                             <td class="p-2">{{ c.created_at }}</td>
-                            <td class="p-2">{{ c.product }} {{ c.variant_name }} <span class="text-muted-foreground text-xs">{{ c.sku }}</span></td>
+                            <td class="p-2"><ProductThumb :variant="c.variant_id" :sku="c.sku" :size="32" class="mr-2" />{{ c.product }} {{ c.variant_name }} <span class="text-muted-foreground text-xs">{{ c.sku }}</span></td>
                             <td class="p-2">{{ c.list }}</td>
                             <td class="p-2">{{ c.old_price ?? '—' }}</td>
                             <td class="p-2">{{ c.new_price }}</td>

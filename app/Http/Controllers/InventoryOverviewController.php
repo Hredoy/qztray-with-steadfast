@@ -64,7 +64,7 @@ class InventoryOverviewController extends Controller
         }
 
         $rows = $q->paginate(self::PER_PAGE)->withQueryString()->through(fn ($m) => [
-            'id' => $m->id, 'at' => (string) $m->created_at, 'name' => $m->name, 'variant_name' => $m->variant_name, 'sku' => $m->sku,
+            'id' => $m->id, 'variant_id' => $m->product_variant_id, 'at' => (string) $m->created_at, 'name' => $m->name, 'variant_name' => $m->variant_name, 'sku' => $m->sku,
             'type' => $m->type, 'qty' => $m->qty, 'on_hand_after' => $m->on_hand_after, 'reserved_delta' => $m->reserved_delta,
             'reason' => $m->reason, 'user' => $m->user_name, 'ref' => $m->ref_type ? "{$m->ref_type} #{$m->ref_id}" : null,
         ]);

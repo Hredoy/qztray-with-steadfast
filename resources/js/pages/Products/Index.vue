@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductThumb from '@/components/app/ProductThumb.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import type { ColumnDef } from '@tanstack/vue-table';
 import { ChevronRight } from 'lucide-vue-next';
@@ -72,7 +73,7 @@ const columns = computed<ColumnDef<Product>[]>(() => [
             const open = expanded.value.includes(p.id);
             return h('div', [
                 h('button', { type: 'button', class: 'inline-flex items-center gap-1 font-medium', 'aria-expanded': open, onClick: () => toggle(expanded, p.id) }, [
-                    h(ChevronRight, { class: ['size-4 transition-transform', open ? 'rotate-90' : ''] }), p.name,
+                    h(ChevronRight, { class: ['size-4 transition-transform', open ? 'rotate-90' : ''] }), h(ProductThumb, { product: p.id, size: 40, class: 'mx-1' }), p.name,
                 ]),
                 open ? variantList(p) : null,
             ]);
@@ -135,6 +136,7 @@ const confirmText = computed(() => {
                 <template #mobile-card="{ row }">
                     <div class="flex items-start gap-3">
                         <input type="checkbox" class="mt-1 size-5" :checked="selected.includes(row.id)" :aria-label="row.name" @change="toggle(selected, row.id)" />
+                        <ProductThumb :product="row.id" :size="56" />
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center justify-between gap-2">
                                 <Link :href="route('products.edit', row.id)" class="truncate font-medium underline">{{ row.name }}</Link>
