@@ -107,6 +107,7 @@ class ProductController extends Controller
             'filters' => $request->only(['search', 'category_id', 'brand_id', 'status', 'stock', 'sort']),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
             'brands' => Brand::orderBy('name')->get(['id', 'name']),
+            'canDelete' => Gate::allows('catalog.manage'),
         ]);
     }
 
@@ -115,10 +116,16 @@ class ProductController extends Controller
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer', 'exists:products,id'],
-            'action' => ['required', 'in:status,category'],
+            'action' => ['required', 'in:status,category,delete'],
             'status' => ['required_if:action,status', 'in:active,inactive'],
             'category_id' => ['required_if:action,category', 'exists:categories,id'],
         ]);
+
+        if ($data['action'] === 'delete') {
+            Gate::authorize('catalog.manage');
+
+            return $this->delete($data['ids']);
+        }
 
         Product::whereIn('id', $data['ids'])->update(
             $data['action'] === 'status' ? ['status' => $data['status']] : ['category_id' => $data['category_id']]
@@ -237,6 +244,42 @@ class ProductController extends Controller
         }
 
         return redirect()->route('products.index')->with('success', 'Product updated.');
+    }
+
+    /** Products with no history are removed; the rest are archived so sales and stock records keep their product. */
+    private function delete(array $ids)
+    {
+        $sync = app(ProductVariantSync::class);
+        $media = app(ProductMedia::class);
+        $deleted = $archived = 0;
+
+        foreach (Product::with('variants')->findMany($ids) as $product) {
+            if (DB::table('purchase_import_items')->where('product_id', $product->id)->exists()
+                || $product->variants->contains(fn ($v) => $sync->isReferenced($v))) {
+                $product->update(['status' => 'inactive']);
+                $archived++;
+
+                continue;
+            }
+
+            $photos = \App\Models\ProductImage::where('product_id', $product->id)->get();
+            $video = $product->video_path;
+            DB::transaction(function () use ($product) {
+                DB::table('promotion_targets')->where('target_type', 'product')->where('target_id', $product->id)->delete();
+                DB::table('stock_levels')->whereIn('product_variant_id', $product->variants->pluck('id'))->delete();
+                $product->delete();
+            });
+            // Files go only after the rows are gone for good.
+            Storage::disk('public')->delete($photos->flatMap(fn ($i) => [$i->path, $i->original_path])->push($video)->filter()->values()->all());
+            $deleted++;
+        }
+
+        $message = array_filter([
+            $deleted ? "{$deleted} product(s) deleted." : null,
+            $archived ? "{$archived} product(s) have sales or stock history, so they were archived (set inactive) instead." : null,
+        ]);
+
+        return back()->with('success', implode(' ', $message));
     }
 
     /** Optional opening stock on product add: recorded as a manual inventory adjustment, never as a purchase. */

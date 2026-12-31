@@ -83,6 +83,9 @@
     "saveCount": "Save Count",
     "stock": "Stock",
     "list": {
+        "delete": "Delete",
+        "deleteTitle": "Delete product?",
+        "deleteBody": "Delete {what}? This cannot be undone. A product with sales or stock history is archived instead, so your records stay intact.",
         "title": "Products & Stock",
         "barcodes": "Barcode Labels",
         "stockLabel": "Stock",

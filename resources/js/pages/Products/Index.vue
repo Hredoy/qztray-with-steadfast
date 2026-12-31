@@ -26,6 +26,7 @@ const props = defineProps<{
     filters: Record<string, string | undefined>;
     categories: Named[];
     brands: Named[];
+    canDelete: boolean;
 }>();
 const { t } = useI18n();
 
@@ -47,6 +48,7 @@ const selected = ref<number[]>([]);
 const toggle = (list: typeof expanded, id: number) => {
     list.value = list.value.includes(id) ? list.value.filter((i) => i !== id) : [...list.value, id];
 };
+const toggleRow = (id: number) => toggle(selected, id);
 const allSelected = computed(() => props.products.data.length > 0 && props.products.data.every((p) => selected.value.includes(p.id)));
 const toggleAll = () => (selected.value = allSelected.value ? [] : props.products.data.map((p) => p.id));
 const money = (v: number | string | null) => Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -63,7 +65,7 @@ const columns = computed<ColumnDef<Product>[]>(() => [
     {
         id: 'select',
         header: () => h('input', { type: 'checkbox', class: 'size-5', checked: allSelected.value, 'aria-label': t('products.list.selectAll'), onChange: toggleAll }),
-        cell: ({ row }) => h('input', { type: 'checkbox', class: 'size-5', checked: selected.value.includes(row.original.id), 'aria-label': row.original.name, onChange: () => toggle(selected, row.original.id) }),
+        cell: ({ row }) => h('input', { type: 'checkbox', class: 'size-5', checked: selected.value.includes(row.original.id), 'aria-label': row.original.name, onChange: () => toggleRow(row.original.id) }),
     },
     {
         id: 'name',
@@ -83,17 +85,22 @@ const columns = computed<ColumnDef<Product>[]>(() => [
     { id: 'category', header: t('products.category'), cell: ({ row }) => row.original.category ?? '—' },
     { id: 'status', header: t('products.status'), cell: ({ row }) => h(StatusBadge, { status: row.original.status }) },
     { id: 'stock', header: t('products.list.stockLabel'), cell: ({ row }) => h('span', { class: ['tabular-nums font-semibold', row.original.total_stock <= 0 ? 'text-destructive' : ''] }, String(row.original.total_stock)) },
-    { id: 'actions', header: '', cell: ({ row }) => h(Link, { href: route('products.edit', row.original.id), class: 'underline' }, () => t('catalog.edit')) },
+    { id: 'actions', header: '', cell: ({ row }) => h('div', { class: 'flex items-center gap-3' }, [
+        h(Link, { href: route('products.edit', row.original.id), class: 'underline' }, () => t('catalog.edit')),
+        props.canDelete ? h('button', { type: 'button', class: 'text-destructive underline', onClick: () => askDelete([row.original.id], row.original.name) }, t('products.list.delete')) : null,
+    ]) },
 ]);
 
 // Bulk actions
-const pending = ref<{ action: 'status' | 'category'; status?: string; category_id?: string } | null>(null);
+const pending = ref<{ action: 'status' | 'category' | 'delete'; status?: string; category_id?: string; ids: number[]; name?: string } | null>(null);
 const confirmOpen = ref(false);
 const bulkCategory = ref('');
-function ask(p: NonNullable<typeof pending.value>) { pending.value = p; confirmOpen.value = true; }
+function ask(p: Omit<NonNullable<typeof pending.value>, 'ids'>) { pending.value = { ...p, ids: selected.value }; confirmOpen.value = true; }
+function askDelete(ids: number[], name?: string) { pending.value = { action: 'delete', ids, name }; confirmOpen.value = true; }
 function apply() {
     if (!pending.value) return;
-    router.post(route('products.bulk'), { ids: selected.value, ...pending.value }, {
+    const { name: _name, ...payload } = pending.value;
+    router.post(route('products.bulk'), payload, {
         preserveScroll: true,
         onSuccess: () => (selected.value = []),
         onFinish: () => (confirmOpen.value = false),
@@ -102,8 +109,9 @@ function apply() {
 const confirmText = computed(() => {
     const p = pending.value;
     if (!p) return '';
+    if (p.action === 'delete') return t('products.list.deleteBody', { what: p.name ?? t('products.list.selected', { count: p.ids.length }) });
     const what = p.action === 'status' ? t(`products.${p.status}`) : (props.categories.find((c) => String(c.id) === p.category_id)?.name ?? '');
-    return t('products.list.confirmBody', { count: selected.value.length, what });
+    return t('products.list.confirmBody', { count: p.ids.length, what });
 });
 </script>
 
@@ -130,12 +138,13 @@ const confirmText = computed(() => {
                     <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
                 </select>
                 <Button size="sm" variant="outline" class="h-11 sm:h-8" :disabled="!bulkCategory" @click="ask({ action: 'category', category_id: bulkCategory })">{{ t('products.list.setCategory') }}</Button>
+                <Button v-if="canDelete" size="sm" variant="destructive" class="h-11 sm:h-8" @click="askDelete(selected)">{{ t('products.list.delete') }}</Button>
             </div>
 
             <DataTable :columns="columns" :rows="products.data" :page="products.current_page" :per-page="products.per_page" :total="products.total">
                 <template #mobile-card="{ row }">
                     <div class="flex items-start gap-3">
-                        <input type="checkbox" class="mt-1 size-5" :checked="selected.includes(row.id)" :aria-label="row.name" @change="toggle(selected, row.id)" />
+                        <input type="checkbox" class="mt-1 size-5" :checked="selected.includes(row.id)" :aria-label="row.name" @change="toggleRow(row.id)" />
                         <ProductThumb :product="row.id" :size="56" />
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center justify-between gap-2">
@@ -153,12 +162,13 @@ const confirmText = computed(() => {
                                     </li>
                                 </ul>
                             </details>
+                            <Button v-if="canDelete" size="sm" variant="outline" class="text-destructive h-11" @click="askDelete([row.id], row.name)">{{ t('products.list.delete') }}</Button>
                         </div>
                     </div>
                 </template>
             </DataTable>
         </div>
 
-        <ConfirmDialog v-model:open="confirmOpen" :title="t('products.list.confirmTitle')" :description="confirmText" @confirm="apply" />
+        <ConfirmDialog v-model:open="confirmOpen" :title="pending?.action === 'delete' ? t('products.list.deleteTitle') : t('products.list.confirmTitle')" :description="confirmText" :destructive="pending?.action === 'delete'" :confirm-label="pending?.action === 'delete' ? t('products.list.delete') : undefined" @confirm="apply" />
     </AppLayout>
 </template>
