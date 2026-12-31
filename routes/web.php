@@ -237,6 +237,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('purchase-imports/extract', [PurchaseImportController::class, 'extract'])->name('purchase-imports.extract');
     Route::get('purchase-imports/{purchaseImport}', [PurchaseImportController::class, 'show'])->name('purchase-imports.show');
     Route::post('purchase-imports/{purchaseImport}/confirm', [PurchaseImportController::class, 'confirm'])->name('purchase-imports.confirm');
+    Route::delete('purchase-imports/{purchaseImport}', [PurchaseImportController::class, 'destroy'])->name('purchase-imports.destroy')->middleware('can:inventory.manage');
     Route::post('purchase-imports/{purchaseImport}/costs', [PurchaseImportController::class, 'storeCost'])->name('purchase-imports.costs.store');
     Route::delete('purchase-imports/{purchaseImport}/costs/{cost}', [PurchaseImportController::class, 'destroyCost'])->name('purchase-imports.costs.destroy');
 

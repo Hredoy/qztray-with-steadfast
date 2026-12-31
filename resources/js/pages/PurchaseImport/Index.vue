@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import ConfirmDialog from '@/components/app/ConfirmDialog.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 import { useI18n } from 'vue-i18n';
@@ -17,9 +19,18 @@ defineProps<{
         total_amount: number;
         status: 'draft' | 'ordered' | 'partial' | 'received' | 'cancelled';
         items_count: number;
+        deletable: boolean;
         created_at: string;
     }[];
 }>();
+
+const page = usePage();
+const confirmOpen = ref(false);
+const toDelete = ref<{ id: number; original_filename: string; supplier: string | null }>();
+function remove() {
+    if (!toDelete.value) return;
+    router.delete(route('purchase-imports.destroy', toDelete.value.id), { preserveScroll: true, onFinish: () => (confirmOpen.value = false) });
+}
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: route('dashboard') },
@@ -44,6 +55,8 @@ const breadcrumbs: BreadcrumbItem[] = [
             </div>
 
             <Link :href="route('purchase-imports.index', showAll ? {} : { all: 1 })" class="w-fit text-sm underline">{{ showAll ? t('purchasing.hideCancelled') : t('purchasing.showCancelled') }}</Link>
+
+            <p v-if="page.props.errors.error" class="text-destructive text-sm">{{ page.props.errors.error }}</p>
 
             <div class="overflow-x-auto rounded-xl border">
                 <table class="min-w-full text-sm">
@@ -83,6 +96,7 @@ const breadcrumbs: BreadcrumbItem[] = [
                             <td class="p-3 text-gray-500">{{ row.created_at }}</td>
                             <td class="p-3">
                                 <Link :href="route('purchase-imports.show', row.id)" class="underline text-blue-600">View</Link>
+                                <button v-if="row.deletable" type="button" class="text-destructive ml-3 underline" @click="toDelete = row; confirmOpen = true">{{ t('purchasing.delete') }}</button>
                             </td>
                         </tr>
                         <tr v-if="!imports.length">
@@ -91,6 +105,7 @@ const breadcrumbs: BreadcrumbItem[] = [
                     </tbody>
                 </table>
             </div>
+            <ConfirmDialog v-model:open="confirmOpen" destructive :title="t('purchasing.deleteTitle')" :description="toDelete ? `#${toDelete.id} · ${toDelete.supplier ?? toDelete.original_filename}` : ''" @confirm="remove" />
         </div>
     </AppLayout>
 </template>

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Funder;
+use App\Models\PreorderDemand;
+use App\Models\PurchaseQuotation;
+use App\Services\Preorder\PreorderReceipts;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\PurchaseCost;
@@ -23,7 +26,9 @@ class PurchaseImportController extends Controller
         $imports = PurchaseImport::latest()
             ->when(! $request->boolean('all'), fn ($q) => $q->where('status', '!=', 'cancelled'))
             ->withCount('items')
-            ->get()
+            ->get();
+        $deletable = $request->user()->can('inventory.manage') ? PurchaseImport::deletable()->pluck('id')->flip() : collect();
+        $imports = $imports
             ->map(fn ($i) => [
                 'id' => $i->id,
                 'original_filename' => $i->original_filename,
@@ -33,6 +38,7 @@ class PurchaseImportController extends Controller
                 'total_amount' => $i->total_amount,
                 'status' => $i->status,
                 'items_count' => $i->items_count,
+                'deletable' => $deletable->has($i->id),
                 'created_at' => $i->created_at->format('Y-m-d H:i'),
             ]);
 
@@ -134,6 +140,37 @@ class PurchaseImportController extends Controller
             'costTypes' => PurchaseCost::TYPES,
             'funders' => Funder::options($purchaseImport->funder_id),
         ]);
+    }
+
+    /** Delete a purchase nothing has arrived for. Items and costs cascade; pre-order demand and the quotation reopen. */
+    public function destroy(PurchaseImport $purchaseImport, PreorderReceipts $preorders)
+    {
+        $deleted = DB::transaction(function () use ($purchaseImport, $preorders) {
+            // same row lock as receiving, so a delete cannot race a receipt
+            $po = PurchaseImport::deletable()->whereKey($purchaseImport->id)->lockForUpdate()->first();
+            if (! $po) {
+                return false;
+            }
+
+            $demands = PreorderDemand::whereIn('purchase_item_id', $po->items()->pluck('id'))
+                ->where('status', PreorderDemand::ORDERED)->get();
+            foreach ($demands as $demand) {
+                $demand->update([
+                    'status' => $demand->purchase_quotation_item_id ? PreorderDemand::QUOTED : PreorderDemand::OPEN,
+                    'purchase_item_id' => null,
+                ]);
+            }
+            // back to 'quoted' so it can be accepted again; 'accepted' has no normal transition out
+            PurchaseQuotation::whereKey($po->quotation_id)->where('status', 'accepted')->update(['status' => 'quoted']);
+            $po->delete();
+            $preorders->refreshInvoices($demands->pluck('invoice_id')->all());
+
+            return true;
+        });
+
+        return $deleted
+            ? redirect()->route('purchase-imports.index')->with('success', 'Purchase deleted.')
+            : back()->withErrors(['error' => 'This purchase has received goods or payments and cannot be deleted.']);
     }
 
     public function storeCost(Request $request, PurchaseImport $purchaseImport)

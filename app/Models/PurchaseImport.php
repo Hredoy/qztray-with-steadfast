@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\CostService;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +32,18 @@ class PurchaseImport extends Model
     public function receipts(): HasMany
     {
         return $this->hasMany(PurchaseReceipt::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(PurchaseReturn::class);
+    }
+
+    /** Deletable = no goods have arrived and no supplier payment is allocated to it. */
+    public function scopeDeletable(Builder $query): void
+    {
+        $query->whereNull('received_at')->whereNotIn('status', ['received', 'partial'])
+            ->whereDoesntHave('receipts')->whereDoesntHave('returns')->whereDoesntHave('paymentAllocations');
     }
 
     public function supplierRecord(): BelongsTo

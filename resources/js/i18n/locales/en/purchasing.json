@@ -85,6 +85,8 @@
         "expired": "Mark as expired"
     },
     "open": "Open",
+    "delete": "Delete",
+    "deleteTitle": "Delete this purchase?",
     "showCancelled": "Show cancelled",
     "hideCancelled": "Hide cancelled"
 }
