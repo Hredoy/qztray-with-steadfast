@@ -7,3 +7,11 @@ android/build/
 android/local.properties
 android/app/build/
 
+
+# build outputs and local scratch files
+/*.apk
+/*.aab
+/*.png
+/*.log
+/ui*.xml
+graphify-out/
