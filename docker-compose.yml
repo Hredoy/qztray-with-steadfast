@@ -13,7 +13,7 @@ services:
       APP_URL: https://vamiro.shop
       ASSET_URL: https://vamiro.shop
       DB_CONNECTION: mysql
-      DB_HOST: host.docker.internal
+      DB_HOST: db
       DB_PORT: 3306
       DB_DATABASE: scoopysheet
       DB_USERNAME: root
@@ -62,6 +62,8 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      db:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/up"]
       interval: 30s
@@ -85,7 +87,7 @@ services:
       APP_URL: https://vamiro.shop
       ASSET_URL: https://vamiro.shop
       DB_CONNECTION: mysql
-      DB_HOST: host.docker.internal
+      DB_HOST: db
       DB_PORT: 3306
       DB_DATABASE: scoopysheet
       DB_USERNAME: root
@@ -156,6 +158,29 @@ services:
     volumes:
       - storage_data:/var/www/html/storage
 
+  # The shop's own MySQL, so other work on this PC's MySQL cannot take the shop down.
+  db:
+    image: mysql:8.0
+    container_name: happy-db
+    command: --performance-schema=OFF
+    environment:
+      MYSQL_DATABASE: scoopysheet
+      # Same as the old host database. Only this PC and the shop's containers can reach it.
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      # Must match the PC's time zone: saved timestamps are read back in it.
+      TZ: Asia/Dhaka
+    ports:
+      - "127.0.0.1:3308:3306"
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 10s
+      retries: 30
+      start_period: 60s
+    volumes:
+      - db_data:/var/lib/mysql
+
   redis:
     image: redis:7-alpine
     container_name: happy-redis
@@ -182,3 +207,4 @@ services:
 volumes:
   storage_data:
   redis_data:
+  db_data:
