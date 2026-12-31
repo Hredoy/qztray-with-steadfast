@@ -30,7 +30,7 @@ class PurchaseDeleteTest extends TestCase
         $this->assertDatabaseMissing('purchase_imports', ['id' => $draft->id]);
         $this->assertDatabaseMissing('purchase_import_items', ['purchase_import_id' => $draft->id]);
 
-        foreach ([['status' => 'received', 'received_at' => now()], ['status' => 'partial']] as $attrs) {
+        foreach ([['status' => 'received', 'received_at' => now()], ['status' => 'partial'], ['amount_paid' => 5]] as $attrs) {
             $kept = $this->import($attrs);
             $this->actingAs($user)->delete(route('purchase-imports.destroy', $kept))->assertSessionHasErrors('error');
             $this->assertDatabaseHas('purchase_imports', ['id' => $kept->id]);

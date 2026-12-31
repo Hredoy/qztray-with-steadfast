@@ -43,7 +43,9 @@ class PurchaseImport extends Model
     public function scopeDeletable(Builder $query): void
     {
         $query->whereNull('received_at')->whereNotIn('status', ['received', 'partial'])
-            ->whereDoesntHave('receipts')->whereDoesntHave('returns')->whereDoesntHave('paymentAllocations');
+            ->whereDoesntHave('receipts')->whereDoesntHave('returns')->whereDoesntHave('paymentAllocations')
+            // a manual purchase records money in amount_paid alone, with no allocation row
+            ->where(fn (Builder $q) => $q->whereNull('amount_paid')->orWhere('amount_paid', 0));
     }
 
     public function supplierRecord(): BelongsTo
