@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -35,6 +36,20 @@ class ProductDeleteTest extends TestCase
         $this->assertSame([], Storage::disk('public')->allFiles('products'));
         $this->assertSame('inactive', $used->fresh()->status);
         $this->assertSame(3, (int) $used->variants()->first()->stock);
+    }
+
+    public function test_a_product_with_price_history_is_archived(): void
+    {
+        $admin = $this->superAdmin();
+        $p = $this->make($admin);
+        DB::table('price_changes')->insert([
+            'product_variant_id' => $p->variants()->value('id'), 'price_list_id' => DB::table('price_lists')->value('id'),
+            'old_price' => 9, 'new_price' => 10, 'source' => 'manual', 'created_at' => now(),
+        ]);
+
+        $this->actingAs($admin)->post('/products/bulk', ['ids' => [$p->id], 'action' => 'delete']);
+
+        $this->assertSame('inactive', $p->fresh()->status);
     }
 
     public function test_staff_without_catalog_permission_cannot_delete(): void

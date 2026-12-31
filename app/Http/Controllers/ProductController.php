@@ -250,28 +250,40 @@ class ProductController extends Controller
     private function delete(array $ids)
     {
         $sync = app(ProductVariantSync::class);
-        $media = app(ProductMedia::class);
         $deleted = $archived = 0;
 
-        foreach (Product::with('variants')->findMany($ids) as $product) {
-            if (DB::table('purchase_import_items')->where('product_id', $product->id)->exists()
-                || $product->variants->contains(fn ($v) => $sync->isReferenced($v))) {
-                $product->update(['status' => 'inactive']);
-                $archived++;
+        foreach ($ids as $id) {
+            // Check and delete under row locks, so a sale landing in between cannot be orphaned.
+            $files = DB::transaction(function () use ($id, $sync) {
+                $product = Product::lockForUpdate()->find($id);
+                if (! $product) {
+                    return null;
+                }
+                $variants = $product->variants()->lockForUpdate()->get();
 
-                continue;
-            }
+                if (DB::table('purchase_import_items')->where('product_id', $id)->exists()
+                    || $variants->contains(fn ($v) => $sync->isReferenced($v))) {
+                    $product->update(['status' => 'inactive']);
 
-            $photos = \App\Models\ProductImage::where('product_id', $product->id)->get();
-            $video = $product->video_path;
-            DB::transaction(function () use ($product) {
-                DB::table('promotion_targets')->where('target_type', 'product')->where('target_id', $product->id)->delete();
-                DB::table('stock_levels')->whereIn('product_variant_id', $product->variants->pluck('id'))->delete();
+                    return false;
+                }
+
+                $files = \App\Models\ProductImage::where('product_id', $id)->get()
+                    ->flatMap(fn ($i) => [$i->path, $i->original_path])->push($product->video_path)->filter()->values()->all();
+                DB::table('promotion_targets')->where('target_type', 'product')->where('target_id', $id)->delete();
+                DB::table('stock_levels')->whereIn('product_variant_id', $variants->pluck('id'))->delete();
                 $product->delete();
+
+                return $files;
             });
-            // Files go only after the rows are gone for good.
-            Storage::disk('public')->delete($photos->flatMap(fn ($i) => [$i->path, $i->original_path])->push($video)->filter()->values()->all());
-            $deleted++;
+
+            if ($files === false) {
+                $archived++;
+            } elseif ($files !== null) {
+                // Files go only after the rows are gone for good.
+                Storage::disk('public')->delete($files);
+                $deleted++;
+            }
         }
 
         $message = array_filter([

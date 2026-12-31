@@ -15,7 +15,7 @@ class ProductVariantSync
 {
     // Invoices keep no variant ids (free text only), so sales are covered by the text guard in isReferenced().
     private const REFERENCING_TABLES = ['purchase_import_items', 'stock_adjustments', 'stock_movements', 'stock_take_items', 'variant_cost_history',
-        'invoice_items', 'purchase_receipt_items', 'purchase_return_items', 'sale_quotation_items', 'sale_return_items', 'web_order_items'];
+        'invoice_items', 'purchase_receipt_items', 'purchase_return_items', 'sale_quotation_items', 'sale_return_items', 'web_order_items', 'price_changes'];
 
     public function sync(Product $product, array $options, array $overrides = [], array $defaults = []): void
     {
