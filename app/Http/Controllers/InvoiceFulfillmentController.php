@@ -59,8 +59,10 @@ class InvoiceFulfillmentController extends Controller
                 };
                 $done++;
             } catch (Throwable $e) {
-                $e instanceof IllegalFulfillmentTransition || report($e);
-                $failed[] = $e->getMessage();
+                // Only our own rule messages are safe to show; anything else (SQL included) goes to the log.
+                $known = $e instanceof IllegalFulfillmentTransition || $e instanceof \App\Exceptions\InsufficientStock;
+                $known || report($e);
+                $failed[] = $known ? $e->getMessage() : "{$invoice->invoice_id} could not be updated.";
             }
         }
 
