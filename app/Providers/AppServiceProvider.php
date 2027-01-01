@@ -61,7 +61,10 @@ class AppServiceProvider extends ServiceProvider
         $appUrl = (string) config('app.url');
 
         if (str_starts_with($appUrl, 'https://')) {
-            URL::useOrigin($appUrl);
+            // Other domains that serve the shop keep their own origin, or browsers block their scripts.
+            // A fixed list, so a forged Host header never ends up in a link.
+            $host = request()->getHost();
+            URL::useOrigin(in_array($host, ['vamiro.shop', 'www.kawaicart.com'], true) ? "https://{$host}" : $appUrl);
             URL::forceScheme('https');
         }
     }
