@@ -27,7 +27,7 @@
       "permissions": ["CAMERA", "POST_NOTIFICATIONS"]
     },
     "extra": {
-      "apiBaseUrl": "https://vamiro.shop/api/mobile",
+      "apiBaseUrl": "https://kawaicart.com/api/mobile",
       "eas": {
         "projectId": "a464f79a-41b6-4f69-bd3b-00b5512465b9"
       }

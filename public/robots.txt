@@ -3,4 +3,4 @@ Disallow: /o/
 Disallow: /d/
 Disallow: /checkout
 
-Sitemap: https://vamiro.shop/sitemap.xml
+Sitemap: https://kawaicart.com/sitemap.xml
