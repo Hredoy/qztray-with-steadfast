@@ -40,6 +40,12 @@
       ],
       "./plugins/cleartext.js",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ad863264-3852-4c19-be42-78830c0c7b42"
+      }
+    },
+    "owner": "arhridu"
   }
 }
