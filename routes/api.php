@@ -127,3 +127,46 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::put('/business-settings/whatsapp', [SettingsApiController::class, 'updateWhatsapp']);
     });
 });
+
+// Customer app. Its own tokens (`customer.token`); staff tokens are not accepted here and these never work on /mobile.
+Route::prefix('shop')->middleware([\App\Http\Middleware\ApiLocale::class, 'throttle:120,1,shop-api'])->group(function () {
+    $catalog = \App\Http\Controllers\API\Shop\CatalogController::class;
+    $checkout = \App\Http\Controllers\API\Shop\CheckoutController::class;
+    $account = \App\Http\Controllers\API\Shop\AccountController::class;
+    $delivery = \App\Http\Controllers\API\Shop\DeliveryController::class;
+
+    Route::get('config', [$catalog, 'config']);
+    Route::get('delivery/{token}', [$delivery, 'show'])->middleware('throttle:30,1,delivery');
+    Route::post('delivery/{token}', [$delivery, 'store'])->middleware('throttle:30,1,delivery');
+
+    Route::middleware('shop.open')->group(function () use ($catalog, $checkout, $account) {
+        Route::get('home', [$catalog, 'home']);
+        Route::get('products', [$catalog, 'products']);
+        Route::get('products/{id}', [$catalog, 'product'])->where('id', '[0-9]{1,18}')->middleware('throttle:120,1,quick-view');
+        Route::get('sections/{zone}', [$catalog, 'sections']);
+        Route::get('pages/{slug}', [$catalog, 'page']);
+        Route::get('policies/{page}', [$catalog, 'policy']);
+
+        Route::post('quote', [$checkout, 'quote'])->middleware('shop.open:checkout');
+        // Same throttle bucket as the website's checkout.
+        Route::post('orders', [$checkout, 'store'])->middleware(['shop.open:checkout', 'customer.token:optional', 'throttle:10,10,checkout']);
+        Route::get('orders/{token}', [$checkout, 'show']);
+        Route::post('orders/{token}/payments', [$checkout, 'pay'])->middleware('throttle:10,10,checkout');
+
+        Route::post('auth/register', [$account, 'register'])->middleware('throttle:5,10,account-register');
+        Route::post('auth/login', [$account, 'login'])->middleware('throttle:20,1,account-login');
+
+        Route::middleware('customer.token')->group(function () use ($account) {
+            Route::post('auth/logout', [$account, 'logout']);
+            Route::get('me', [$account, 'me']);
+            Route::post('me', [$account, 'update']);
+            Route::put('me/password', [$account, 'password'])->middleware('throttle:6,1,account-password');
+            Route::get('me/orders', [$account, 'orders']);
+            Route::post('me/orders/claim', [$account, 'claim'])->middleware('throttle:10,10,account-claim');
+            Route::post('me/orders/{id}/cancel', [$account, 'cancel'])->where('id', '[0-9]{1,18}');
+            Route::get('me/payments', [$account, 'payments']);
+            Route::get('me/favourites', [$account, 'favourites']);
+            Route::post('me/favourites/{id}', [$account, 'toggleFavourite'])->where('id', '[0-9]{1,18}');
+        });
+    });
+});

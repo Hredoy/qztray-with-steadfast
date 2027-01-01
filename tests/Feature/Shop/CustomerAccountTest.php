@@ -134,4 +134,17 @@ class CustomerAccountTest extends TestCase
         $this->assertFalse($account->fresh()->active);
         $this->get('/web-orders/accounts')->assertOk();
     }
+
+    public function test_switching_a_login_off_and_on_does_not_revive_an_app_token(): void
+    {
+        $this->register();
+        $account = CustomerAccount::firstOrFail();
+        $plain = \App\Models\CustomerToken::issue($account);
+        $staff = $this->superAdmin();
+        $this->actingAs($staff, 'web')->post("/web-orders/accounts/{$account->id}/toggle");
+        $this->actingAs($staff, 'web')->post("/web-orders/accounts/{$account->id}/toggle");
+
+        $this->assertTrue($account->fresh()->active);
+        $this->assertNull(\App\Models\CustomerToken::findValid($plain));
+    }
 }

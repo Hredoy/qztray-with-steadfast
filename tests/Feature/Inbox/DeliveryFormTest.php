@@ -185,7 +185,7 @@ class DeliveryFormTest extends TestCase
     public function test_tampered_token_is_404(): void
     {
         $path = $this->path($this->link());
-        $this->get(substr($path, 0, -1).'x')->assertNotFound();
+        $this->get(substr($path, 0, -1).(str_ends_with($path, 'x') ? 'y' : 'x'))->assertNotFound();
         $this->get('/d/short')->assertNotFound()->assertInertia(fn ($p) => $p->where('state', 'invalid'));
     }
 
@@ -232,6 +232,8 @@ class DeliveryFormTest extends TestCase
 
     public function test_form_is_throttled(): void
     {
+        // Without an SSR server each page waits about 2 s, and 31 of them outlast the throttle window.
+        config(['inertia.ssr.enabled' => false]);
         for ($i = 0; $i < 30; $i++) {
             $this->get('/d/nope')->assertNotFound();
         }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Shop;
 
+use App\Http\Controllers\InboxController;
 use App\Models\ProductVariant;
 use App\Models\Promotion;
 use App\Models\StockLevel;
@@ -15,6 +16,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -27,7 +29,53 @@ class Checkout
 
     private const MAX_OPEN_ORDERS_PER_IP = 10;
 
+    private const SCREENSHOT = ['image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:5120'];
+
     public function __construct(private ShopCatalog $catalog, private SaleCreator $sales) {}
+
+    /** One rule set for the website and the customer app. */
+    public static function itemRules(): array
+    {
+        return [
+            'items' => ['required', 'array', 'min:1', 'max:20'],
+            'items.*.variant_id' => ['required', 'integer', 'distinct'],
+            'items.*.qty' => ['required', 'integer', 'between:1,10'],
+            'zone' => ['required', 'in:inside,outside'],
+            'coupon' => ['nullable', 'string', 'max:40'],
+        ];
+    }
+
+    public static function orderRules(): array
+    {
+        return self::itemRules() + [
+            'client_key' => ['required', 'uuid'],
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => self::phoneRules(),
+            // Together these must fit the invoice's 255-character address.
+            'address' => ['required', 'string', 'max:150'],
+            'thana' => ['required', 'string', 'max:50'],
+            'district' => ['required', 'string', 'max:50'],
+            'payment_method' => ['required', Rule::in(CheckoutSettings::methods())],
+            'trx_id' => ['nullable', 'string', 'max:40'],
+            'sender' => ['nullable', 'string', 'max:20'],
+            'screenshot' => ['nullable', ...self::SCREENSHOT],
+        ];
+    }
+
+    public static function paymentRules(): array
+    {
+        return [
+            'payment_method' => ['required', Rule::in(array_diff(CheckoutSettings::methods(), ['cod']))],
+            'trx_id' => ['nullable', 'string', 'max:40'],
+            'sender' => ['nullable', 'string', 'max:20'],
+            'screenshot' => ['required', ...self::SCREENSHOT],
+        ];
+    }
+
+    public static function phoneRules(): array
+    {
+        return ['bail', 'required', 'string', 'max:20', fn ($a, $v, $fail) => InboxController::canonicalPhone((string) $v) !== null ?: $fail(__('Enter a phone number with 10 to 15 digits.'))];
+    }
 
     /** @param array<int, array{variant_id: int|string, qty: int|string}> $items */
     public function quote(array $items, string $zone, ?string $coupon = null): array
@@ -138,7 +186,12 @@ class Checkout
 
         try {
             // One checkout at a time per number, or parallel submits would all pass the open-order limit.
-            Cache::lock('checkout-phone:'.self::phoneKey($data['phone']), 30)->block(10, fn () => DB::transaction(function () use ($data, $screenshot, $token, $warehouse, $ids) {
+            Cache::lock('checkout-phone:'.self::phoneKey($data['phone']), 30)->block(10, function () use ($data, $screenshot, $token, $warehouse, $ids) {
+                // A retry that waited here for the first request must not fail the stock or open-order checks.
+                if (WebOrder::where('client_key', $data['client_key'])->exists()) {
+                    return;
+                }
+                DB::transaction(function () use ($data, $screenshot, $token, $warehouse, $ids) {
                 // Lock the stock rows first so two checkouts cannot both take the last piece.
                 $ids->each(fn ($id) => StockLevel::lockFor($id, $warehouse));
                 // Likewise, two checkouts must not both take the last use of a limited coupon.
@@ -173,7 +226,8 @@ class Checkout
                         'trx_id' => $data['trx_id'] ?? null, 'sender' => $data['sender'] ?? null, 'claimed_amount' => $quote['deposit'] ?? $quote['total'],
                     ]);
                 }
-            }));
+                });
+            });
         } catch (UniqueConstraintViolationException) {
             // The same submit arrived twice at once; the other one made the order.
         }

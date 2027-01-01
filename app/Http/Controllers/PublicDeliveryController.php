@@ -39,14 +39,7 @@ class PublicDeliveryController extends Controller
             return redirect("/d/$token")->with('delivery_done', true);
         }
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'max:40', fn ($a, $v, $fail) => InboxController::canonicalPhone((string) $v) !== null ?: $fail('Enter a phone number with 10 to 15 digits.')],
-            'address' => ['required', 'string', 'max:500'],
-            'thana' => ['required', 'string', 'max:100'],
-            'district' => ['required', 'string', 'max:100'],
-            'marketing_opt_in' => ['sometimes', 'boolean'],
-        ]);
+        $data = $request->validate(DeliveryRequestService::rules());
 
         try {
             $this->requests->submit($token, $data);

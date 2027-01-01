@@ -30,6 +30,19 @@ class DeliveryRequestService
         return url('/d/'.$token);
     }
 
+    /** The delivery form's fields, for the web page and the customer app. */
+    public static function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['bail', 'required', 'string', 'max:40', fn ($a, $v, $fail) => InboxController::canonicalPhone((string) $v) !== null ?: $fail(__('Enter a phone number with 10 to 15 digits.'))],
+            'address' => ['required', 'string', 'max:500'],
+            'thana' => ['required', 'string', 'max:100'],
+            'district' => ['required', 'string', 'max:100'],
+            'marketing_opt_in' => ['sometimes', 'boolean'],
+        ];
+    }
+
     /** @throws DeliveryRequestException */
     public function check(string $token): void
     {

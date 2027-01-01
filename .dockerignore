@@ -19,3 +19,5 @@ bootstrap/cache/*
 .env
 npm-debug.log
 write-check.txt
+.env.apptest
+customer-app

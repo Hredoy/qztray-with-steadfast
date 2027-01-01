@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CustomerAccount;
+use App\Models\CustomerToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -34,6 +35,8 @@ class CustomerAccountController extends Controller
     public function toggle(CustomerAccount $account)
     {
         $account->forceFill(['active' => ! $account->active, 'remember_token' => null])->save();
+        // Signs the app out now: an unused token would otherwise work again once the login is switched back on.
+        CustomerToken::where('customer_account_id', $account->id)->delete();
 
         return back();
     }

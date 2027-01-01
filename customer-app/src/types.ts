@@ -1,0 +1,88 @@
+export type State = 'in_stock' | 'preorder' | 'out';
+export type Card = { id: number; name: string; image: string | null; price: number; from: boolean; variant_id: number | null; state: State };
+export type Variant = { id: number; name: string | null; price: number; compare_at: number | null; state: State };
+export type Detail = Card & {
+  description: string | null;
+  video: string | null;
+  arrival_note: string | null;
+  images: string[];
+  gallery: { url: string; variant_id: number | null }[];
+  variants: Variant[];
+};
+export type Category = { id: number; name: string; image: string | null };
+export type Paged<T> = { data: T[]; current_page: number; last_page: number };
+export type Config = {
+  storefront: boolean;
+  checkout: boolean;
+  name: string;
+  color: string;
+  logo: string | null;
+  policies: string[];
+  pages: { slug: string; title: string; title_bn: string | null }[];
+  methods: string[];
+  payment: { bkash?: string; nagad?: string; bank?: string; delivery_inside?: number; delivery_outside?: number };
+};
+export type Account = {
+  name: string;
+  phone: string;
+  address: string | null;
+  thana: string | null;
+  district: string | null;
+  zone: 'inside' | 'outside' | null;
+  avatar: string | null;
+  wishlist: number[];
+};
+export type Picked = { uri: string; name: string; type: string };
+export type Draft = {
+  client_key: string;
+  name: string;
+  phone: string;
+  address: string;
+  thana: string;
+  district: string;
+  zone: 'inside' | 'outside';
+  coupon: string;
+  payment_method: string;
+  trx_id: string;
+  sender: string;
+  screenshot: Picked | null;
+};
+export type Quote = {
+  type: 'normal' | 'preorder';
+  deposit: number | null;
+  lines: { variant_id: number; name: string; qty: number; unit_price: number; line_total: number }[];
+  subtotal: number;
+  discount_total: number;
+  tax_total: number;
+  delivery_charge: number;
+  total: number;
+};
+export type Order = {
+  number: string;
+  pay_now: number;
+  pay_by: string | null;
+  expired: boolean;
+  status: string;
+  type: string;
+  stage: string | null;
+  payment_method: string;
+  reject_reason: string | null;
+  items: { product_variant_id: number | null; name: string; qty: number; line_total: number }[];
+  delivery_charge: number;
+  total: number;
+  paid: number;
+  due: number;
+  arrival: string | null;
+  parcels: { courier: string; code: string | null }[];
+  proof_pending: boolean;
+  balance_reject_reason: string | null;
+  can_pay: boolean;
+  methods: string[];
+};
+export type GuestOrder = { token: string; number: string; placedAt: string };
+export type Tab = 'Home' | 'Categories' | 'Wishlist' | 'Cart' | 'Account';
+export type Route = {
+  name: Tab | 'List' | 'Product' | 'Checkout' | 'Order' | 'Pay' | 'SignIn' | 'Register' | 'Orders' | 'Payments' | 'Profile' | 'Page' | 'Delivery';
+  params?: any;
+  key: string;
+};

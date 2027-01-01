@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'mobile.auth' => \App\Http\Middleware\AuthenticateApiToken::class,
             'shop.customer' => \App\Http\Middleware\ShopCustomer::class,
+            'shop.open' => \App\Http\Middleware\ShopOpen::class,
+            'customer.token' => \App\Http\Middleware\CustomerTokenAuth::class,
         ]);
 
         $middleware->web(append: [
@@ -42,5 +44,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('inbox:followup-reminders')->dailyAt('09:00')->timezone(\App\Models\InboxConversation::FOLLOWUP_TIMEZONE)->withoutOverlapping();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // The default 404 names the model class, even with debug off.
+        $exceptions->render(fn (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, \Illuminate\Http\Request $request) => $request->is('api/shop/*') ? response()->json(['message' => 'Not found.'], 404) : null);
     })->create();

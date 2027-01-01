@@ -54,6 +54,8 @@ export default defineConfigWithVueTs(
             'tailwind.config.js',
             'vite.config.ts',
             'resources/js/components/ui/*',
+            'customer-app',
+            'mobile',
         ],
     },
     prettier, // Turn off all rules that might conflict with Prettier

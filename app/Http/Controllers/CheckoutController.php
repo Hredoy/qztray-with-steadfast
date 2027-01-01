@@ -9,20 +9,11 @@ use App\Support\Erp\CheckoutSettings;
 use App\Support\Feature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 /** Public, unauthenticated. */
 class CheckoutController extends Controller
 {
-    private const ITEM_RULES = [
-        'items' => ['required', 'array', 'min:1', 'max:20'],
-        'items.*.variant_id' => ['required', 'integer', 'distinct'],
-        'items.*.qty' => ['required', 'integer', 'between:1,10'],
-        'zone' => ['required', 'in:inside,outside'],
-        'coupon' => ['nullable', 'string', 'max:40'],
-    ];
-
     public function show()
     {
         $this->assertOpen();
@@ -36,7 +27,7 @@ class CheckoutController extends Controller
     public function quote(Request $request, Checkout $checkout)
     {
         $this->assertOpen();
-        $data = $request->validate(self::ITEM_RULES);
+        $data = $request->validate(Checkout::itemRules());
 
         return response()->json(\Illuminate\Support\Arr::except($checkout->quote($data['items'], $data['zone'], $data['coupon'] ?? null), 'pricing'));
     }
@@ -48,19 +39,7 @@ class CheckoutController extends Controller
         if ($request->filled('website')) {
             return redirect('/');
         }
-        $data = $request->validate(self::ITEM_RULES + [
-            'client_key' => ['required', 'uuid'],
-            'name' => ['required', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'max:20', fn ($a, $v, $fail) => InboxController::canonicalPhone((string) $v) !== null ?: $fail(__('Enter a phone number with 10 to 15 digits.'))],
-            // Together these must fit the invoice's 255-character address.
-            'address' => ['required', 'string', 'max:150'],
-            'thana' => ['required', 'string', 'max:50'],
-            'district' => ['required', 'string', 'max:50'],
-            'payment_method' => ['required', Rule::in(CheckoutSettings::methods())],
-            'trx_id' => ['nullable', 'string', 'max:40'],
-            'sender' => ['nullable', 'string', 'max:20'],
-            'screenshot' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:5120'],
-        ]);
+        $data = $request->validate(Checkout::orderRules());
 
         $token = $checkout->place($data + ['ip' => $request->ip(), 'account_id' => Auth::guard('customer')->id()], $request->file('screenshot'));
 
@@ -84,12 +63,7 @@ class CheckoutController extends Controller
         if ($request->filled('website')) {
             return redirect('/');
         }
-        $data = $request->validate([
-            'payment_method' => ['required', Rule::in(array_diff(CheckoutSettings::methods(), ['cod']))],
-            'trx_id' => ['nullable', 'string', 'max:40'],
-            'sender' => ['nullable', 'string', 'max:20'],
-            'screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=8000,max_height=8000', 'max:5120'],
-        ]);
+        $data = $request->validate(Checkout::paymentRules());
         $tracking->sendBalance($order, $data, $request->file('screenshot'));
 
         return redirect()->route('shop.order', $token);

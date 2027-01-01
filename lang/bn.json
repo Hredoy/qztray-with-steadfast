@@ -1,4 +1,6 @@
 {
+    "Please sign in again.": "আবার সাইন ইন করুন।",
+    "The shop is busy. Please try again.": "দোকান এখন ব্যস্ত। আবার চেষ্টা করুন।",
     "The barcode :value is already used by another variant.": "বারকোড :value ইতিমধ্যে অন্য একটি ভ্যারিয়েন্টে ব্যবহৃত হয়েছে।",
     "This item is not available.": "পণ্যটি পাওয়া যাচ্ছে না।",
     "Only :n left.": "মাত্র :nটি আছে।",
