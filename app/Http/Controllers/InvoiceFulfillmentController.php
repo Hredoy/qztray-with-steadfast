@@ -36,6 +36,41 @@ class InvoiceFulfillmentController extends Controller
         return back()->with('success', 'Invoice updated.');
     }
 
+    /** Each invoice moves in its own transaction: one that cannot move is reported and does not block the rest. */
+    public function bulk(Request $request)
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:start,deliver,pickup'],
+            'ids' => ['required', 'array', 'max:100'],
+            'ids.*' => ['integer'],
+        ]);
+        $done = 0;
+        $failed = [];
+        foreach (Invoice::whereIn('id', $data['ids'])->orderBy('id')->get() as $invoice) {
+            try {
+                // Same rule as the invoice page: only pickup sales can be marked picked up.
+                if ($data['action'] === 'pickup' && (int) $invoice->delivery_type !== 1) {
+                    throw new IllegalFulfillmentTransition("{$invoice->invoice_id} is not a pickup sale.");
+                }
+                match ($data['action']) {
+                    'start' => $this->fulfillment->startFulfilling($invoice),
+                    'deliver' => $this->fulfillment->deliver($invoice),
+                    'pickup' => $this->fulfillment->pickup($invoice),
+                };
+                $done++;
+            } catch (Throwable $e) {
+                $e instanceof IllegalFulfillmentTransition || report($e);
+                $failed[] = $e->getMessage();
+            }
+        }
+
+        $response = back();
+        $done && $response->with('success', "{$done} invoice(s) updated.");
+        $failed && $response->with('error', count($failed).' skipped: '.implode(' ', array_slice($failed, 0, 3)));
+
+        return $response;
+    }
+
     /** Book with the chosen courier driver, record the shipment, then move fulfilling -> shipped. */
     public function ship(Request $request, Invoice $invoice, CourierRegistry $couriers)
     {

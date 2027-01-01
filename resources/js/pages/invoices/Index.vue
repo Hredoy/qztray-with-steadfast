@@ -94,10 +94,18 @@ const allOnPage = computed(() => pageIds.value.length > 0 && pageIds.value.every
 const toggleAll = (on: boolean) => { selected.value = on ? [...new Set([...selected.value, ...pageIds.value])] : selected.value.filter((id) => !pageIds.value.includes(id)); };
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
-// Bulk actions are print-only: they never change an invoice.
 const printSlips = () => window.open(route('invoices.packaging-slips.bulk', { ids: selected.value }), '_blank');
 const printLogos = () => window.open(route('invoices.logo-labels.bulk', { ids: selected.value }), '_blank');
-const queueSlips = () => router.post(route('invoices.print-jobs.bulk'), { ids: selected.value, type: 'packaging-slip' }, { preserveScroll: true, onSuccess: () => (selected.value = []) });
+const printReceipts = () => window.open(route('invoices.receipts.bulk', { ids: selected.value }), '_blank');
+const queueUsb = (type: 'packaging-slip' | 'thermal') => router.post(route('invoices.print-jobs.bulk'), { ids: selected.value, type }, { preserveScroll: true, onSuccess: () => (selected.value = []) });
+
+const moves = [['start', 'fulfillment.moveToFulfillment'], ['deliver', 'fulfillment.markDelivered'], ['pickup', 'fulfillment.markPickedUp']] as const;
+const moving = ref(false);
+function move(action: string, label: string) {
+    if (!confirm(t('fulfillment.list.confirmMove', { action: label, n: selected.value.length }))) return;
+    moving.value = true;
+    router.post(route('invoices.fulfillment.bulk'), { ids: selected.value, action }, { preserveScroll: true, onSuccess: () => (selected.value = []), onFinish: () => (moving.value = false) });
+}
 
 function destroyInvoice(id: number) {
     if (confirm(t('fulfillment.list.confirmDelete'))) router.delete(route('invoices.destroy', id), { preserveScroll: true, onSuccess: () => toggle(id, false) });
@@ -254,8 +262,11 @@ const columns = computed<ColumnDef<Row, any>[]>(() => [
             <div v-if="selected.length" class="bg-muted flex flex-wrap items-center gap-2 rounded-lg border p-2" role="toolbar" :aria-label="t('fulfillment.list.bulkNote')">
                 <span class="px-1 text-sm font-medium">{{ t('fulfillment.list.selected', { n: selected.length }) }}</span>
                 <Button variant="outline" class="h-11 md:h-9" @click="printSlips">{{ t('fulfillment.list.printSlips') }}</Button>
-                <Button variant="outline" class="h-11 md:h-9" @click="queueSlips">{{ t('fulfillment.list.queueSlips') }}</Button>
+                <Button variant="outline" class="h-11 md:h-9" @click="queueUsb('packaging-slip')">{{ t('fulfillment.list.queueSlips') }}</Button>
+                <Button variant="outline" class="h-11 md:h-9" @click="printReceipts">{{ t('fulfillment.list.printReceipts') }}</Button>
+                <Button variant="outline" class="h-11 md:h-9" @click="queueUsb('thermal')">{{ t('fulfillment.list.usbReceipts') }}</Button>
                 <Button variant="outline" class="h-11 md:h-9" @click="printLogos">{{ t('fulfillment.list.logoLabels') }}</Button>
+                <Button v-for="[action, key] in moves" :key="action" variant="secondary" class="h-11 md:h-9" :disabled="moving" @click="move(action, t(key))">{{ t(key) }}</Button>
                 <Button variant="ghost" class="h-11 md:h-9" @click="selected = []">{{ t('ui.filter.clear') }}</Button>
                 <span class="text-muted-foreground text-xs">{{ t('fulfillment.list.bulkNote') }}</span>
             </div>

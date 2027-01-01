@@ -72,6 +72,27 @@ class InvoiceFulfillmentHttpTest extends TestCase
         $this->post("/invoices/{$inv->id}/ship", ['courier_id' => $c->id, 'cod_amount' => 1])->assertStatus(422);
     }
 
+    public function test_bulk_moves_what_it_can_and_prints_receipts(): void
+    {
+        [$inv] = $this->setupInvoice('confirmed');
+        $done = Invoice::create(['invoice_id' => 'H2', 'name' => 'B', 'phone' => '018', 'address' => 'D', 'cod' => 1, 'total' => 1]);
+        $done->forceFill(['fulfillment_status' => 'delivered'])->save();
+        $ids = [$inv->id, $done->id];
+
+        $this->post('/invoice-fulfillment/bulk', ['action' => 'start', 'ids' => $ids])->assertSessionHas('success')->assertSessionHas('error');
+        $this->assertSame(['fulfilling', 'delivered'], [$inv->fresh()->fulfillment_status, $done->fresh()->fulfillment_status]);
+        $this->post('/invoice-fulfillment/bulk', ['action' => 'cancel', 'ids' => $ids])->assertSessionHasErrors('action');
+
+        $this->get('/invoice-receipts?'.http_build_query(['ids' => $ids]))->assertOk()->assertSee('INVOICE H1')->assertSee('INVOICE H2');
+    }
+
+    public function test_bulk_print_links_require_login(): void
+    {
+        foreach (['packaging-slips', 'logo-labels', 'invoice-receipts'] as $path) {
+            $this->get("/{$path}?ids[]=1")->assertRedirect('/login');
+        }
+    }
+
     public function test_transitions_and_required_reason(): void
     {
         [$inv, $v] = $this->setupInvoice('confirmed');

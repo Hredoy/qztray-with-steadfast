@@ -230,6 +230,17 @@ class InvoicePrintPdfService
             ->setPaper([0, 0, 226.77, $height])->setOptions(['dpi' => 203, 'defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
     }
 
+    /** Receipts as one browser page, printed on the PC's own USB printer: DomPDF cannot size each page to its receipt. */
+    public function thermalBulk(Collection $invoices)
+    {
+        $logo = $this->imgToDataUri(public_path('logo/kawaiicart-192.png'));
+
+        return view('prints.pdf.invoice-thermal-bulk', [
+            'width' => (int) config('printing.thermal_width_mm') === 58 ? 58 : 80,
+            'receipts' => $invoices->map(fn (Invoice $invoice) => $this->documentData($invoice) + ['brandLogo' => $logo]),
+        ]);
+    }
+
     public function combined(Invoice $invoice)
     {
         return Pdf::loadView('prints.pdf.combined-receipt', [

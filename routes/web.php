@@ -296,6 +296,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('wholesale-products', [WholesaleController::class, 'index'])->name('wholesale-products.index');
     Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
+    Route::post('/invoice-fulfillment/bulk', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'bulk'])->name('invoices.fulfillment.bulk');
+    Route::get('/invoice-receipts', [InvoiceController::class, 'receiptsBulk'])->name('invoices.receipts.bulk');
     Route::post('/invoices/{invoice}/fulfillment/{action}', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'transition'])->name('invoices.fulfillment');
     Route::post('/invoices/{invoice}/payments', [\App\Http\Controllers\ReceivableController::class, 'payInvoice'])->name('invoices.payments.store');
     Route::put('/invoices/{invoice}/payments/{payment}', [\App\Http\Controllers\ReceivableController::class, 'updatePayment'])->name('invoices.payments.update');
@@ -353,17 +355,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceController::class, 'packagingSlipPdf'])
         ->name('invoices.print.packagingSlip');
+
+    Route::get('/packaging-slips', function () {
+        $ids = request('ids', []);
+
+        return app(InvoiceController::class)->packagingSlipPdfBulk($ids);
+    })->name('invoices.packaging-slips.bulk');
+    Route::get('/logo-labels', function () {
+        $ids = request('ids', []);
+
+        return app(InvoiceController::class)->logoPdfBulkByInvoiceIds($ids);
+    })->name('invoices.logo-labels.bulk');
 });
-
-Route::get('/packaging-slips', function () {
-    $ids = request('ids', []);
-
-    return app(InvoiceController::class)->packagingSlipPdfBulk($ids);
-})->name('invoices.packaging-slips.bulk');
-Route::get('/logo-labels', function () {
-    $ids = request('ids', []);
-
-    return app(InvoiceController::class)->logoPdfBulkByInvoiceIds($ids);
-})->name('invoices.logo-labels.bulk');
 
 require __DIR__.'/settings.php';

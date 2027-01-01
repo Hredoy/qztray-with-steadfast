@@ -571,6 +571,13 @@ class InvoiceController extends Controller
         return back()->with('success', $invoices->count().' '.$this->printTypeLabel($data['type']).' print job(s) queued.');
     }
 
+    public function receiptsBulk(Request $request, InvoicePrintPdfService $pdfService)
+    {
+        $data = $request->validate(['ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer']]);
+
+        return $pdfService->thermalBulk(Invoice::whereIn('id', $data['ids'])->orderBy('id')->get());
+    }
+
     public function retryPrintJob(PrintJob $printJob)
     {
         $printJob->update([
