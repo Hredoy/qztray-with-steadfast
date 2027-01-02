@@ -18,7 +18,9 @@ class ProductLookupController extends Controller
             return response()->json([]);
         }
 
-        $query = ProductVariant::with('product')->sellable();
+        $query = ProductVariant::with('product');
+        // countable = also disabled variants that still hold stock (moving stock out of them).
+        $request->boolean('countable') ? $query->countable() : $query->sellable();
 
         if ($code !== '') {
             $query->where(fn ($w) => $w->where('sku', $code)->orWhere('barcode', $code));

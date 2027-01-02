@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PushButton from '@/components/PushButton.vue';
 import { Toaster } from '@/components/ui/sonner';
 import { useFlashToasts } from '@/composables/useFlashToasts';
 import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
@@ -20,4 +21,5 @@ useFlashToasts();
         <slot />
     </AppLayout>
     <Toaster rich-colors close-button />
+    <PushButton url="/notifications/device" silent />
 </template>

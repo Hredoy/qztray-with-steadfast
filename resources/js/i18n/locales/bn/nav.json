@@ -53,6 +53,7 @@
         "stockOverview": "স্টক ওভারভিউ",
         "movements": "মুভমেন্ট",
         "stockCount": "স্টক গণনা",
+        "stockTransfer": "স্টক স্থানান্তর",
         "alerts": "সতর্কতা",
         "capital": "মূলধন",
         "openingBalances": "প্রারম্ভিক জের",
@@ -68,6 +69,8 @@
         "pos": "পয়েন্ট অফ সেল",
         "segments": "গ্রাহক সেগমেন্ট",
         "webOrders": "ওয়েব অর্ডার",
+        "notifications": "নোটিফিকেশন",
+        "campaigns": "ক্যাম্পেইন",
         "shopEditor": "দোকান সাজান"
     }
 }

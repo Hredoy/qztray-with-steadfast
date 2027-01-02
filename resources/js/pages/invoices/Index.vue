@@ -5,6 +5,7 @@ import { createReusableTemplate } from '@vueuse/core';
 import { Check, Copy, Ellipsis, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-vue-next';
 import { computed, h, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import BulkShipDialog from './partials/BulkShipDialog.vue';
 import DataTable from '@/components/app/DataTable.vue';
 import EmptyState from '@/components/app/EmptyState.vue';
 import JourneyTrack from '@/components/app/JourneyTrack.vue';
@@ -35,6 +36,7 @@ const props = defineProps<{
     paymentOptions: string[];
     customers: { id: number; name: string }[];
     courierOptions: string[];
+    couriers: { id: number; name: string; driver: string }[];
     statusOptions: string[];
     totalInvoiceSum: number;
     preorderEnabled?: boolean;
@@ -102,6 +104,7 @@ const queueUsb = (type: 'packaging-slip' | 'thermal' | 'fulfillment') => router.
 
 const moves = [['start', 'fulfillment.moveToFulfillment'], ['deliver', 'fulfillment.markDelivered'], ['pickup', 'fulfillment.markPickedUp']] as const;
 const moving = ref(false);
+const shipOpen = ref(false);
 function move(action: string, label: string) {
     if (!confirm(t('fulfillment.list.confirmMove', { action: label, n: selected.value.length }))) return;
     moving.value = true;
@@ -270,6 +273,7 @@ const columns = computed<ColumnDef<Row, any>[]>(() => [
                 <Button variant="outline" class="h-11 md:h-9" @click="queueUsb('fulfillment')">{{ t('fulfillment.list.usbFulfillment') }}</Button>
                 <Button variant="outline" class="h-11 md:h-9" @click="printLogos">{{ t('fulfillment.list.logoLabels') }}</Button>
                 <Button v-for="[action, key] in moves" :key="action" variant="secondary" class="h-11 md:h-9" :disabled="moving" @click="move(action, t(key))">{{ t(key) }}</Button>
+                <Button variant="secondary" class="h-11 md:h-9" @click="shipOpen = true">{{ t('fulfillment.bulkShip.title') }}</Button>
                 <Button variant="ghost" class="h-11 md:h-9" @click="selected = []">{{ t('ui.filter.clear') }}</Button>
                 <span class="text-muted-foreground text-xs">{{ t('fulfillment.list.bulkNote') }}</span>
             </div>
@@ -306,6 +310,8 @@ const columns = computed<ColumnDef<Row, any>[]>(() => [
             </template>
             <span class="sr-only" aria-live="polite">{{ copied ? t('fulfillment.list.copied') : '' }}</span>
         </div>
+
+        <BulkShipDialog v-model:open="shipOpen" :ids="selected" :couriers="couriers" @done="selected = []" />
 
         <Dialog :open="!!trackingRow" @update:open="trackingOpen = null">
             <DialogContent v-if="trackingRow">

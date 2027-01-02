@@ -53,6 +53,8 @@ Route::middleware('throttle:120,1,shop')->group(function () {
             Route::get('payments', 'payments')->name('shop.account.payments');
             Route::get('favourites', 'favourites')->name('shop.account.favourites');
             Route::get('profile', 'profile')->name('shop.account.profile');
+            Route::get('notifications', [\App\Http\Controllers\NotificationController::class, 'shopperPage'])->name('shop.account.notifications');
+            Route::post('notifications/read', [\App\Http\Controllers\NotificationController::class, 'shopperRead'])->name('shop.account.notifications.read');
             Route::post('profile', 'updateProfile')->name('shop.account.update');
             Route::put('password', 'updatePassword')->middleware('throttle:6,1,account-password')->name('shop.account.password');
             Route::post('claim', 'claim')->middleware('throttle:10,10,account-claim')->name('shop.account.claim');
@@ -61,6 +63,13 @@ Route::middleware('throttle:120,1,shop')->group(function () {
             Route::post('logout', 'logout')->name('shop.account.logout');
         });
     });
+});
+
+// Browser notifications for shoppers, guests included.
+Route::controller(\App\Http\Controllers\NotificationController::class)->prefix('push')->group(function () {
+    Route::post('device', 'device')->middleware('throttle:30,1,devices')->name('push.device');
+    Route::post('settings', 'settings')->middleware('throttle:30,1,devices')->name('push.settings');
+    Route::get('open/{send}', 'open')->middleware('signed:relative')->name('push.open');
 });
 
 Route::redirect('staff', '/login');
@@ -88,6 +97,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->middleware('can:inbox.use')->name('inbox.index');
     Route::middleware('can:inbox.use')->prefix('inbox/data')->group(base_path('routes/inbox.php'));
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::controller(\App\Http\Controllers\NotificationController::class)->prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', 'staffPage')->name('index');
+        Route::post('read', 'staffRead')->name('read');
+        Route::put('settings', 'staffSettings')->name('settings');
+        Route::post('device', 'registerStaff')->name('device');
+    });
+    Route::controller(\App\Http\Controllers\CampaignController::class)->middleware('can:campaigns.manage')->prefix('campaigns')->name('campaigns.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('limits', 'limits')->name('limits');
+        Route::post('{campaign}/cancel', 'cancel')->name('cancel');
+    });
     Route::middleware('can:web_orders.manage')->prefix('web-orders')->name('web-orders.')->group(function () {
         Route::get('/', [\App\Http\Controllers\WebOrderController::class, 'index'])->name('index');
         Route::get('accounts', [\App\Http\Controllers\CustomerAccountController::class, 'index'])->name('accounts');
@@ -303,6 +324,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('inventory/stock-count/template', [StockCountController::class, 'template'])->name('inventory.stock-count.template')->middleware('can:inventory.manage');
     Route::post('inventory/stock-count/preview', [StockCountController::class, 'preview'])->name('inventory.stock-count.preview')->middleware('can:inventory.manage');
     Route::post('inventory/stock-count/apply', [StockCountController::class, 'apply'])->name('inventory.stock-count.apply')->middleware('can:inventory.manage');
+    Route::get('inventory/transfers', [\App\Http\Controllers\StockTransferController::class, 'index'])->name('inventory.transfers.index')->middleware('can:inventory.manage');
+    Route::post('inventory/transfers', [\App\Http\Controllers\StockTransferController::class, 'store'])->name('inventory.transfers.store')->middleware('can:inventory.manage');
 
     Route::get('finance/opening-balances', [OpeningBalanceController::class, 'show'])->name('finance.opening-balances.show')->middleware('can:finance.manage');
     Route::get('finance/opening-balances/template', [OpeningBalanceController::class, 'template'])->name('finance.opening-balances.template')->middleware('can:finance.manage');
@@ -313,6 +336,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('wholesale-orders/{wholesaleOrder}', [WholesaleController::class, 'updateOrder'])->name('wholesale-orders.update')->middleware(\App\Http\Middleware\WholesaleReadOnly::class);
 
     Route::post('/invoice-fulfillment/bulk', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'bulk'])->name('invoices.fulfillment.bulk');
+    Route::get('/invoice-shipping', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'shipList'])->name('invoices.ship.list');
+    Route::post('/invoice-shipping', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'shipBulk'])->name('invoices.ship.bulk');
     Route::get('/invoice-receipts', [InvoiceController::class, 'receiptsBulk'])->name('invoices.receipts.bulk');
     Route::get('/fulfillment-slips', [InvoiceController::class, 'fulfillmentBulk'])->name('invoices.fulfillment-slips.bulk');
     Route::post('/invoices/{invoice}/fulfillment/{action}', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'transition'])->name('invoices.fulfillment');

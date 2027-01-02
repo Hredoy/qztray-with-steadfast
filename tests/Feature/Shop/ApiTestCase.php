@@ -47,6 +47,9 @@ abstract class ApiTestCase extends TestCase
 
     protected function payload(array $over = []): array
     {
+        // Cash on delivery pays the delivery charge first.
+        $over += ($over['payment_method'] ?? 'cod') === 'cod' ? ['advance_method' => 'bkash', 'trx_id' => 'COD-ADVANCE'] : [];
+
         return $over + [
             'client_key' => (string) Str::uuid(), 'name' => 'Rahim', 'phone' => '01712345678', 'address' => 'Road 1', 'thana' => 'Kotwali', 'district' => 'Chattogram',
             'zone' => 'inside', 'payment_method' => 'cod', 'items' => [['variant_id' => $this->v->id, 'qty' => 1]],

@@ -37,11 +37,13 @@ const coupon = ref('');
 const errors = computed(() => form.errors as Record<string, string>);
 const lineError = (i: number) => quoteErrors.value[`items.${i}.qty`]?.[0] ?? errors.value[`items.${i}.qty`];
 const preorder = computed(() => quote.value?.type === 'preorder');
-const payable = computed(() => props.methods.filter((m) => !(preorder.value && m === 'cod')));
-// A pre-order cannot be paid on delivery: move the choice to the first online method.
+const payable = computed(() => props.methods.filter((m) => !(preorder.value && m === 'cod' && !quote.value.preorder_cod)));
+// Unless the shop allows it, a pre-order cannot be paid on delivery: move to the first online method.
 watch(payable, (list) => {
     if (!list.includes(form.payment_method)) form.payment_method = list[0] ?? '';
 });
+// Cash on delivery pre-orders pay nothing now.
+const deposit = computed(() => (form.payment_method === 'cod' ? 0 : quote.value?.deposit));
 const online = computed(() => form.payment_method && form.payment_method !== 'cod');
 
 let latest = 0;
@@ -108,8 +110,8 @@ const card = 'space-y-3 rounded-2xl border p-4';
                     <div class="flex justify-between"><dt>{{ t('shop.checkout.delivery') }}</dt><dd>৳{{ quote.delivery_charge }}</dd></div>
                     <div class="flex justify-between text-base font-semibold"><dt>{{ t('shop.checkout.total') }}</dt><dd class="text-primary">৳{{ quote.total }}</dd></div>
                     <template v-if="preorder">
-                        <div class="flex justify-between font-semibold"><dt>{{ t('shop.checkout.payNow') }}</dt><dd>৳{{ quote.deposit }}</dd></div>
-                        <div class="flex justify-between"><dt>{{ t('shop.checkout.balance') }}</dt><dd>৳{{ Math.round((quote.total - quote.deposit) * 100) / 100 }}</dd></div>
+                        <div class="flex justify-between font-semibold"><dt>{{ t('shop.checkout.payNow') }}</dt><dd>৳{{ deposit }}</dd></div>
+                        <div class="flex justify-between"><dt>{{ t('shop.checkout.balance') }}</dt><dd>৳{{ Math.round((quote.total - deposit) * 100) / 100 }}</dd></div>
                     </template>
                 </dl>
             </section>
@@ -118,8 +120,8 @@ const card = 'space-y-3 rounded-2xl border p-4';
                 <div :class="card">
                     <h2 class="text-lg font-semibold">{{ t('shop.checkout.delivery') }}</h2>
                     <div v-for="key in ['name', 'phone', 'address', 'thana', 'district'] as const" :key="key">
-                        <label class="block text-sm">{{ t(`shop.checkout.${key}`) }}
-                            <input v-model="form[key]" :type="key === 'phone' ? 'tel' : 'text'" :maxlength="{ name: 120, phone: 20, address: 150, thana: 50, district: 50 }[key]" required :class="field" />
+                        <label class="block text-sm">{{ t(`shop.checkout.${key}`) }} <span v-if="key === 'thana' || key === 'district'" class="text-muted-foreground">({{ t('shop.checkout.optional') }})</span>
+                            <input v-model="form[key]" :type="key === 'phone' ? 'tel' : 'text'" :maxlength="{ name: 120, phone: 20, address: 150, thana: 50, district: 50 }[key]" :required="key !== 'thana' && key !== 'district'" :class="field" />
                         </label>
                         <p v-if="errors[key]" class="text-sm text-destructive">{{ errors[key] }}</p>
                     </div>
@@ -152,7 +154,7 @@ const card = 'space-y-3 rounded-2xl border p-4';
                 <input v-model="form.website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px]" />
                 <dl v-if="quote" class="space-y-1 lg:hidden">
                     <div class="flex justify-between font-semibold"><dt>{{ t('shop.checkout.total') }}</dt><dd class="text-primary">৳{{ quote.total }}</dd></div>
-                    <div v-if="preorder" class="flex justify-between text-sm font-semibold"><dt>{{ t('shop.checkout.payNow') }}</dt><dd class="text-primary">৳{{ quote.deposit }}</dd></div>
+                    <div v-if="preorder" class="flex justify-between text-sm font-semibold"><dt>{{ t('shop.checkout.payNow') }}</dt><dd class="text-primary">৳{{ deposit }}</dd></div>
                 </dl>
                 <button type="submit" class="min-h-12 w-full rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-50" :disabled="form.processing || !quote || !payable.length">
                     {{ t('shop.checkout.place') }}

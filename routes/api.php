@@ -34,7 +34,12 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
     Route::middleware('mobile.auth')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
-        Route::post('/push-token', [\App\Http\Controllers\InboxController::class, 'registerDevice']);
+        Route::controller(\App\Http\Controllers\NotificationController::class)->group(function () {
+            Route::post('/push-token', 'registerStaff');
+            Route::get('/notifications', 'staffFeed');
+            Route::post('/notifications/read', 'staffRead');
+            Route::match(['get', 'put'], '/notification-settings', 'staffSettings');
+        });
         Route::middleware('can:inbox.use')->prefix('inbox')->group(base_path('routes/inbox.php'));
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/my-salary', [\App\Http\Controllers\SalaryController::class, 'api']);
@@ -138,6 +143,10 @@ Route::prefix('shop')->middleware([\App\Http\Middleware\ApiLocale::class, 'throt
     $delivery = \App\Http\Controllers\API\Shop\DeliveryController::class;
 
     Route::get('config', [$catalog, 'config']);
+    $notifications = \App\Http\Controllers\NotificationController::class;
+    Route::post('devices', [$notifications, 'device'])->middleware(['customer.token:optional', 'throttle:30,1,devices']);
+    Route::post('devices/settings', [$notifications, 'settings'])->middleware(['customer.token:optional', 'throttle:30,1,devices']);
+    Route::post('notifications/open', [$notifications, 'opened'])->middleware('throttle:30,1,devices');
     Route::get('delivery/{token}', [$delivery, 'show'])->middleware('throttle:30,1,delivery');
     Route::post('delivery/{token}', [$delivery, 'store'])->middleware('throttle:30,1,delivery');
 
@@ -167,6 +176,8 @@ Route::prefix('shop')->middleware([\App\Http\Middleware\ApiLocale::class, 'throt
             Route::post('me/orders/claim', [$account, 'claim'])->middleware('throttle:10,10,account-claim');
             Route::post('me/orders/{id}/cancel', [$account, 'cancel'])->where('id', '[0-9]{1,18}');
             Route::get('me/payments', [$account, 'payments']);
+            Route::get('me/notifications', [\App\Http\Controllers\NotificationController::class, 'shopperFeed']);
+            Route::post('me/notifications/read', [\App\Http\Controllers\NotificationController::class, 'shopperRead']);
             Route::get('me/favourites', [$account, 'favourites']);
             Route::post('me/favourites/{id}', [$account, 'toggleFavourite'])->where('id', '[0-9]{1,18}');
         });

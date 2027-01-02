@@ -47,6 +47,7 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
+            ...$this->notificationProps($request),
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
@@ -56,7 +57,6 @@ class HandleInertiaRequests extends Middleware
             'flags' => Feature::all(),
             'inbox' => $inbox,
             'webOrders' => $webOrders,
-            ...($request->user() ? ['payroll' => (bool) $request->user()->can('payroll.manage')] : []),
             'shop' => fn () => $request->routeIs('home', 'shop.*') && Feature::on('storefront') ? $this->shopChrome($request) : null,
             'shopPolicies' => fn () => $request->routeIs('home', 'shop.*') && Feature::on('storefront') ? \App\Support\Erp\PolicyPages::published() : [],
             'webOrdersPending' => fn () => $webOrders ? WebOrder::where('status', 'pending')->count() + WebOrder::balanceWaiting()->count() : 0,
@@ -77,13 +77,35 @@ class HandleInertiaRequests extends Middleware
         ];
     }
 
+    /** Only where there is something to show: pages for strangers (the delivery form) share nothing extra. */
+    private function notificationProps(Request $request): array
+    {
+        $user = $request->user();
+        $props = $user ? [
+            'campaigns' => (bool) $user->can('campaigns.manage'),
+            'payroll' => (bool) $user->can('payroll.manage'),
+            'notificationsUnread' => fn () => $user->unreadNotifications()->count(),
+        ] : [];
+        // The browser's Firebase config, only once all of it is set.
+        if (count(array_filter(config('fcm.web'))) === count(config('fcm.web')) && ($user || $request->routeIs('home', 'shop.*'))) {
+            $props['push'] = config('fcm.web');
+        }
+
+        return $props;
+    }
+
     /** Colour, logo, page links and the sections around product, checkout and order pages. */
     private function shopChrome(Request $request): array
     {
         $site = ShopPages::get();
         $zone = ['shop.product' => 'product', 'shop.checkout' => 'checkout', 'shop.order' => 'order'][$request->route()?->getName()] ?? null;
 
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $apk = 'app/kawaiicart.apk';
+
         return [
+            // The APK is uploaded to storage (outside Git and the image); the version stops caches serving an old one.
+            'appUrl' => $disk->exists($apk) ? $disk->url($apk).'?v='.$disk->lastModified($apk) : null,
             'customer' => \Illuminate\Support\Facades\Auth::guard('customer')->user()?->name,
             'color' => $site['color'],
             'logo' => $site['logo'],

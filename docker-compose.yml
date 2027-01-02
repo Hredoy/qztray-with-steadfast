@@ -71,6 +71,8 @@ services:
       start_period: 60s
     volumes:
       - storage_data:/var/www/html/storage
+      # Push: the folder holding fcm.json, the Firebase service account key (docs/notifications/setup.md).
+      - ${FCM_KEY_DIR:-./secrets}:/run/fcm:ro
 
   queue:
     build:
@@ -135,6 +137,8 @@ services:
     command: php artisan queue:work database --queue=default --tries=1 --timeout=120
     volumes:
       - storage_data:/var/www/html/storage
+      # Push: the folder holding fcm.json, the Firebase service account key (docs/notifications/setup.md).
+      - ${FCM_KEY_DIR:-./secrets}:/run/fcm:ro
 
   # Not cron inside app: cron drops the container's settings and ran against an empty SQLite setup.
   scheduler:
@@ -155,6 +159,8 @@ services:
     command: php artisan schedule:work
     volumes:
       - storage_data:/var/www/html/storage
+      # Push: the folder holding fcm.json, the Firebase service account key (docs/notifications/setup.md).
+      - ${FCM_KEY_DIR:-./secrets}:/run/fcm:ro
 
   # The shop's own MySQL, so other work on this PC's MySQL cannot take the shop down.
   db:

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { fixed, fluid } from '@/lib/img';
 import Blocks from '@/components/shop/Blocks.vue';
+import PushButton from '@/components/PushButton.vue';
 import QuickView from '@/components/shop/QuickView.vue';
 import { updateTheme, useAppearance } from '@/composables/useAppearance';
 import { cart } from '@/lib/cart';
@@ -102,6 +103,7 @@ const setLocale = (code: string) => router.post('/shop/locale', { locale: code }
         <main class="w-full min-w-0 flex-1 px-3 py-4 sm:px-4 sm:py-7 lg:px-8">
             <Blocks v-if="zone.some((b) => !b.below)" :blocks="zone.filter((b) => !b.below)" class="mb-6" />
             <slot />
+            <PushButton url="/push/device" silent />
             <Blocks v-if="zone.some((b) => b.below)" :blocks="zone.filter((b) => b.below)" class="mt-8" />
         </main>
 
@@ -130,6 +132,7 @@ const setLocale = (code: string) => router.post('/shop/locale', { locale: code }
                         <Link v-for="p in page.props.shop?.pages ?? []" :key="p.slug" :href="`/pages/${p.slug}`" class="inline-flex min-h-9 items-center transition hover:translate-x-1 hover:text-white">{{ pageTitle(p) }}</Link>
                         <Link v-if="page.props.shop" :href="page.props.shop.customer ? '/account' : '/account/login'" class="inline-flex min-h-9 items-center transition hover:translate-x-1 hover:text-white">{{ t(page.props.shop.customer ? 'shop.account.mine' : 'shop.account.signIn') }}</Link>
                     </nav>
+                    <a v-if="page.props.shop?.appUrl" :href="page.props.shop.appUrl" download="KawaiiCart.apk" class="mt-4 inline-flex min-h-11 items-center rounded-full bg-white px-5 text-sm font-bold text-[#2a1018] transition hover:bg-pink-100">{{ t('shop.ui.getApp') }}</a>
                 </div>
             </div>
             <div class="border-t border-white/10 px-4 py-4 text-center text-xs">© {{ new Date().getFullYear() }} {{ page.props.name }}. {{ t('shop.ui.rights') }}</div>

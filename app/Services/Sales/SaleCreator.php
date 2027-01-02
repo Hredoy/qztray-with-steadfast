@@ -107,7 +107,9 @@ class SaleCreator
                 $payments[] = ['amount' => $this->loyalty->quote($customer, $redeemPts, $grand), 'method' => 'loyalty', 'cash_account_id' => null];
             }
             $paid = round(array_sum(array_column($payments, 'amount')), 2);
-            $preorder && $this->assertMinimumDeposit($paid, $grand);
+            // A web pre-order placed as cash on delivery was promised that nothing is due up front.
+            $nothingAgreed = isset($locked['deposit']) && (float) $locked['deposit'] === 0.0;
+            $preorder && ! $nothingAgreed && $this->assertMinimumDeposit($paid, $grand);
             if ($paid > $grand + 0.001) {
                 throw ValidationException::withMessages(['payments' => 'Payments exceed the invoice total.']);
             }

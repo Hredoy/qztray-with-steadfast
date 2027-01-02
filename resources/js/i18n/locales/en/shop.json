@@ -36,11 +36,12 @@
         "name": "Your name",
         "phone": "Phone number",
         "address": "Address",
+        "optional": "optional",
         "thana": "Thana / Upazila",
         "district": "District",
         "zone": "Delivery area",
-        "inside": "Inside Dhaka",
-        "outside": "Outside Dhaka",
+        "inside": "Inside Chittagong",
+        "outside": "Outside Chittagong",
         "payment": "Payment",
         "noMethods": "Ordering is not available yet.",
         "sendTo": "Send {amount} to this number or account, then upload a screenshot.",
@@ -95,8 +96,8 @@
         "title": "Online store",
         "description": "Payment numbers and delivery charges customers see at checkout.",
         "payment": "Checkout",
-        "delivery_inside": "Delivery charge inside Dhaka",
-        "delivery_outside": "Delivery charge outside Dhaka",
+        "delivery_inside": "Delivery charge inside Chittagong",
+        "delivery_outside": "Delivery charge outside Chittagong",
         "policyHint": "A page appears at the bottom of the shop only after you write it."
     },
     "webOrders": {
@@ -270,6 +271,7 @@
         "footerTrust": "Secure checkout · Friendly local delivery",
         "shopHeading": "Shop",
         "helpHeading": "Help & information",
+        "getApp": "Download Android app",
         "allProducts": "All products",
         "rights": "All rights reserved."
     }

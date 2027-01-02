@@ -52,6 +52,12 @@ class WebOrder extends Model
         return $query->where('status', 'approved')->whereHas('proofs', fn ($q) => $q->where('status', 'pending'));
     }
 
+    /** Devices that hold this order's link. */
+    public function pushTokens(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(PushToken::class, 'push_token_web_order');
+    }
+
     public function proofs(): HasMany
     {
         return $this->hasMany(WebPaymentProof::class);

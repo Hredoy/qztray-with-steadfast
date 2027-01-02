@@ -14,6 +14,7 @@ use App\Models\WebPaymentProof;
 use App\Services\CustomerLedgerService;
 use App\Services\IdGenerateService;
 use App\Services\Preorder\PreorderDeposits;
+use App\Services\Push\Notify;
 use App\Services\Sales\InvoiceFulfillment;
 use App\Services\Sales\SaleCreator;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class WebOrderApproval
 
     public function approve(WebOrder $order, float $amount, ?int $cashAccountId): Invoice
     {
-        return DB::transaction(function () use ($order, $amount, $cashAccountId) {
+        $invoice = DB::transaction(function () use ($order, $amount, $cashAccountId) {
             $order = $this->lockPending($order);
             if ($amount <= 0 && $order->payment_method !== 'cod') {
                 throw ValidationException::withMessages(['amount' => __('Enter the amount you received. If nothing arrived, reject the order.')]);
@@ -50,7 +51,7 @@ class WebOrderApproval
                 'customer_id' => $customer->id,
                 'name' => $order->name,
                 'phone' => $order->phone,
-                'address' => implode(', ', [$order->address, $order->thana, $order->district]),
+                'address' => implode(', ', array_filter([$order->address, $order->thana, $order->district])),
                 'delivery_type' => 2,
                 'wgt' => '0.1',
                 'notes' => "Web order {$order->number}",
@@ -61,12 +62,20 @@ class WebOrderApproval
             ], $pricing + ['payment_ref' => $proof?->trx_id]);
 
             // First paid, first served: the queue counts from when the customer paid, not when staff got to it.
-            $preorder && PreorderDemand::where('invoice_id', $invoice->id)->update(['deposit_at' => $order->created_at]);
+            $preorder && $amount > 0 && PreorderDemand::where('invoice_id', $invoice->id)->update(['deposit_at' => $order->created_at]);
             $proof?->update(['status' => 'approved', 'verified_amount' => $amount, 'verified_by' => auth()->id(), 'verified_at' => now()]);
             $order->update(['status' => 'approved', 'invoice_id' => $invoice->id]);
 
             return $invoice;
         });
+
+        $order->refresh();
+        Notify::order($order, 'order_approved');
+        $due = (float) $invoice->fresh()->due_amount;
+        // Cash on delivery is paid to the courier; nothing to ask for.
+        $due > 0 && $order->payment_method !== 'cod' && Notify::order($order, 'balance_due', ['amount' => round($due, 2)]);
+
+        return $invoice;
     }
 
     public function reject(WebOrder $order, string $reason): void
@@ -76,6 +85,7 @@ class WebOrderApproval
             $order->proofs()->where('status', 'pending')->update(['status' => 'rejected', 'verified_by' => auth()->id(), 'verified_at' => now()]);
             $order->update(['status' => 'rejected', 'reject_reason' => $reason]);
         });
+        Notify::order($order->refresh(), 'order_rejected', ['reason' => $reason]);
     }
 
     /** An order whose hold expired may find its limited coupon used by someone else. */
@@ -110,6 +120,7 @@ class WebOrderApproval
             (float) $invoice->cod > (float) $invoice->due_amount && $invoice->forceFill(['cod' => $invoice->due_amount])->save();
             $proof->update(['status' => 'approved', 'verified_amount' => $amount, 'verified_by' => auth()->id(), 'verified_at' => now()]);
         });
+        Notify::order($order, 'payment_accepted');
     }
 
     public function rejectBalance(WebOrder $order, WebPaymentProof $proof, string $reason): void
@@ -117,6 +128,7 @@ class WebOrderApproval
         DB::transaction(function () use ($order, $proof, $reason) {
             $this->lockBalance($order, $proof)->update(['status' => 'rejected', 'reject_reason' => $reason, 'verified_by' => auth()->id(), 'verified_at' => now()]);
         });
+        Notify::order($order, 'payment_rejected', ['reason' => $reason]);
     }
 
     private function lockBalance(WebOrder $order, WebPaymentProof $proof): WebPaymentProof

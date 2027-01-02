@@ -8,10 +8,12 @@ use App\Models\InvoiceItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Services\DirectPrintService;
 use App\Services\InvoicePrintPdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 class FulfillmentSlipTest extends TestCase
@@ -44,6 +46,21 @@ class FulfillmentSlipTest extends TestCase
         }
         $this->assertStringNotContainsString('99', $html);
         $this->assertStringNotContainsString('297', $html);
+    }
+
+    public function test_usb_printing_pauses_only_while_another_slip_waits(): void
+    {
+        Sleep::fake();
+        $this->mock(DirectPrintService::class)->shouldReceive('printPdf');
+        $i = $this->withLines();
+        [$first, $second] = collect([1, 2])->map(fn () => $i->printJobs()->create(['type' => 'fulfillment', 'status' => 'queued']));
+
+        ProcessPrintJob::dispatchSync($first->id);
+        Sleep::assertSequence([Sleep::for(8)->seconds()]);
+
+        Sleep::fake();
+        ProcessPrintJob::dispatchSync($second->id);
+        Sleep::assertNeverSlept();
     }
 
     public function test_legacy_invoice_falls_back_to_the_instruction(): void

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ProductThumb from '@/components/app/ProductThumb.vue';
 import FileDrop from '@/components/app/FileDrop.vue';
+import PushButton from '@/components/PushButton.vue';
 import { clearCart } from '@/lib/cart';
 import ShopLayout from '@/layouts/ShopLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
@@ -55,6 +56,7 @@ onMounted(() => {
             <p class="rounded-2xl p-4 font-medium" :class="failed ? 'bg-destructive/10' : 'bg-primary/10'">{{ order.expired ? t('shop.order.expired') : order.pay_by ? t('shop.order.payWithin', { time: new Date(order.pay_by).toLocaleString() }) : order.stage ? t(`shop.order.stage.${order.stage}`) : t(`shop.order.status.${order.status}`) }}</p>
             <p v-if="order.reject_reason" class="text-destructive">{{ order.reject_reason }}</p>
             <p v-if="order.arrival" class="text-sm">{{ t('shop.arrival', { note: order.arrival }) }}</p>
+            <PushButton v-if="!failed" url="/push/device" :order-token="token" switches />
             <ul v-if="order.parcels.length" class="divide-y rounded-2xl border text-sm">
                 <li v-for="p in order.parcels" :key="p.courier + p.code" class="flex justify-between p-3"><span>{{ p.courier }}</span><span class="font-mono break-all">{{ p.code }}</span></li>
             </ul>

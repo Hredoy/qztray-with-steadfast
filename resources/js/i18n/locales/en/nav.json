@@ -53,6 +53,7 @@
         "stockOverview": "Stock Overview",
         "movements": "Movements",
         "stockCount": "Stock Count",
+        "stockTransfer": "Stock Transfer",
         "alerts": "Alerts",
         "capital": "Capital",
         "openingBalances": "Opening Balances",
@@ -68,6 +69,8 @@
         "pos": "Point of Sale",
         "segments": "Customer segments",
         "webOrders": "Web orders",
+        "notifications": "Notifications",
+        "campaigns": "Campaigns",
         "shopEditor": "Shop editor"
     }
 }

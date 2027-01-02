@@ -72,6 +72,7 @@ class OrderTracking
             // Payment sent: staff now have their own window to decide.
             $order->status === 'pending' && $order->update(['hold_expires_at' => now()->addHours(WebOrder::HOLD_HOURS)]);
         });
+        \App\Services\Push\Notify::staffOrder($order, 'payment_proof');
     }
 
     private function canPay(WebOrder $order, ?Invoice $invoice): bool

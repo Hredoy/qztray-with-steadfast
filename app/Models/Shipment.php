@@ -11,6 +11,11 @@ class Shipment extends Model
 
     protected $casts = ['payload' => 'array', 'booked_at' => 'datetime', 'cod_amount' => 'decimal:2', 'cost' => 'decimal:2'];
 
+    protected static function booted(): void
+    {
+        static::created(fn (Shipment $s) => \App\Services\Push\Notify::invoice($s->invoice_id, 'booked'));
+    }
+
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);

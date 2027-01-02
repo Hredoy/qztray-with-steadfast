@@ -104,7 +104,7 @@ class ApiAccountTest extends ApiTestCase
         $this->api('GET', 'me/payments', token: $token)->assertJsonPath('data.0.method', 'bkash');
         $this->api('GET', 'me/payments', token: $stranger)->assertJsonPath('data', []);
 
-        $this->api('POST', 'orders', $this->payload(), $token)->assertCreated();
+        $this->api('POST', 'orders', $this->payload(['payment_method' => 'bkash']), $token)->assertCreated();
         $id = WebOrder::latest('id')->value('id');
         $this->api('POST', "me/orders/$id/cancel", token: $stranger)->assertNotFound();
         $this->api('POST', "me/orders/$id/cancel", token: $token)->assertNoContent();

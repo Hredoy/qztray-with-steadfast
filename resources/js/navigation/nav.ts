@@ -1,5 +1,6 @@
 import {
     BarChart3,
+    Bell,
     Boxes,
     Landmark,
     LayoutGrid,
@@ -25,7 +26,10 @@ export const navGroups: NavGroupDef[] = [
     {
         id: 'platform',
         labelKey: 'nav.platform',
-        items: [{ labelKey: 'nav.dashboard', href: dashboard().url, icon: LayoutGrid }],
+        items: [
+            { labelKey: 'nav.dashboard', href: dashboard().url, icon: LayoutGrid },
+            { labelKey: 'nav.items.notifications', href: '/notifications', icon: Bell },
+        ],
     },
     {
         id: 'sales',
@@ -56,6 +60,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.items.payments', href: '/payments' },
             { labelKey: 'nav.items.receivables', href: '/receivables', flag: 'customers.receivables' },
             { labelKey: 'nav.items.loyalty', href: '/loyalty', flag: 'customers.loyalty' },
+            { labelKey: 'nav.items.campaigns', href: '/campaigns', flag: 'campaigns' },
         ],
     },
     {
@@ -98,6 +103,7 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.items.stockOverview', href: '/inventory', flag: 'stock_overview' },
             { labelKey: 'nav.items.movements', href: '/inventory/movements', flag: 'stock_movements' },
             { labelKey: 'nav.items.stockCount', href: '/inventory/stock-count', flag: 'stock_count' },
+            { labelKey: 'nav.items.stockTransfer', href: '/inventory/transfers', flag: 'stock_count' },
             { labelKey: 'nav.items.alerts', href: '/inventory/alerts', flag: 'inventory' },
         ],
     },

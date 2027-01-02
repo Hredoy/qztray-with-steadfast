@@ -21,7 +21,7 @@ class InvoicePrintPdfService
     {
         return match ($type) {
             'logo' => $this->logo($invoice),
-            'instruction' => $this->instruction($invoice),
+            'instruction' => $this->invoiceThermal($invoice), // "USB print: receipt" prints the POS receipt
             'combined' => $this->combined($invoice),
             'a4' => $this->invoiceA4($invoice),
             'thermal' => $this->invoiceThermal($invoice),
@@ -229,7 +229,11 @@ class InvoicePrintPdfService
     /** Packing pick list: a tick box, product, variant and quantity per line. No prices. */
     public function fulfillmentSlip(Invoice $invoice)
     {
-        return $this->thermalPdf('prints.pdf.invoice-thermal', $this->fulfillmentData($invoice) + ['body' => 'prints.pdf._fulfillment-body']);
+        // One 4in tall label per page: a shorter page prints sideways or shrunk, and a long order continues on the next label.
+        $width = (int) config('printing.thermal_width_mm') === 58 ? 164.41 : 226.77;
+
+        return Pdf::loadView('prints.pdf.invoice-thermal', $this->fulfillmentData($invoice) + ['body' => 'prints.pdf._fulfillment-body'])
+            ->setPaper([0, 0, $width, 288])->setOptions(['dpi' => 203, 'defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
     }
 
     public function fulfillmentData(Invoice $invoice): array

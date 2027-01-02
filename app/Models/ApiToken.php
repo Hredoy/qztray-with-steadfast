@@ -31,9 +31,13 @@ class ApiToken extends Model
     public static function findValid(string $plain): ?self
     {
         $token = static::query()->with('user')->where('token_hash', hash('sha256', $plain))->first();
-        $idle = ($token?->last_used_at ?? $token?->created_at)?->lt(now()->subDays(60));
 
-        return $token && ! $idle && ! $token->expires_at?->isPast() ? $token : null;
+        return $token?->usable() ? $token : null;
+    }
+
+    public function usable(): bool
+    {
+        return ! ($this->last_used_at ?? $this->created_at)?->lt(now()->subDays(60)) && ! $this->expires_at?->isPast();
     }
 
     public function user(): BelongsTo

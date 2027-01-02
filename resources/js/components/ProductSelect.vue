@@ -23,7 +23,7 @@ export interface LookupVariant {
 
 // mode: sale = show price + block out-of-stock (unless allowPreorder); purchase = show last cost
 const props = withDefaults(
-    defineProps<{ mode?: 'sale' | 'purchase' | 'any'; continuousScan?: boolean; allowPreorder?: boolean }>(),
+    defineProps<{ mode?: 'sale' | 'purchase' | 'any'; continuousScan?: boolean; allowPreorder?: boolean; countable?: boolean }>(),
     { mode: 'any' },
 );
 const emit = defineEmits<{ select: [v: LookupVariant]; notFound: [code: string] }>();
@@ -50,7 +50,7 @@ function pick(v: LookupVariant) {
 }
 
 async function fetchLookup(params: Record<string, string>): Promise<LookupVariant[]> {
-    const { data } = await axios.get(route('products.lookup'), { params });
+    const { data } = await axios.get(route('products.lookup'), { params: props.countable ? { ...params, countable: 1 } : params });
     return data;
 }
 

@@ -30,6 +30,18 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->applyIntegrationCredentials();
 
+        // Signing out in a browser stops its notifications: a staff device is forgotten, a shopper's unlinked.
+        \Illuminate\Support\Facades\Event::listen(function (\Illuminate\Auth\Events\Logout $event) {
+            // A long-lived cookie, not the session: the browser may have turned them on many sign-ins ago.
+            $token = request()->cookie('push_token');
+            if (! $token) {
+                return;
+            }
+            $event->guard === 'customer'
+                ? \App\Models\PushToken::unlink(\App\Models\PushToken::where('token', $token))
+                : \App\Models\PushToken::where('token', $token)->whereNotNull('user_id')->delete();
+        });
+
         // null (not false) lets normal gates/policies decide for everyone else.
         Gate::before(fn ($user) => $user->isSuperAdmin() ? true : null);
         foreach (\App\Support\Permissions::names() as $p) {

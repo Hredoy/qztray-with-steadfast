@@ -21,8 +21,9 @@ class PreorderSettingsController extends Controller
             'refund_rule' => ['required', Rule::in(PreorderSettings::REFUND_RULES)],
             'deposit_min_percent' => ['required', 'numeric', 'between:0,100'],
             'non_refundable_after_quotation' => ['required', 'boolean'],
+            'allow_cod' => ['boolean'],
         ]);
-        PreorderSettings::save($d['refund_rule'], (float) $d['deposit_min_percent'], (bool) $d['non_refundable_after_quotation']);
+        PreorderSettings::save($d['refund_rule'], (float) $d['deposit_min_percent'], (bool) $d['non_refundable_after_quotation'], (bool) ($d['allow_cod'] ?? false));
 
         return back();
     }

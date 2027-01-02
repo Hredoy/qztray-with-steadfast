@@ -25,8 +25,8 @@ const { t } = useI18n();
 const { isCurrentUrl } = useCurrentUrl();
 const page = usePage();
 // The inbox is not an env flag: it appears once a channel is connected and the user may use it.
-const groups = computed(() => visibleNavGroups({ ...page.props.flags, inbox: page.props.inbox === true, webOrders: page.props.webOrders === true, payroll: page.props.payroll === true }));
-const badges = computed<Record<string, number>>(() => ({ '/inbox': Number(page.props.inboxUnread ?? 0), '/web-orders': Number(page.props.webOrdersPending ?? 0) }));
+const groups = computed(() => visibleNavGroups({ ...page.props.flags, inbox: page.props.inbox === true, webOrders: page.props.webOrders === true, campaigns: page.props.campaigns === true, payroll: page.props.payroll === true }));
+const badges = computed<Record<string, number>>(() => ({ '/inbox': Number(page.props.inboxUnread ?? 0), '/web-orders': Number(page.props.webOrdersPending ?? 0), '/notifications': Number(page.props.notificationsUnread ?? 0) }));
 </script>
 
 <template>
@@ -43,6 +43,7 @@ const badges = computed<Record<string, number>>(() => ({ '/inbox': Number(page.p
                         <Link :href="item.href">
                             <component :is="item.icon" v-if="item.icon" />
                             <span>{{ t(item.labelKey) }}</span>
+                            <span v-if="badges[item.href]" class="bg-primary text-primary-foreground ml-auto rounded-full px-2 text-xs">{{ badges[item.href] }}</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>

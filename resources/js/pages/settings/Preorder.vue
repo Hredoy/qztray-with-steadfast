@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import AppLayout from '@/layouts/AppLayout.vue';
 
 const props = defineProps<{
-    policy: { refund_rule: string; deposit_min_percent: number; non_refundable_after_quotation: boolean };
+    policy: { refund_rule: string; deposit_min_percent: number; non_refundable_after_quotation: boolean; allow_cod: boolean };
     refundRules: string[];
 }>();
 const { t } = useI18n();
@@ -35,6 +35,10 @@ const form = useForm({ ...props.policy });
                         <Input v-model="form.deposit_min_percent" type="number" step="0.01" min="0" max="100" :aria-label="t('preorder.policy.depositMin')" />
                         <p v-if="form.errors.deposit_min_percent" class="text-destructive mt-1 text-sm">{{ form.errors.deposit_min_percent }}</p>
                     </div>
+                    <label class="flex items-center gap-3 text-sm">
+                        <Switch v-model="form.allow_cod" />
+                        {{ t('preorder.policy.allowCod') }}
+                    </label>
                     <label class="flex items-center gap-3 text-sm">
                         <Switch v-model="form.non_refundable_after_quotation" />
                         {{ t('preorder.policy.nonRefundable') }}

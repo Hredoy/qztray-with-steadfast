@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\InboxConversation;
 use App\Models\InboxMessage;
-use App\Models\PushToken;
 use App\Services\Inbox\ChannelException;
 use App\Services\Inbox\Channels\ChannelRegistry;
 use App\Services\Inbox\Channels\WhatsAppChannel;
@@ -190,17 +189,6 @@ class InboxController extends Controller
         $digits = preg_replace('/[\s\-()+]/', '', $input);
 
         return preg_match('/^\d{10,15}$/', $digits) ? preg_replace('/^0(?!0)/', '880', $digits) : null;
-    }
-
-    public function registerDevice(Request $request): JsonResponse
-    {
-        $data = $request->validate(['token' => ['required', 'string', 'max:191', 'regex:/^Expo(nent)?PushToken\[[^\]]+\]$/']]);
-        PushToken::updateOrCreate(
-            ['token' => $data['token']],
-            ['user_id' => $request->user()->id, 'api_token_id' => $request->attributes->get('apiToken')->id],
-        );
-
-        return response()->json(['message' => 'Saved.']);
     }
 
     public function media(InboxMessage $message)

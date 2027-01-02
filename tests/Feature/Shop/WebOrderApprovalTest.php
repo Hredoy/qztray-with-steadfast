@@ -84,6 +84,15 @@ class WebOrderApprovalTest extends TestCase
         $this->assertSame('approved', $o->proofs()->first()->status);
     }
 
+    public function test_thana_and_district_are_optional(): void
+    {
+        $o = $this->order(['thana' => '', 'district' => '']);
+        $this->assertSame(['', ''], [$o->thana, $o->district]);
+
+        $this->approve($o)->assertSessionHasNoErrors();
+        $this->assertSame('Road 1', Invoice::firstOrFail()->address);
+    }
+
     public function test_locked_prices_survive_price_and_promotion_changes(): void
     {
         $promo = Promotion::create(['name' => 'Ten off', 'kind' => 'order', 'value_type' => 'fixed', 'value' => 10]);
@@ -112,11 +121,12 @@ class WebOrderApprovalTest extends TestCase
         $this->assertSame(200.0, (float) Invoice::first()->due_amount);
     }
 
-    public function test_cash_on_delivery_is_approved_without_money(): void
+    public function test_cash_on_delivery_with_nothing_to_prepay_is_approved_without_money(): void
     {
+        CheckoutSettings::save(['delivery_inside' => 0, 'delivery_outside' => 0]);
         $o = $this->order(['payment_method' => 'cod', 'screenshot' => null]);
         $this->actingAs($this->staff)->post(route('web-orders.approve', $o))->assertSessionHasNoErrors();
-        $this->assertSame([260.0, 0], [(float) Invoice::first()->due_amount, CashLedgerEntry::count()]);
+        $this->assertSame([200.0, 0], [(float) Invoice::first()->due_amount, CashLedgerEntry::count()]);
     }
 
     public function test_approval_fails_when_the_stock_is_gone(): void

@@ -15,6 +15,11 @@ class CustomerToken extends Model
 
     protected $casts = ['last_used_at' => 'datetime'];
 
+    protected static function booted(): void
+    {
+        static::deleted(fn (self $token) => PushToken::unlink(PushToken::where('customer_token_id', $token->id)));
+    }
+
     /** The plain token, shown once. */
     public static function issue(CustomerAccount $account): string
     {

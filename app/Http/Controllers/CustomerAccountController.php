@@ -37,6 +37,8 @@ class CustomerAccountController extends Controller
         $account->forceFill(['active' => ! $account->active, 'remember_token' => null])->save();
         // Signs the app out now: an unused token would otherwise work again once the login is switched back on.
         CustomerToken::where('customer_account_id', $account->id)->delete();
+        // Their phones stop hearing about this account.
+        \App\Models\PushToken::unlink(\App\Models\PushToken::where('customer_account_id', $account->id));
 
         return back();
     }

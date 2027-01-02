@@ -149,6 +149,19 @@ class Invoice extends Model
             $invoice->wasChanged(['fulfillment_status', 'delivery_status']) && app(\App\Services\Customers\LoyaltyService::class)->sync($invoice);
         });
 
+        // Shoppers hear about their web order wherever the change came from: staff, webhook or nightly sync.
+        static::updated(function (Invoice $invoice) {
+            $stage = $invoice->wasChanged('fulfillment_status')
+                ? ['ready' => 'preorder_ready', 'delivered' => 'delivered', 'returned' => 'returned'][$invoice->fulfillment_status] ?? null
+                : null;
+            // Goods sent back after delivery are a sale return, not a courier return.
+            $stage === 'returned' && $invoice->getOriginal('fulfillment_status') === 'delivered' && $stage = null;
+            $stage && \App\Services\Push\Notify::invoice($invoice->id, $stage);
+            foreach (['stead_fast_id', 'pathao_consignment_id', 'carrybee_consignment_id'] as $id) {
+                $invoice->wasChanged($id) && ! $invoice->getOriginal($id) && $invoice->{$id} && \App\Services\Push\Notify::invoice($invoice->id, 'booked');
+            }
+        });
+
         static::updated(function (Invoice $invoice) {
             if (! $invoice->wasChanged('delivery_status')) {
                 return;

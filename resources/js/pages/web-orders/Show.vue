@@ -68,7 +68,7 @@ const submitApprove = () => {
                     <p class="text-sm">
                         {{ order.name }}<br />
                         <a :href="`tel:${order.phone}`" class="underline">{{ order.phone }}</a><br />
-                        {{ order.address }}, {{ order.thana }}, {{ order.district }}
+                        {{ [order.address, order.thana, order.district].filter(Boolean).join(', ') }}
                     </p>
                     <ul class="divide-y text-sm">
                         <li v-for="(i, n) in order.items" :key="n" class="flex justify-between gap-2 py-2">

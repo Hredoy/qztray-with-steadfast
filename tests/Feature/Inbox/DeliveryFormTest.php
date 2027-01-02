@@ -250,7 +250,7 @@ class DeliveryFormTest extends TestCase
         $props = $res->viewData('page')['props'];
         $this->assertSame('form', $props['state']);
         $this->assertNull($props['auth']['user']);
-        $this->assertEmpty(array_diff(array_keys($props), ['state', 'errors', 'auth', 'name', 'locale', 'availableLocales', 'flags', 'inbox', 'inboxUnread', 'webOrders', 'webOrdersPending', 'shopPolicies', 'shop', 'can', 'stockUnverified', 'sidebarOpen', 'flash']), 'unexpected page props: '.implode(',', array_keys($props)));
+        $this->assertEmpty(array_diff(array_keys($props), ['state', 'errors', 'auth', 'name', 'locale', 'availableLocales', 'flags', 'inbox', 'inboxUnread', 'webOrders', 'webOrdersPending', 'shopPolicies', 'tracking', 'shop', 'can', 'stockUnverified', 'sidebarOpen', 'flash']), 'unexpected page props: '.implode(',', array_keys($props)));
         $res->assertDontSee('Secret Rahim')->assertDontSee('8801712345678');
     }
 }

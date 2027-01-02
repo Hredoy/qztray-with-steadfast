@@ -43,7 +43,8 @@ const button = 'min-h-11 rounded-full bg-primary px-6 font-semibold text-primary
                     <h1 class="text-2xl font-semibold break-words">{{ account.name }}</h1>
                     <p class="text-sm text-muted-foreground">{{ account.phone }}</p>
                 </div>
-                <button type="button" class="ml-auto min-h-11 rounded-full border px-4 text-sm" @click="router.post('/account/logout')">{{ t('shop.account.logout') }}</button>
+                <Link href="/account/notifications" class="ml-auto inline-flex min-h-11 items-center rounded-full border px-4 text-sm">{{ t('notify.title') }}</Link>
+                <button type="button" class="min-h-11 rounded-full border px-4 text-sm" @click="router.post('/account/logout')">{{ t('shop.account.logout') }}</button>
             </div>
             <nav class="flex gap-2 overflow-x-auto p-1" :aria-label="t('shop.account.mine')">
                 <Link v-for="(href, key) in tabs" :key="key" :href="href" class="inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm" :class="key === tab ? 'border-primary bg-primary text-primary-foreground' : ''" :aria-current="key === tab ? 'page' : undefined">{{ t(`shop.account.${key}`) }}</Link>

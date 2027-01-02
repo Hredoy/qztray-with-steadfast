@@ -1,0 +1,62 @@
+{
+    "title": "Notifications",
+    "staffDescription": "What the shop has told you, and what it may send to this phone or browser.",
+    "on": "Notifications are on for this browser.",
+    "turnOn": "Turn on notifications",
+    "failed": "Something went wrong. Please try again.",
+    "switches": "Send me",
+    "empty": "Nothing yet.",
+    "markRead": "Mark all as read",
+    "campaigns": {
+        "title": "Campaigns",
+        "description": "Offer notifications to shoppers who turned them on.",
+        "off": "Push is not set up yet (no Firebase key), so nothing will be sent.",
+        "titleEn": "Title (English)",
+        "titleBn": "Title (Bangla)",
+        "bodyEn": "Text (English)",
+        "bodyBn": "Text (Bangla)",
+        "opens": "Tapping opens",
+        "link": {
+            "home": "Shop front page",
+            "product": "A product",
+            "category": "A category",
+            "page": "A page"
+        },
+        "number": "Its number (from the shop address)",
+        "slug": "Page address name",
+        "audience": "Who gets it",
+        "audiences": {
+            "everyone": "Everyone who turned offers on",
+            "accounts": "Signed-in shoppers",
+            "group": "A customer group",
+            "segment": "A customer segment"
+        },
+        "picture": "Picture (optional)",
+        "when": "Send at (Dhaka time, empty = now)",
+        "send": "Send",
+        "schedule": "Schedule",
+        "test": "Send to my phone",
+        "perWeek": "Most per person per week",
+        "quietFrom": "No sending from (hour)",
+        "quietTo": "until (hour)",
+        "saveLimits": "Save limits",
+        "cancel": "Cancel",
+        "col": {
+            "title": "Campaign",
+            "when": "Time",
+            "status": "Status",
+            "sent": "Sent",
+            "failed": "Failed",
+            "opened": "Opened"
+        },
+        "statuses": {
+            "scheduled": "Scheduled",
+            "sending": "Sending",
+            "sent": "Sent",
+            "cancelled": "Cancelled",
+            "missed": "Missed",
+            "failed": "Failed"
+        }
+    },
+    "blocked": "Your browser is blocking notifications for this site. Allow them in the browser's site settings."
+}

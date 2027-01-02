@@ -42,6 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
             ->daily()
             ->withoutOverlapping();
         $schedule->command('inbox:followup-reminders')->dailyAt('09:00')->timezone(\App\Models\InboxConversation::FOLLOWUP_TIMEZONE)->withoutOverlapping();
+        $schedule->command('notifications:reminders')->everyFifteenMinutes()->withoutOverlapping();
+        $schedule->command('notifications:daily')->dailyAt('10:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+        $schedule->command('campaigns:send')->everyFiveMinutes()->withoutOverlapping();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // The default 404 names the model class, even with debug off.

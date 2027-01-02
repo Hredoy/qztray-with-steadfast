@@ -8,6 +8,7 @@ use App\Services\InvoicePrintPdfService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 class ProcessPrintJob implements ShouldQueue
@@ -52,6 +53,12 @@ class ProcessPrintJob implements ShouldQueue
                 'error' => null,
                 'printed_at' => now(),
             ]);
+
+            // The printer has no cutter: hold the next receipt or slip so this one can be torn off.
+            if (in_array($printJob->type, ['thermal', 'instruction', 'combined', 'fulfillment'], true)
+                && PrintJob::where('status', 'queued')->exists()) {
+                Sleep::for((int) config('printing.cut_pause_seconds'))->seconds();
+            }
         } catch (Throwable $e) {
             $printJob->update([
                 'status' => 'failed',

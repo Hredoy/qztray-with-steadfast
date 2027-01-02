@@ -26,6 +26,7 @@ class User extends Authenticatable
         'password',
         'department_id',
         'designation_id',
+        'notify_prefs',
     ];
 
     /**
@@ -74,11 +75,33 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'notify_prefs' => 'array',
         ];
+    }
+
+    public function pushTokens(): HasMany
+    {
+        return $this->hasMany(PushToken::class);
     }
 
     public function apiTokens(): HasMany
     {
         return $this->hasMany(ApiToken::class);
+    }
+
+    protected static function booted(): void
+    {
+        // A new password stops alerts to every other phone and browser of this person.
+        static::updated(function (self $user) {
+            if (! $user->wasChanged('password')) {
+                return;
+            }
+            $appSignIn = request()->attributes->get('apiToken')?->id;
+            $browser = request()->cookie('push_token');
+            $user->pushTokens()
+                ->when($appSignIn, fn ($q) => $q->where(fn ($w) => $w->whereNull('api_token_id')->orWhere('api_token_id', '!=', $appSignIn)))
+                ->when($browser, fn ($q) => $q->where('token', '!=', $browser))
+                ->delete();
+        });
     }
 }

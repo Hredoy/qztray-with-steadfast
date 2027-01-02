@@ -9,6 +9,7 @@
             "transfer": "Transfer to another pre-order"
         },
         "depositMin": "Minimum deposit (% of total)",
+        "allowCod": "Allow online pre-orders with cash on delivery (nothing paid now)",
         "nonRefundable": "Deposit is non-refundable once the supplier quotation is accepted"
     },
     "cancel": {

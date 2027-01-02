@@ -20,6 +20,14 @@
     "return": "Return",
     "cancel": "Cancel",
     "noActions": "No actions available",
+    "bulkShip": {
+        "title": "Move to shipping",
+        "due": "Due",
+        "skipped": "{n} selected invoice(s) left out: only invoices in Fulfilling that need a courier can be shipped.",
+        "tooMany": "Ship at most {n} invoices at a time.",
+        "codDiffers": "COD amount is not the same as the due amount. Check it before booking.",
+        "loadFailed": "Could not load the selected invoices."
+    },
     "chooseCourier": "Choose a courier",
     "noCouriers": "No active couriers. Activate one first.",
     "codAmount": "COD amount",

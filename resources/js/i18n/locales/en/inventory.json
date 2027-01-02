@@ -42,6 +42,23 @@
         "ref": "Reference",
         "user": "User"
     },
+    "transfer": {
+        "title": "Stock Transfer",
+        "description": "Move units from one item to another, for example between two variants or from a single product into a variant. The units keep their cost.",
+        "from": "From",
+        "to": "To",
+        "pick": "Search by name, SKU or barcode",
+        "change": "Change",
+        "available": "Available to move: {n}",
+        "qty": "Quantity",
+        "reason": "Reason",
+        "submit": "Transfer stock",
+        "confirmTitle": "Transfer this stock?",
+        "confirmBody": "Move {qty} unit(s) from {from} to {to}.",
+        "history": "Transfer history",
+        "date": "Date",
+        "user": "User"
+    },
     "unverified": {
         "message": "Stock levels are unverified until a physical stock count is applied.",
         "action": "Go to Stock Count"

@@ -11,11 +11,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Tests\Feature\Notifications\FakesFirebase;
 use Tests\TestCase;
 
 class InboxPushTest extends TestCase
 {
-    use RefreshDatabase;
+    use FakesFirebase, RefreshDatabase;
 
     private function register(User $user, string $device, string $bearer): void
     {
@@ -43,22 +44,25 @@ class InboxPushTest extends TestCase
         Queue::assertPushed(SendInboxPush::class, 1);
     }
 
-    public function test_only_inbox_users_are_notified(): void
+    public function test_only_inbox_users_are_notified_without_sender_or_text(): void
     {
-        Http::fake(['*' => Http::response(['data' => [['status' => 'ok']]])]);
-        $this->register($this->superAdmin(), 'ExponentPushToken[boss]', 'a');
-        $this->register(User::factory()->create(), 'ExponentPushToken[other]', 'b');
+        $this->firebase();
+        $this->register($this->superAdmin(), $this->fcmToken('boss'), 'a');
+        $this->register(User::factory()->create(), $this->fcmToken('other'), 'b');
 
         app()->call([new SendInboxPush($this->message()), 'handle']);
 
-        Http::assertSent(fn ($r) => $r->url() === 'https://exp.host/--/api/v2/push/send' && count($r->data()) === 1
-            && $r[0]['to'] === 'ExponentPushToken[boss]' && $r[0]['title'] === 'Rahim' && mb_strlen($r[0]['body']) <= 103 && is_int($r[0]['data']['conversationId']));
+        $this->assertSame(['New inbox message'], $this->told('boss'));
+        $this->assertSame([], $this->told('other'));
+        $this->assertIsInt($this->pushes()[0]['data']['conversationId']);
+        $this->assertStringNotContainsString('Rahim', json_encode($this->pushes()));
+        $this->assertStringNotContainsString('aaaa', json_encode($this->pushes()));
     }
 
     public function test_dead_token_is_deleted(): void
     {
-        Http::fake(['*' => Http::response(['data' => [['status' => 'error', 'details' => ['error' => 'DeviceNotRegistered']]]])]);
-        $this->register($this->superAdmin(), 'ExponentPushToken[gone]', 'a');
+        $this->firebase(Http::response(['error' => ['details' => [['errorCode' => 'UNREGISTERED']]]], 404));
+        $this->register($this->superAdmin(), $this->fcmToken('gone'), 'a');
 
         app()->call([new SendInboxPush($this->message()), 'handle']);
 
@@ -67,7 +71,7 @@ class InboxPushTest extends TestCase
 
     public function test_logout_removes_the_token(): void
     {
-        $this->register($this->superAdmin(), 'ExponentPushToken[x]', 'a');
+        $this->register($this->superAdmin(), $this->fcmToken('x'), 'a');
         app('auth')->forgetGuards();
         $this->postJson('/api/mobile/auth/logout', [], ['Authorization' => 'Bearer a'])->assertOk();
         $this->assertSame(0, DB::table('push_tokens')->count());
@@ -77,8 +81,8 @@ class InboxPushTest extends TestCase
     {
         $first = $this->superAdmin();
         $second = User::factory()->create();
-        $this->register($first, 'ExponentPushToken[x]', 'a');
-        $this->register($second, 'ExponentPushToken[x]', 'b');
+        $this->register($first, $this->fcmToken('x'), 'a');
+        $this->register($second, $this->fcmToken('x'), 'b');
 
         $this->assertSame([$second->id], DB::table('push_tokens')->pluck('user_id')->all());
     }

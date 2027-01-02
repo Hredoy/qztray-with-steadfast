@@ -43,6 +43,7 @@
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/logo/kawaiicart-192.png" type="image/png">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="manifest" href="/manifest.webmanifest">
 
 
         <script src="/qz/promise-polyfill-8.1.3.min.js"></script>

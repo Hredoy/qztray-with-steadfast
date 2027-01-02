@@ -1,6 +1,6 @@
 @if(!empty($brandLogo))<div class="c"><img src="{{ $brandLogo }}" style="width:90pt"></div>@endif
 <div class="c"><b>INVOICE {{ $invoice->invoice_id }}</b><br>{{ $invoice->created_at?->format('d M Y') }}</div>
-<div>{{ $invoice->name }} {{ $invoice->phone }}</div>
+@include('prints.pdf._customer')
 <table>
 @foreach($lines as $l)
     <tr>

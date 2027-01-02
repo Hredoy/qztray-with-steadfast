@@ -8,6 +8,7 @@ use App\Models\Promotion;
 use App\Models\StockLevel;
 use App\Models\Warehouse;
 use App\Models\WebOrder;
+use App\Services\Push\Notify;
 use App\Services\Sales\SaleCreator;
 use App\Support\Erp\CheckoutSettings;
 use App\Support\Erp\PreorderSettings;
@@ -53,8 +54,8 @@ class Checkout
             'phone' => self::phoneRules(),
             // Together these must fit the invoice's 255-character address.
             'address' => ['required', 'string', 'max:150'],
-            'thana' => ['required', 'string', 'max:50'],
-            'district' => ['required', 'string', 'max:50'],
+            'thana' => ['nullable', 'string', 'max:50'],
+            'district' => ['nullable', 'string', 'max:50'],
             'payment_method' => ['required', Rule::in(CheckoutSettings::methods())],
             'trx_id' => ['nullable', 'string', 'max:40'],
             'sender' => ['nullable', 'string', 'max:20'],
@@ -133,6 +134,7 @@ class Checkout
         return [
             'type' => $type,
             'deposit' => $deposit,
+            'preorder_cod' => $type === 'preorder' && PreorderSettings::get()['allow_cod'],
             'lines' => $lines,
             'subtotal' => (float) $totals['subtotal'],
             'discount_total' => (float) $totals['discount_total'],
@@ -184,52 +186,64 @@ class Checkout
         $warehouse = Warehouse::default()->id;
         $ids = ProductVariant::whereKey(collect($data['items'])->pluck('variant_id')->all())->orderBy('id')->pluck('id');
 
+        $created = null;
         try {
             // One checkout at a time per number, or parallel submits would all pass the open-order limit.
-            Cache::lock('checkout-phone:'.self::phoneKey($data['phone']), 30)->block(10, function () use ($data, $screenshot, $token, $warehouse, $ids) {
+            Cache::lock('checkout-phone:'.self::phoneKey($data['phone']), 30)->block(10, function () use ($data, $screenshot, $token, $warehouse, $ids, &$created) {
                 // A retry that waited here for the first request must not fail the stock or open-order checks.
                 if (WebOrder::where('client_key', $data['client_key'])->exists()) {
                     return;
                 }
-                DB::transaction(function () use ($data, $screenshot, $token, $warehouse, $ids) {
-                // Lock the stock rows first so two checkouts cannot both take the last piece.
-                $ids->each(fn ($id) => StockLevel::lockFor($id, $warehouse));
-                // Likewise, two checkouts must not both take the last use of a limited coupon.
-                Promotion::whereNotNull('usage_limit')->orderBy('id')->lockForUpdate()->get();
-                $this->assertOpenOrderLimit($data['phone'], $data['ip'] ?? null);
-                $quote = $this->quote($data['items'], $data['zone'], $data['coupon'] ?? null);
+                DB::transaction(function () use ($data, $screenshot, $token, $warehouse, $ids, &$created) {
+                    // Lock the stock rows first so two checkouts cannot both take the last piece.
+                    $ids->each(fn ($id) => StockLevel::lockFor($id, $warehouse));
+                    // Likewise, two checkouts must not both take the last use of a limited coupon.
+                    Promotion::whereNotNull('usage_limit')->orderBy('id')->lockForUpdate()->get();
+                    $this->assertOpenOrderLimit($data['phone'], $data['ip'] ?? null);
+                    $quote = $this->quote($data['items'], $data['zone'], $data['coupon'] ?? null);
 
-                if ($quote['type'] === 'preorder' && $data['payment_method'] === 'cod') {
-                    throw ValidationException::withMessages(['payment_method' => __('Pre-orders need a deposit, so cash on delivery is not available.')]);
-                }
+                    if ($quote['type'] === 'preorder' && $data['payment_method'] === 'cod') {
+                        if (! $quote['preorder_cod']) {
+                            throw ValidationException::withMessages(['payment_method' => __('Pre-orders need a deposit, so cash on delivery is not available.')]);
+                        }
+                        $quote['deposit'] = $quote['pricing']['deposit'] = 0;
+                    }
 
-                $order = WebOrder::create([
-                    'type' => $quote['type'],
-                    'client_key' => $data['client_key'], 'token_hash' => hash('sha256', $token),
-                    'name' => $data['name'], 'phone' => $data['phone'], 'address' => $data['address'], 'thana' => $data['thana'], 'district' => $data['district'],
-                    'zone' => $data['zone'], 'payment_method' => $data['payment_method'], 'coupon' => $data['coupon'] ?? null,
-                    'subtotal' => $quote['subtotal'], 'discount_total' => $quote['discount_total'], 'tax_total' => $quote['tax_total'],
-                    'delivery_charge' => $quote['delivery_charge'], 'total' => $quote['total'], 'pricing' => $quote['pricing'],
-                    'hold_expires_at' => now()->addHours(WebOrder::HOLD_HOURS),
-                    'phone_key' => self::phoneKey($data['phone']), 'ip' => $data['ip'] ?? null, 'account_id' => $data['account_id'] ?? null,
-                ]);
-                $order->update(['number' => sprintf('WEB-%06d', $order->id)]);
-                foreach ($quote['lines'] as $l) {
-                    $order->items()->create(['product_variant_id' => $l['variant_id'], 'name' => $l['name'], 'qty' => $l['qty'], 'unit_price' => $l['unit_price'], 'line_total' => $l['line_total']]);
-                }
-
-                if ($screenshot && $data['payment_method'] !== 'cod') {
-                    // Private disk: only staff may ever see a payment screenshot.
-                    $path = \App\Support\Images::store($screenshot, 'payment-proofs', 'local', 2000, 88, 'screenshot');
-                    $order->proofs()->create([
-                        'path' => $path, 'file_hash' => hash_file('sha256', $screenshot->getRealPath()), 'method' => $data['payment_method'],
-                        'trx_id' => $data['trx_id'] ?? null, 'sender' => $data['sender'] ?? null, 'claimed_amount' => $quote['deposit'] ?? $quote['total'],
+                    $order = WebOrder::create([
+                        'type' => $quote['type'],
+                        'client_key' => $data['client_key'], 'token_hash' => hash('sha256', $token),
+                        'name' => $data['name'], 'phone' => $data['phone'], 'address' => $data['address'], 'thana' => $data['thana'] ?? '', 'district' => $data['district'] ?? '',
+                        'zone' => $data['zone'], 'payment_method' => $data['payment_method'], 'coupon' => $data['coupon'] ?? null,
+                        'subtotal' => $quote['subtotal'], 'discount_total' => $quote['discount_total'], 'tax_total' => $quote['tax_total'],
+                        'delivery_charge' => $quote['delivery_charge'], 'total' => $quote['total'], 'pricing' => $quote['pricing'],
+                        'hold_expires_at' => now()->addHours(WebOrder::HOLD_HOURS),
+                        'phone_key' => self::phoneKey($data['phone']), 'ip' => $data['ip'] ?? null, 'account_id' => $data['account_id'] ?? null,
                     ]);
-                }
+                    $order->update(['number' => sprintf('WEB-%06d', $order->id)]);
+                    $created = $order;
+                    foreach ($quote['lines'] as $l) {
+                        $order->items()->create(['product_variant_id' => $l['variant_id'], 'name' => $l['name'], 'qty' => $l['qty'], 'unit_price' => $l['unit_price'], 'line_total' => $l['line_total']]);
+                    }
+
+                    if ($screenshot && $data['payment_method'] !== 'cod') {
+                        // Private disk: only staff may ever see a payment screenshot.
+                        $path = \App\Support\Images::store($screenshot, 'payment-proofs', 'local', 2000, 88, 'screenshot');
+                        $order->proofs()->create([
+                            'path' => $path, 'file_hash' => hash_file('sha256', $screenshot->getRealPath()), 'method' => $data['payment_method'],
+                            'trx_id' => $data['trx_id'] ?? null, 'sender' => $data['sender'] ?? null, 'claimed_amount' => $quote['deposit'] ?? $quote['total'],
+                        ]);
+                    }
                 });
             });
         } catch (UniqueConstraintViolationException) {
             // The same submit arrived twice at once; the other one made the order.
+            $created = null;
+        }
+
+        if ($created) {
+            Notify::order($created, 'order_received');
+            Notify::staffOrder($created, 'web_order');
+            $created->proofs()->exists() && Notify::staffOrder($created, 'payment_proof');
         }
 
         return $token;

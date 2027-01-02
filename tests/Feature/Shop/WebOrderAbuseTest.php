@@ -28,7 +28,7 @@ class WebOrderAbuseTest extends TestCase
         config(['features.storefront' => true, 'features.storefront_checkout' => true]);
         Storage::fake('local');
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
-        CheckoutSettings::save(['bkash' => '01700000001', 'delivery_inside' => 60, 'delivery_outside' => 120]);
+        CheckoutSettings::save(['bkash' => '01700000001', 'delivery_inside' => 0, 'delivery_outside' => 0]);
         $this->v = Product::create(['name' => 'Drop', 'show_online' => true])->variants()->create(['sale_price' => 100, 'stock' => 20]);
         StockLevel::lockFor($this->v->id, Warehouse::default()->id);
         StockLevel::where('product_variant_id', $this->v->id)->update(['on_hand' => 20]);

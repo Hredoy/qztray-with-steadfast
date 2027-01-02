@@ -52,6 +52,7 @@ class InvoiceController extends Controller
             'paymentOptions' => ['unpaid', 'partial', 'paid'],
             'customers' => \App\Models\Customer::orderBy('name')->limit(500)->get(['id', 'name']),
             'courierOptions' => ['steadfast', 'pathao', 'carrybee'],
+            'couriers' => \App\Models\Courier::where('active', true)->orderBy('name')->get(['id', 'name', 'driver']),
             'statusOptions' => Invoice::query()
                 ->whereNotNull('delivery_status')
                 ->distinct()

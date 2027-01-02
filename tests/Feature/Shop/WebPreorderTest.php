@@ -65,6 +65,21 @@ class WebPreorderTest extends TestCase
         $this->assertSame(0, WebOrder::count());
     }
 
+    public function test_the_shop_may_allow_a_preorder_with_nothing_paid_now(): void
+    {
+        PreorderSettings::save('refund', 30, false, true);
+        $this->place(['payment_method' => 'cod', 'screenshot' => null])->assertSessionHasNoErrors();
+        $order = WebOrder::first();
+        $this->assertSame([0, 0], [(int) $order->pricing['deposit'], $order->proofs()->count()]);
+
+        $this->actingAs($this->superAdmin())->post(route('web-orders.approve', $order), ['amount' => 0, 'cash_account_id' => ''])->assertSessionHasNoErrors();
+
+        $inv = Invoice::first();
+        $this->assertSame(['preorder', 0.0, 2060.0], [$inv->sale_type, (float) $inv->paid_amount, (float) $inv->due_amount]);
+        // Nothing paid, so it queues behind customers who paid.
+        $this->assertNull(PreorderDemand::first()->deposit_at);
+    }
+
     public function test_a_waiting_preorder_holds_no_stock(): void
     {
         $this->place()->assertSessionHasNoErrors();
@@ -73,7 +88,7 @@ class WebPreorderTest extends TestCase
         // Goods arrive: the waiting pre-order must not take them out of the shop.
         StockLevel::lockFor($this->pre->id, Warehouse::default()->id);
         StockLevel::where('product_variant_id', $this->pre->id)->update(['on_hand' => 2]);
-        $this->place(['payment_method' => 'cod', 'screenshot' => null], [['variant_id' => $this->pre->id, 'qty' => 2]])->assertSessionHasNoErrors();
+        $this->place(['payment_method' => 'cod', 'screenshot' => null, 'advance_method' => 'bkash', 'trx_id' => 'COD-ADVANCE'], [['variant_id' => $this->pre->id, 'qty' => 2]])->assertSessionHasNoErrors();
     }
 
     public function test_approval_creates_the_preorder_and_its_place_in_the_queue(): void

@@ -3,11 +3,9 @@
 namespace App\Jobs;
 
 use App\Models\InboxMessage;
-use App\Models\PushToken;
+use App\Services\Push\Notify;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 
 class SendInboxPush implements ShouldQueue
 {
@@ -20,29 +18,8 @@ class SendInboxPush implements ShouldQueue
 
     public function handle(): void
     {
-        $message = InboxMessage::with('conversation')->find($this->messageId);
-        if (! $message) {
-            return;
-        }
-
-        $devices = PushToken::with('user')->get()->filter(fn ($d) => $d->user->can('inbox.use'))->values();
-
-        foreach ($devices->chunk(100) as $chunk) {
-            $chunk = $chunk->values();
-            $results = Http::connectTimeout(5)->timeout(20)->post('https://exp.host/--/api/v2/push/send', $chunk->map(fn ($d) => [
-                'to' => $d->token,
-                'title' => $message->conversation->name ?: $message->conversation->phone ?: 'New message',
-                'body' => Str::limit($message->body ?: '['.$message->type.']', 100),
-                'sound' => 'default',
-                'channelId' => 'default',
-                'data' => ['conversationId' => $message->conversation_id],
-            ])->all())->throw()->json('data', []);
-
-            foreach ($results as $i => $result) {
-                if (($result['details']['error'] ?? null) === 'DeviceNotRegistered') {
-                    $chunk[$i]?->delete();
-                }
-            }
-        }
+        $message = InboxMessage::find($this->messageId);
+        // No sender or text: this shows on lock screens.
+        $message && Notify::staff('inbox_message', [], ['url' => '/inbox', 'conversationId' => $message->conversation_id]);
     }
 }
