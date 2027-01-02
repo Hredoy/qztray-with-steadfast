@@ -129,8 +129,9 @@ const previews = {
     instruction: ['printInstruction', 'print/instruction-pdf'],
     'packaging-slip': ['printSlip', 'print/packaging-slip'],
     logo: ['printLogo', 'print/logo-pdf'],
+    fulfillment: ['printFulfillment', 'print/document/fulfillment'],
 } as const;
-const usbJobs = [['packaging-slip', 'usbSlip'], ['logo', 'usbLogo'], ['instruction', 'usbReceipt'], ['combined', 'usbAll']] as const;
+const usbJobs = [['packaging-slip', 'usbSlip'], ['logo', 'usbLogo'], ['instruction', 'usbReceipt'], ['combined', 'usbAll'], ['fulfillment', 'usbFulfillment']] as const;
 const preview = ref<{ title: string; url: string } | null>(null);
 const printFrame = ref<HTMLIFrameElement | null>(null);
 

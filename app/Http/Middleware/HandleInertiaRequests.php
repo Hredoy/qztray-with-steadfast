@@ -56,6 +56,7 @@ class HandleInertiaRequests extends Middleware
             'flags' => Feature::all(),
             'inbox' => $inbox,
             'webOrders' => $webOrders,
+            ...($request->user() ? ['payroll' => (bool) $request->user()->can('payroll.manage')] : []),
             'shop' => fn () => $request->routeIs('home', 'shop.*') && Feature::on('storefront') ? $this->shopChrome($request) : null,
             'shopPolicies' => fn () => $request->routeIs('home', 'shop.*') && Feature::on('storefront') ? \App\Support\Erp\PolicyPages::published() : [],
             'webOrdersPending' => fn () => $webOrders ? WebOrder::where('status', 'pending')->count() + WebOrder::balanceWaiting()->count() : 0,

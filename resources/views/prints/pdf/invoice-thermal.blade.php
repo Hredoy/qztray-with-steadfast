@@ -13,6 +13,6 @@
 <style>@include('prints.pdf._bn-font')</style>
 </head>
 <body>
-@include('prints.pdf._thermal-body')
+@include($body ?? 'prints.pdf._thermal-body')
 </body>
 </html>

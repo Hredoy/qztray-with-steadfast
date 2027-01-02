@@ -15,7 +15,7 @@ use Picqer\Barcode\BarcodeGeneratorPNG;
 
 class InvoicePrintPdfService
 {
-    public const TYPES = ['packaging-slip', 'logo', 'instruction', 'combined', 'a4', 'thermal'];
+    public const TYPES = ['packaging-slip', 'logo', 'instruction', 'combined', 'a4', 'thermal', 'fulfillment'];
 
     public function build(Invoice $invoice, string $type)
     {
@@ -25,6 +25,7 @@ class InvoicePrintPdfService
             'combined' => $this->combined($invoice),
             'a4' => $this->invoiceA4($invoice),
             'thermal' => $this->invoiceThermal($invoice),
+            'fulfillment' => $this->fulfillmentSlip($invoice),
             default => $this->packagingSlip($invoice),
         };
     }
@@ -222,12 +223,54 @@ class InvoicePrintPdfService
 
     public function invoiceThermal(Invoice $invoice)
     {
-        $data = $this->documentData($invoice) + ['brandLogo' => $this->imgToDataUri(public_path('logo/kawaiicart-192.png'))];
-        // 80mm roll: size the page to the content so no long blank strip is fed.
-        $height = max(300, 250 + count($data['lines']) * 34 + count($data['payments']) * 14);
+        return $this->thermalPdf('prints.pdf.invoice-thermal', $this->documentData($invoice) + ['brandLogo' => $this->imgToDataUri(public_path('logo/kawaiicart-192.png'))]);
+    }
 
-        return Pdf::loadView('prints.pdf.invoice-thermal', $data)
-            ->setPaper([0, 0, 226.77, $height])->setOptions(['dpi' => 203, 'defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
+    /** Packing pick list: a tick box, product, variant and quantity per line. No prices. */
+    public function fulfillmentSlip(Invoice $invoice)
+    {
+        return $this->thermalPdf('prints.pdf.invoice-thermal', $this->fulfillmentData($invoice) + ['body' => 'prints.pdf._fulfillment-body']);
+    }
+
+    public function fulfillmentData(Invoice $invoice): array
+    {
+        $invoice->loadMissing('items.variant.product');
+        // Receipts' rule: invoice_items when present, else the parsed legacy instruction.
+        $lines = $invoice->items->isNotEmpty()
+            ? $invoice->items->map(function ($i) {
+                $product = $i->variant?->product?->name;
+
+                return [
+                    // item->name is "product variant"; split it only while the product still resolves.
+                    'name' => $product ?: $i->name,
+                    'variant' => $product && $i->variant->variant_name !== 'Default' ? (string) $i->variant->variant_name : '',
+                    'qty' => (int) $i->qty,
+                ];
+            })->all()
+            : array_map(fn ($l) => ['name' => $l['name'], 'variant' => trim($l['details'].' '.$l['note']), 'qty' => $l['qty']], $this->lines($invoice)['lines']);
+
+        return ['invoice' => $invoice, 'lines' => $lines, 'totalQty' => array_sum(array_map(fn ($l) => (int) $l['qty'], $lines))];
+    }
+
+    private function thermalPdf(string $view, array $data)
+    {
+        $width = (int) config('printing.thermal_width_mm') === 58 ? 164.41 : 226.77;
+        $make = fn (float $height) => Pdf::loadView($view, $data)
+            ->setPaper([0, 0, $width, $height])->setOptions(['dpi' => 203, 'defaultFont' => 'DejaVu Sans', 'isHtml5ParserEnabled' => true]);
+
+        // Thermal roll: lay the receipt out on a very tall page first to measure it,
+        // then make the real page exactly that long, so it never breaks or feeds blank paper.
+        $contentHeight = 0;
+        $probe = $make(14400);
+        $probe->setCallbacks([['event' => 'end_frame', 'f' => function ($frame) use (&$contentHeight) {
+            if ($frame->get_node()->nodeName === 'body') {
+                $contentHeight = $frame->get_margin_height();
+            }
+        }]]);
+        $probe->render();
+
+        // 12pt is the top and bottom padding of <html>, 4pt is spare for rounding.
+        return $make(ceil($contentHeight) + 16);
     }
 
     /** Receipts as one browser page, printed on the PC's own USB printer: DomPDF cannot size each page to its receipt. */
@@ -238,6 +281,17 @@ class InvoicePrintPdfService
         return view('prints.pdf.invoice-thermal-bulk', [
             'width' => (int) config('printing.thermal_width_mm') === 58 ? 58 : 80,
             'receipts' => $invoices->map(fn (Invoice $invoice) => $this->documentData($invoice) + ['brandLogo' => $logo]),
+        ]);
+    }
+
+    /** Fulfillment slips for many invoices, one page each, printed by the browser. */
+    public function fulfillmentBulk(Collection $invoices)
+    {
+        return view('prints.pdf.invoice-thermal-bulk', [
+            'title' => 'Fulfillment slips',
+            'body' => 'prints.pdf._fulfillment-body',
+            'width' => (int) config('printing.thermal_width_mm') === 58 ? 58 : 80,
+            'receipts' => $invoices->map(fn (Invoice $invoice) => $this->fulfillmentData($invoice)),
         ]);
     }
 

@@ -14,6 +14,7 @@
     "funders": "বিনিয়োগকারী",
     "businessSettings": "ব্যবসা সেটিংস",
     "groups": {
+        "hr": "এইচআর ও বেতন",
         "sales": "বিক্রয়",
         "customers": "গ্রাহক",
         "catalog": "ক্যাটালগ",
@@ -24,6 +25,10 @@
         "settings": "সেটিংস"
     },
     "items": {
+        "mySalary": "আমার বেতন",
+        "payroll": "বেতন শিট",
+        "employees": "কর্মী ও বেতন",
+        "workReport": "কাজের রিপোর্ট",
         "inbox": "ইনবক্স",
         "saleQuotations": "বিক্রয় কোটেশন",
         "preorders": "প্রি-অর্ডার",

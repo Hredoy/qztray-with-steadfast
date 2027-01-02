@@ -140,6 +140,7 @@ class InvoiceController extends Controller
         }
         $data['wgt'] = trim((string) ($data['wgt'] ?? '')) ?: '0.1';
         $invoice = Invoice::create($data);
+        $invoice->events()->create(['type' => 'created', 'user_id' => auth()->id()]);
 
         // Local/walk-in sales settle immediately in cash, unlike courier COD which
         // is only collected on delivery — post it to the ledger right away.
@@ -578,6 +579,13 @@ class InvoiceController extends Controller
         return $pdfService->thermalBulk(Invoice::whereIn('id', $data['ids'])->orderBy('id')->get());
     }
 
+    public function fulfillmentBulk(Request $request, InvoicePrintPdfService $pdfService)
+    {
+        $data = $request->validate(['ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer']]);
+
+        return $pdfService->fulfillmentBulk(Invoice::whereIn('id', $data['ids'])->orderBy('id')->get());
+    }
+
     public function retryPrintJob(PrintJob $printJob)
     {
         $printJob->update([
@@ -616,6 +624,7 @@ class InvoiceController extends Controller
             'combined' => 'full receipt',
             'a4' => 'A4 invoice',
             'thermal' => 'thermal invoice',
+            'fulfillment' => 'fulfillment slip',
             default => 'packaging slip',
         };
     }
@@ -715,10 +724,10 @@ class InvoiceController extends Controller
 
     public function invoicePdf(Request $request, Invoice $invoice, string $type, InvoicePrintPdfService $pdfService)
     {
-        abort_unless(in_array($type, ['a4', 'thermal'], true), 404);
+        abort_unless(in_array($type, ['a4', 'thermal', 'fulfillment'], true), 404);
 
         $pdf = $pdfService->build($invoice, $type);
-        $name = "invoice-{$invoice->invoice_id}.pdf";
+        $name = ($type === 'fulfillment' ? 'fulfillment-slip' : 'invoice')."-{$invoice->invoice_id}.pdf";
 
         return $request->boolean('download') ? $pdf->download($name) : $pdf->stream($name);
     }

@@ -135,7 +135,7 @@ class InvoiceFulfillment
         DB::transaction(function () use ($invoice, $delivered) {
             $i = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
             if ($delivered && in_array($this->current($i), [self::CONFIRMED, self::READY], true)) {
-                $i = $this->startFulfilling($i);
+                $i = $this->go($i, 'startFulfilling', ['auto' => true]);
             }
             if ($delivered && $this->current($i) === self::FULFILLING) {
                 $i = $this->ship($i, ['courier' => $i->courier]);
@@ -179,7 +179,8 @@ class InvoiceFulfillment
             $invoice->save();
             InvoiceEvent::create([
                 'invoice_id' => $invoice->id, 'type' => 'fulfillment.'.$name, 'from_state' => $cur, 'to_state' => $to,
-                'payload' => $payload ?: null, 'user_id' => auth()->id(), 'created_at' => now(),
+                // A courier update is nobody's packing work, even when a person pressed refresh.
+                'payload' => $payload ?: null, 'user_id' => ($payload['auto'] ?? false) ? null : auth()->id(), 'created_at' => now(),
             ]);
 
             return $invoice;

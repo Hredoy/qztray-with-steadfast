@@ -21,6 +21,7 @@ class Permissions
         'inbox' => ['inbox.use' => 'Read and reply to customer messages'],
         'inventory' => ['inventory.manage' => 'Count stock and apply stock-count adjustments'],
         'settings' => ['settings.manage' => 'Change business settings (tax, loyalty, pre-orders, discount limits, WhatsApp, courier integrations)'],
+        'hr' => ['payroll.manage' => 'Manage employees, salaries, bonuses and payroll'],
         'access' => ['roles.manage' => 'Manage users, roles, departments and permissions'],
     ];
 

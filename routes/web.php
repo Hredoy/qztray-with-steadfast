@@ -122,6 +122,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('{kind}/{id}', [\App\Http\Controllers\Settings\AccessController::class, 'updateLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.update');
         Route::delete('{kind}/{id}', [\App\Http\Controllers\Settings\AccessController::class, 'destroyLookup'])->whereIn('kind', ['departments', 'designations'])->name('lookups.destroy');
     });
+    // HR: own salary is open to every staff user; everything else needs payroll.manage.
+    Route::get('my-salary', [\App\Http\Controllers\SalaryController::class, 'mine'])->name('salary.mine');
+    Route::get('payslips/{payslip}', [\App\Http\Controllers\SalaryController::class, 'payslip'])->whereNumber('payslip')->name('salary.payslip');
+    Route::controller(\App\Http\Controllers\HrController::class)->middleware('can:payroll.manage')->prefix('hr')->name('hr.')->group(function () {
+        Route::get('payroll', 'payroll')->name('payroll');
+        Route::post('payroll/generate', 'generate')->name('payroll.generate');
+        Route::post('payslips/{payslip}/pay', 'pay')->name('payslips.pay');
+        Route::delete('payslips/{payslip}', 'reopen')->name('payslips.reopen');
+        Route::post('adjustments', 'addAdjustment')->name('adjustments.store');
+        Route::delete('adjustments/{adjustment}', 'deleteAdjustment')->name('adjustments.destroy');
+        Route::get('employees', 'employees')->name('employees');
+        Route::put('employees/{user}', 'saveEmployee')->name('employees.update');
+        Route::put('templates/{designation}', 'saveTemplate')->name('templates.update');
+        Route::get('report', 'report')->name('report');
+        Route::get('report/export', 'export')->name('report.export');
+    });
     // Menu entries that are views of existing pages.
     Route::redirect('fulfillment', '/invoices?fulfillment=fulfilling');
     Route::redirect('inventory/alerts', '/reports/inventory.low_stock');
@@ -298,6 +314,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/invoice-fulfillment/bulk', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'bulk'])->name('invoices.fulfillment.bulk');
     Route::get('/invoice-receipts', [InvoiceController::class, 'receiptsBulk'])->name('invoices.receipts.bulk');
+    Route::get('/fulfillment-slips', [InvoiceController::class, 'fulfillmentBulk'])->name('invoices.fulfillment-slips.bulk');
     Route::post('/invoices/{invoice}/fulfillment/{action}', [\App\Http\Controllers\InvoiceFulfillmentController::class, 'transition'])->name('invoices.fulfillment');
     Route::post('/invoices/{invoice}/payments', [\App\Http\Controllers\ReceivableController::class, 'payInvoice'])->name('invoices.payments.store');
     Route::put('/invoices/{invoice}/payments/{payment}', [\App\Http\Controllers\ReceivableController::class, 'updatePayment'])->name('invoices.payments.update');
@@ -349,7 +366,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('invoices.print.logoPdf');
 
     Route::get('/invoices/{invoice}/print/document/{type}', [InvoiceController::class, 'invoicePdf'])
-        ->whereIn('type', ['a4', 'thermal'])->name('invoices.print.document');
+        ->whereIn('type', ['a4', 'thermal', 'fulfillment'])->name('invoices.print.document');
 
     Route::get('/invoices/{invoice}/share', [InvoiceController::class, 'share'])->name('invoices.share');
 

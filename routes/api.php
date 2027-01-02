@@ -37,6 +37,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/push-token', [\App\Http\Controllers\InboxController::class, 'registerDevice']);
         Route::middleware('can:inbox.use')->prefix('inbox')->group(base_path('routes/inbox.php'));
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::get('/my-salary', [\App\Http\Controllers\SalaryController::class, 'api']);
 
         Route::get('/dashboard', [DashboardController::class, 'index']);
         Route::post('/fraud-check', [FraudCheckController::class, 'check']);
@@ -76,6 +77,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/invoices/{invoice}/direct-print', [InvoiceApiController::class, 'directPrint']);
         Route::post('/invoices/{invoice}/print-jobs', [InvoiceApiController::class, 'queuePrint']);
         Route::get('/invoices/{invoice}/print/a4', [InvoiceApiController::class, 'a4Pdf']);
+        Route::get('/invoices/{invoice}/print/fulfillment', [InvoiceApiController::class, 'fulfillmentPdf']);
         Route::get('/invoices/{invoice}/share', [InvoiceApiController::class, 'share']);
         Route::get('/invoices/{invoice}/print/packaging-slip', [InvoiceApiController::class, 'packagingSlipPdf']);
         Route::get('/invoices/{invoice}/print/instruction-pdf', [InvoiceApiController::class, 'instructionPdf']);

@@ -14,6 +14,7 @@
     "funders": "Investors",
     "businessSettings": "Business Settings",
     "groups": {
+        "hr": "HR & Payroll",
         "sales": "Sales",
         "customers": "Customers",
         "catalog": "Catalog",
@@ -24,6 +25,10 @@
         "settings": "Settings"
     },
     "items": {
+        "mySalary": "My salary",
+        "payroll": "Payroll",
+        "employees": "Employees & salaries",
+        "workReport": "Work report",
         "inbox": "Inbox",
         "saleQuotations": "Sale Quotations",
         "preorders": "Pre-orders",

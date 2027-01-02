@@ -152,6 +152,7 @@ class OrderNoteController extends Controller
                 'instruction' => $orderNote->product_list,
                 'notes' => null,
             ]);
+            $invoice->events()->create(['type' => 'created', 'user_id' => auth()->id()]);
 
             $orderNote->update(['invoice_id' => $invoice->id]);
 

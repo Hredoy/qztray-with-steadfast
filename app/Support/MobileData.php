@@ -147,6 +147,7 @@ class MobileData
                 'combined_receipt' => url("/api/mobile/invoices/{$invoice->id}/print/combined-receipt{$query}"),
                 'a4_pdf' => url("/api/mobile/invoices/{$invoice->id}/print/a4{$query}"),
                 'logo_pdf' => url("/api/mobile/invoices/{$invoice->id}/print/logo-pdf{$query}"),
+                'fulfillment_slip' => url("/api/mobile/invoices/{$invoice->id}/print/fulfillment{$query}"),
             ],
             'created_at' => $invoice->created_at?->toISOString(),
         ];

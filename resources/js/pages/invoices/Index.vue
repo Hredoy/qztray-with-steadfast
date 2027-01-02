@@ -95,9 +95,10 @@ const toggleAll = (on: boolean) => { selected.value = on ? [...new Set([...selec
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 const printSlips = () => window.open(route('invoices.packaging-slips.bulk', { ids: selected.value }), '_blank');
+const printFulfillment = () => window.open(route('invoices.fulfillment-slips.bulk', { ids: selected.value }), '_blank');
 const printLogos = () => window.open(route('invoices.logo-labels.bulk', { ids: selected.value }), '_blank');
 const printReceipts = () => window.open(route('invoices.receipts.bulk', { ids: selected.value }), '_blank');
-const queueUsb = (type: 'packaging-slip' | 'thermal') => router.post(route('invoices.print-jobs.bulk'), { ids: selected.value, type }, { preserveScroll: true, onSuccess: () => (selected.value = []) });
+const queueUsb = (type: 'packaging-slip' | 'thermal' | 'fulfillment') => router.post(route('invoices.print-jobs.bulk'), { ids: selected.value, type }, { preserveScroll: true, onSuccess: () => (selected.value = []) });
 
 const moves = [['start', 'fulfillment.moveToFulfillment'], ['deliver', 'fulfillment.markDelivered'], ['pickup', 'fulfillment.markPickedUp']] as const;
 const moving = ref(false);
@@ -265,6 +266,8 @@ const columns = computed<ColumnDef<Row, any>[]>(() => [
                 <Button variant="outline" class="h-11 md:h-9" @click="queueUsb('packaging-slip')">{{ t('fulfillment.list.queueSlips') }}</Button>
                 <Button variant="outline" class="h-11 md:h-9" @click="printReceipts">{{ t('fulfillment.list.printReceipts') }}</Button>
                 <Button variant="outline" class="h-11 md:h-9" @click="queueUsb('thermal')">{{ t('fulfillment.list.usbReceipts') }}</Button>
+                <Button variant="outline" class="h-11 md:h-9" @click="printFulfillment">{{ t('fulfillment.list.printFulfillment') }}</Button>
+                <Button variant="outline" class="h-11 md:h-9" @click="queueUsb('fulfillment')">{{ t('fulfillment.list.usbFulfillment') }}</Button>
                 <Button variant="outline" class="h-11 md:h-9" @click="printLogos">{{ t('fulfillment.list.logoLabels') }}</Button>
                 <Button v-for="[action, key] in moves" :key="action" variant="secondary" class="h-11 md:h-9" :disabled="moving" @click="move(action, t(key))">{{ t(key) }}</Button>
                 <Button variant="ghost" class="h-11 md:h-9" @click="selected = []">{{ t('ui.filter.clear') }}</Button>

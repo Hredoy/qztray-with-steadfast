@@ -27,5 +27,6 @@ import pos from './pos.json';
 import access from './access.json';
 import payments from './payments.json';
 import shop from './shop.json';
+import hr from './hr.json';
 
-export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns, receivables, preorder, demandPool, promotions, loyalty, reports, dashboard, pos, access, payments, shop };
+export default { common, nav, auth, ui, finance, inventory, catalog, products, customers, prices, purchasing, supplierLedger, lineFix, purchaseReturns, sales, fulfillment, saleQuotations, saleReturns, receivables, preorder, demandPool, promotions, loyalty, reports, dashboard, pos, access, payments, shop, hr };

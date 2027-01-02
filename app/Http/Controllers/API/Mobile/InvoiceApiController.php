@@ -59,6 +59,7 @@ class InvoiceApiController extends Controller
 
         $data['wgt'] = trim((string) ($data['wgt'] ?? '')) ?: '0.1';
         $invoice = Invoice::create($data);
+        $invoice->events()->create(['type' => 'created', 'user_id' => auth()->id()]);
 
         return response()->json([
             'message' => 'Invoice created successfully. Choose a courier to book delivery.',
@@ -394,6 +395,11 @@ class InvoiceApiController extends Controller
     public function a4Pdf(Request $request, Invoice $invoice, WebInvoiceController $webInvoiceController, InvoicePrintPdfService $pdfService)
     {
         return $webInvoiceController->invoicePdf($request, $invoice, 'a4', $pdfService);
+    }
+
+    public function fulfillmentPdf(Request $request, Invoice $invoice, WebInvoiceController $webInvoiceController, InvoicePrintPdfService $pdfService)
+    {
+        return $webInvoiceController->invoicePdf($request, $invoice, 'fulfillment', $pdfService);
     }
 
     public function share(Invoice $invoice, \App\Services\InvoiceShareService $share)

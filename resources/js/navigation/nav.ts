@@ -8,6 +8,7 @@ import {
     ShoppingBag,
     ShoppingCart,
     Users,
+    Wallet,
 } from 'lucide-vue-next';
 import { dashboard } from '@/routes';
 import type { NavGroupDef } from '@/types';
@@ -111,6 +112,18 @@ export const navGroups: NavGroupDef[] = [
             { labelKey: 'nav.expenses', href: '/expenses' },
             { labelKey: 'nav.assets', href: '/assets' },
             { labelKey: 'nav.items.openingBalances', href: '/finance/opening-balances', flag: 'opening_balances' },
+        ],
+    },
+    {
+        id: 'hr',
+        labelKey: 'nav.groups.hr',
+        icon: Wallet,
+        collapsible: true,
+        items: [
+            { labelKey: 'nav.items.mySalary', href: '/my-salary' },
+            { labelKey: 'nav.items.payroll', href: '/hr/payroll', flag: 'payroll' },
+            { labelKey: 'nav.items.employees', href: '/hr/employees', flag: 'payroll' },
+            { labelKey: 'nav.items.workReport', href: '/hr/report', flag: 'payroll' },
         ],
     },
     {

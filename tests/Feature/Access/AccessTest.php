@@ -171,8 +171,9 @@ class AccessTest extends TestCase
         $this->delete(route('settings.access.lookups.destroy', ['departments', $d->id]))->assertSessionHasNoErrors();
         $this->assertNull($u->fresh()->department_id);                      // the person keeps working
 
-        $this->post(route('settings.access.lookups.store', 'designations'), ['name' => 'Manager'])->assertSessionHasNoErrors();
-        $this->assertSame(1, Designation::count());
+        $seeded = Designation::count(); // HR seeds the default designations
+        $this->post(route('settings.access.lookups.store', 'designations'), ['name' => 'Shift lead'])->assertSessionHasNoErrors();
+        $this->assertSame($seeded + 1, Designation::count());
         $this->post('/settings/access/nonsense', ['name' => 'x'])->assertNotFound();
     }
 

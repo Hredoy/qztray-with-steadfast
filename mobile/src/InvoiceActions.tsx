@@ -68,6 +68,15 @@ export function InvoiceActions({ invoice, token, booked, onView, onEdit, onBookO
   const open = (url: string) => Linking.openURL(url).catch(() => toast.error('Could not open', 'No app available for this action.'))
   const download = () => open(`${invoice.print_urls.a4_pdf}&download=1`)
 
+  const printSlip = async () => {
+    try {
+      await apiRequest(`/invoices/${invoice.id}/print-jobs?type=fulfillment`, { token, method: 'POST' })
+      toast.success('Print queued', 'Sent to the shop printer.')
+    } catch (error) {
+      toast.error('Print failed', error instanceof Error ? error.message : 'Try again.')
+    }
+  }
+
   const loadBundle = async () => {
     if (bundle) return bundle
     setBusy(true)
@@ -138,6 +147,8 @@ export function InvoiceActions({ invoice, token, booked, onView, onEdit, onBookO
     { icon: 'file-multiple-outline', label: 'Combined receipt', tint: '#e8590c', run: () => open(invoice.print_urls.combined_receipt) },
     { icon: 'image-outline', label: 'Logo invoice', tint: '#d6336c', run: () => open(invoice.print_urls.logo_pdf) },
     { icon: 'printer-outline', label: 'Print', tint: '#495057', run: onServerPrint },
+    { icon: 'checkbox-marked-outline', label: 'Fulfillment slip', tint: '#1971c2', run: () => open(invoice.print_urls.fulfillment_slip) },
+    { icon: 'printer-pos-outline', label: 'Print fulfillment slip (shop printer)', tint: '#1971c2', run: printSlip },
     ...fulfillRows.slice(next ? 1 : 0),
     { icon: 'trash-can-outline', label: 'Delete', tint: colors.danger, run: onDelete },
   ]
@@ -198,6 +209,8 @@ export function InvoiceActions({ invoice, token, booked, onView, onEdit, onBookO
         <Tile colors={colors} icon="file-multiple-outline" label="Combined" onPress={() => open(invoice.print_urls.combined_receipt)} tint="#e8590c" />
         <Tile colors={colors} icon="image-outline" label="Logo" onPress={() => open(invoice.print_urls.logo_pdf)} tint="#d6336c" />
         <Tile colors={colors} icon="printer-outline" label="Print" onPress={onServerPrint} tint="#495057" />
+        <Tile colors={colors} icon="checkbox-marked-outline" label="Pick list" onPress={() => open(invoice.print_urls.fulfillment_slip)} tint="#1971c2" />
+        <Tile colors={colors} icon="printer-pos-outline" label="Print list" onPress={printSlip} tint="#1971c2" />
         <Tile colors={colors} icon="trash-can-outline" label="Delete" onPress={onDelete} tint={colors.danger} />
       </View>
       ) : null}

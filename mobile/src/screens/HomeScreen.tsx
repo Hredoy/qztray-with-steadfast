@@ -31,6 +31,7 @@ import { InvoiceCard } from '../InvoiceCard'
 import { InvoiceDetail } from '../InvoiceDetail'
 import { num, ProductLines, SaleLine } from '../ProductLines'
 import { InboxModule } from './InboxModule'
+import { MySalaryModule } from './MySalaryModule'
 import { NewSaleModal } from './NewSaleModal'
 import { PaymentsModule } from './PaymentsModule'
 import { PreordersModule } from './PreordersModule'
@@ -58,7 +59,7 @@ function customerToOption(customer: Customer): SelectOption {
   }
 }
 
-type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'payments' | 'products' | 'imports' | 'inbox' | 'settings' | 'weborders' | 'shop'
+type TabKey = 'dashboard' | 'customers' | 'orders' | 'invoices' | 'preorders' | 'payments' | 'products' | 'imports' | 'inbox' | 'settings' | 'weborders' | 'shop' | 'salary'
 
 type MenuIconName = React.ComponentProps<typeof MaterialCommunityIcons>['name']
 
@@ -74,6 +75,7 @@ const menuItems: Array<{ key: TabKey; label: string; icon: MenuIconName; descrip
   { key: 'weborders', label: 'Web orders', icon: 'cart-check', description: 'Approve or reject online orders.' },
   { key: 'shop', label: 'Shop', icon: 'storefront-outline', description: 'Arrange the online shop pages.' },
   { key: 'imports', label: 'Imports', icon: 'database-import-outline', description: 'Upload supplier PDFs and confirm stock.' },
+  { key: 'salary', label: 'My salary', icon: 'cash-check', description: 'Your pay this month and past payslips.' },
   { key: 'settings', label: 'Settings', icon: 'cog-outline', description: 'Profile, appearance, password, and WhatsApp.' },
 ]
 
@@ -153,6 +155,7 @@ export function HomeScreen() {
         {tab === 'imports' && <ImportsModule token={token} />}
         {tab === 'weborders' && <WebOrdersModule token={token} />}
         {tab === 'shop' && <ShopModule token={token} />}
+        {tab === 'salary' && <MySalaryModule token={token} />}
         {tab === 'settings' && <SettingsModule token={token} refreshUser={refreshUser} signOut={signOut} />}
       </View>
 

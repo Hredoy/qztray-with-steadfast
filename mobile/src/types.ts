@@ -97,6 +97,7 @@ export type Invoice = {
     combined_receipt: string
     logo_pdf: string
     a4_pdf: string
+    fulfillment_slip: string
   }
 }
 

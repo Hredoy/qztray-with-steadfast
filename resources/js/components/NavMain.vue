@@ -25,7 +25,7 @@ const { t } = useI18n();
 const { isCurrentUrl } = useCurrentUrl();
 const page = usePage();
 // The inbox is not an env flag: it appears once a channel is connected and the user may use it.
-const groups = computed(() => visibleNavGroups({ ...page.props.flags, inbox: page.props.inbox === true, webOrders: page.props.webOrders === true }));
+const groups = computed(() => visibleNavGroups({ ...page.props.flags, inbox: page.props.inbox === true, webOrders: page.props.webOrders === true, payroll: page.props.payroll === true }));
 const badges = computed<Record<string, number>>(() => ({ '/inbox': Number(page.props.inboxUnread ?? 0), '/web-orders': Number(page.props.webOrdersPending ?? 0) }));
 </script>
 
